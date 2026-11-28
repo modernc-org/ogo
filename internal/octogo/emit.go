@@ -34374,6 +34374,13 @@ func (e *emitter) emitParenMethod(kids []Node) bool {
 				e.fail("cannot call pointer method %s on %s", method, e.goTypeName(ct))
 				return true
 			}
+			// The pointer itself, `(&Sym{...}).Reg()`: the method is handed it, and is
+			// asked what it keeps of it as any receiver is. Unasked, a method keeping
+			// its receiver kept the literal's address past the frame, where the same
+			// call on a local was refused (rc.5's measurement of the listed gaps).
+			if i == 0 && !e.checkParenPtrRecv(cname, kids[1], e.callArgExprs(steps[i+1].ast)) {
+				return true
+			}
 		case isPtr:
 			recv = "(*" + text + ")"
 		default:
@@ -64371,6 +64378,15 @@ func (e *emitter) checkRecvAt(cname string, r recvRef, args []Node) bool {
 			return false
 		}
 	}
+	if fr, held := e.recvHeldRef(r); held {
+		shown := e.displayName(r.root)
+		if x := e.opaqueRecvExpr(r.root, r.steps); x != nil {
+			shown = e.f.exprSource(Node{sym: Expression, ast: x})
+		}
+		if !e.checkRecvRef(cname, fr, shown, "", args) {
+			return false
+		}
+	}
 	if e.recvInto[cname] != 0 && e.methodPtr[cname] {
 		frame := r.local
 		if !frame && !r.viaPtr {
@@ -64588,6 +64604,69 @@ func (e *emitter) checkOpaqueRecv(cname string, r recvRef, args []Node) bool {
 		}
 	}
 	return true
+}
+
+// checkParenPtrRecv asks the receiver rules of a pointer method called on a pointer
+// in parentheses, `(&Sym{...}).Reg()`, the pointer being x: a method keeping its
+// receiver, or storing it through an argument, is refused where x reaches this
+// frame, as checkOpaqueRecv refuses it of a receiver a call hands back. It reports
+// whether the call may go ahead.
+func (e *emitter) checkParenPtrRecv(cname string, x Node, args []Node) bool {
+	fr, reaches := e.frameRefOf(encodeNode(x.sym, x.ast))
+	if !reaches {
+		return true
+	}
+	return e.checkRecvRef(cname, fr, "("+e.f.exprSource(x)+")", fmt.Sprintf("%v: ", e.f.tok(firstIndex(x.ast)).Position()), args)
+}
+
+// checkRecvRef refuses a pointer method that keeps its receiver, or stores it
+// through an argument that outlives it, called on a pointer that reaches the frame
+// storage fr names; shown is the receiver as written, pos its position and ": ", or
+// "". It reports whether the call may go ahead.
+func (e *emitter) checkRecvRef(cname string, fr frameRef, shown, pos string, args []Node) bool {
+	if !e.methodPtr[cname] {
+		return true
+	}
+	who := e.funcSourceName(cname)
+	if e.recvLeaks[cname]&(leakGlobal|leakCog) != 0 {
+		how := "stored where it outlives every frame"
+		if e.recvLeaks[cname]&leakGlobal == 0 {
+			how = "handed to another cog"
+		}
+		e.fail("%scannot call %s on %s, which points into %s: its receiver is %s; %s",
+			pos, who, shown, fr.origin, how, fr.advice())
+		return false
+	}
+	if intos := e.recvInto[cname]; intos != 0 {
+		return e.checkRecvIntoRef(intos, who, fr, shown, args)
+	}
+	return true
+}
+
+// recvHeldRef is the reference a pointer receiver holds where the mark it is read
+// by names storage of this frame no variable holds, a composite literal's
+// (litPointee): `p := &Sym{...}; p.Reg()`, a pointer a local's chain reaches, `h :=
+// H{p: &Sym{...}}; h.p.Reg()`, or an embedded one a promotion goes through.
+// storageBehind and recvStorage follow only a mark naming a local, and took any
+// other for storage outliving the frame, so a method keeping its receiver kept the
+// literal's address past the return where the same call on a local was refused
+// (rc.5's measurement of the listed gaps).
+func (e *emitter) recvHeldRef(r recvRef) (frameRef, bool) {
+	if r.opaque || r.local {
+		return frameRef{}, false
+	}
+	if !r.viaPtr {
+		if ct, ok := e.varType(r.root); ok && len(r.steps) == 0 && e.isPointer(ct) {
+			if origin := e.litPointee(r.root); origin != "" {
+				return e.holderRef(r.root, origin), true
+			}
+		}
+		return frameRef{}, false
+	}
+	if e.isFrameVar(r.storage) && e.frameHolder[r.storage] == tempOrigin {
+		return e.holderRef(r.storage, tempOrigin), true
+	}
+	return frameRef{}, false
 }
 
 // failRecvKept reports a call of a method that keeps its receiver, on storage of

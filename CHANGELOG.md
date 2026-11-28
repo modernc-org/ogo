@@ -128,6 +128,17 @@ shipped section tells a reader on that version that they have behaviour they do 
   read, through a method storing the literal's own address in the field,
   handed out a dead frame's. Found measuring the gaps listed for rc.5. In every
   release checked (v0.50.0, rc.4).
+- **A wrong answer, silent: a composite literal's address kept past its frame
+  by a method keeping its receiver**: `(&Sym{s: "kept"}).Reg()`, `p :=
+  &Sym{...}; p.Reg()`, `h := H{p: &Sym{...}}; h.p.Reg()` and a promotion through
+  an embedded pointer given a literal's address, for a `func (s *Sym) Reg() {
+  gsym = s }`, left gsym pointing into a dead frame; a method keeping its
+  receiver in a pool entry, or storing it through an argument, the same. The
+  same call on a local variable was refused, and `keep(&Sym{...})` too. The
+  receiver rules asked what a local pointer points at only where its mark named
+  a local, and a pointer method on a pointer in parentheses was asked nothing.
+  Found measuring the gaps listed for rc.5. In every release checked (v0.50.0,
+  rc.4).
 - **A program Go refuses, built: a method's result on a run of operators in
   parentheses**: `var y uint8 = (n - m).One()` of a `type N int`, which Go
   refuses, "cannot use (n - m).One() (value of int type N) as uint8 value", built

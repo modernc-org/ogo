@@ -15808,6 +15808,25 @@ func main() {
 		{"go (*Counter)(&gc).Bump()", ""},
 		{"(*Counter)(&lc).Bump()", ""},
 		{"g = (*Counter)(&gc).Self()", ""},
+		// A composite literal's address the method is handed: in parentheses, held
+		// by a local pointer, or by a pointer a local's chain or a promotion reaches.
+		// Each kept the literal's address past the frame where the same call on a
+		// local was refused (rc.5's measurement of the listed gaps).
+		{"(&Counter{}).Save()", "cannot call Save on (&Counter{}), which points into a temporary of this function: its receiver is stored where it outlives every frame"},
+		{"(&Counter{n: 1}).Chain()", "cannot call Chain on (&Counter{n: 1})"},
+		{"(&Counter{}).Send()", "cannot call Send on (&Counter{}), which points into a temporary of this function: its receiver is handed to another cog"},
+		{"p := &Counter{}\n\tp.Save()", "cannot call Save on p, which points into a temporary of this function"},
+		{"var p = &Counter{n: 1}\n\tp.Via()", "cannot call Via on p, which points into a temporary of this function"},
+		{"w := Wrap{&Counter{}}\n\tw.Save()", "cannot call Save on w, which points into a temporary of this function"},
+		{"w := Wrap{&Counter{}}\n\tw.Counter.Save()", "cannot call Save on w.Counter, which points into a temporary of this function"},
+		{"defer (&Counter{}).Save()", "cannot call Save on"},
+		{"p := &Counter{}\n\tdefer p.Save()", "cannot call Save on p"},
+		{"w := Wrap{&Counter{}}\n\tdefer w.Save()", "cannot call Save on w"},
+		{"go (&Counter{}).Bump()", "only `go f(args)` on a package function"},
+		{"p := &Counter{}\n\tgo p.Bump()", "a goroutine"},
+		{"(&Counter{}).Bump()", ""},
+		{"p := &Counter{}\n\tp.Bump()", ""},
+		{"w := Wrap{&Counter{}}\n\tw.Bump()", ""},
 	} {
 		t.Run(test.stmt, func(t *testing.T) {
 			src := head + "\t" + test.stmt + "\n" + tail
@@ -16037,6 +16056,13 @@ func main() {
 		{"lo.Reg(&lp)", ""},
 		{"lm.RegSelf(&lp)", ""},
 		{"lm.RegId(&lp)", ""},
+		// A composite literal's address the method is handed (rc.5's measurement of
+		// the listed gaps): stored through gp, it outlives the frame.
+		{"(&M{n: 1}).Reg(&gp)", "cannot call Reg on (&M{n: 1})"},
+		{"p := &M{n: 1}\n\tp.Reg(&gp)", "cannot call Reg on p"},
+		{"p := &M{n: 1}\n\tp.Twice(&gp)", "cannot call Twice on p"},
+		{"(&M{n: 1}).Reg(&lp)", ""},
+		{"p := &M{n: 1}\n\tp.Reg(&lp)", ""},
 	} {
 		t.Run(test.stmt, func(t *testing.T) {
 			src := head + "\t" + test.stmt + "\n" + tail + "\nfunc (m *M) pps() **M { return &gp }\n"
