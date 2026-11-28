@@ -551,6 +551,12 @@ silent fault puts the count back to 0. Each round's account is in
   listed (a method's result through a local pointer to a literal taken to hold
   the receiver whatever it returns; a receiver stored past every frame refused
   with no position) -- 0
+- dom126 (2026-11-27), a bat detector's recorder (mewkiz/flac's flac, frame,
+  meta and internal packages and icza/bitio ported with their tests, a
+  microphone's cog and an encoder's cog recording a night's calls in FLAC onto
+  a card), the first round against master on dom125's records: clean, one
+  listed (a statement opening with a composite literal, refused as a syntax
+  error) -- 1
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
