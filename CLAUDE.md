@@ -564,6 +564,10 @@ silent fault puts the count back to 0. Each round's account is in
   nothing; 1134d89; a pointer method keeping its receiver, or storing it
   through an argument, called on a literal's address; 31c000d), two records
   found wrong (dom106's row stands, dom124's listed row no gap of its own) -- 0
+- **v1.0.0-rc.5** (2026-11-28), tagged out of order on the user's call, so that
+  the fixes since rc.4 are in a release, on master as the measurement's fixes
+  left it: it starts no clock, the count is 0, and the next candidate is the one
+  tagged after three clean rounds in a row
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its

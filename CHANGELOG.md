@@ -16,7 +16,15 @@ same area is a new entry under **Unreleased**, not an edit to the old one. Amend
 shipped section tells a reader on that version that they have behaviour they do not.
 `git show vX.Y.Z:CHANGELOG.md` is the check.
 
-## Unreleased
+## v1.0.0-rc.5
+
+The fifth release candidate for v1.0, tagged out of order: not after three
+clean rounds in a row, but so that the fixes made since rc.4 are in a release.
+Of the eighteen rounds since rc.4, thirteen found silent faults; and this
+candidate's own validation, measuring again the gaps its notes list, found two
+more and a third beside them. Each is fixed here. The count is 0: rc.5 starts
+no clock of its own, and v1.0.0 still waits on a candidate tagged after three
+clean rounds in a row, then three more and two weeks in public.
 
 ### Language
 

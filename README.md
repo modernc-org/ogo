@@ -57,8 +57,15 @@ func main() {
 ## **Installation**
 
 ```sh
-go install modernc.org/ogo@latest
+go install modernc.org/ogo@v1.0.0-rc.5
 ```
+
+That is the latest release candidate. `@latest` would install v0.59.0, the last
+version before the candidates: Go's tools prefer a release to a prerelease, so
+`@latest` reaches no candidate until v1.0.0 is tagged. The candidates, with
+prebuilt binaries for the five platforms below, are on [the releases
+page](https://github.com/modernc-org/ogo/releases); `@master` builds the
+development tree.
 
 Building `ogo` needs Go 1.26 or newer. It is built and tested on **linux/amd64**,
 **linux/arm64**, **windows/amd64**, **darwin/arm64** and **darwin/amd64** — if you
