@@ -557,6 +557,13 @@ silent fault puts the count back to 0. Each round's account is in
   a card), the first round against master on dom125's records: clean, one
   listed (a statement opening with a composite literal, refused as a syntax
   error) -- 1
+- the listed gaps measured again for rc.5's notes (2026-11-28), against master
+  on dom126's records, on the user's call to tag rc.5 out of order: silent (a
+  value read through a dereference written out of a local pointer holding a
+  composite literal's address, `(*z).ex`, and any through two stars, asked
+  nothing; 1134d89; a pointer method keeping its receiver, or storing it
+  through an argument, called on a literal's address; 31c000d), two records
+  found wrong (dom106's row stands, dom124's listed row no gap of its own) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1496,7 +1503,13 @@ section. A new finding goes there; the rule it leaves goes here too.
   lists it: a refusal keyed on one declaration form is a hole in the others.**
   **Only a refusal is a gap: a program that builds and does otherwise than Go is
   a fault, whatever list it was put on** (rc.4's recheck). **A limit kept for its cost is measured at its cost: the
-  table "this target has no room for" was 1750 bytes.**
+  table "this target has no room for" was 1750 bytes.** **A spelling a record gives as the one that builds
+  is a row of the rule it builds past: `(*em).err` was the hole beside `em.err`'s
+  refusal, not the way round it.** **A gap a commit is recorded as closing is
+  measured closed: the commit that closed dom110's row was written down as
+  closing dom106's.** **A silent fault a release's validation finds counts as a
+  round's does: the count goes back to 0, and the candidate is tagged on the
+  fix.** (rc.5's measurement, build/probes/tools/release/gaps5).
 - **The target's build of every program the probes left behind is a probe of its
   own**; **A probe's program is a target-build test too, and the warnings are
   read.** **A form the host's compiler refuses is a form nothing tests, and is run
