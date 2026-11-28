@@ -34588,6 +34588,93 @@ func (e *emitter) pointeeMarks(ptr string) (origin, backed string) {
 	return "", ""
 }
 
+// litPointee is the origin a local pointer's mark names where what it points at is
+// no variable: the temporary a composite literal's address is, `z := &W{ex: a[:]}`
+// (addrLitRef). The mark names the literal's own storage and not what its elements
+// reach (the holder rule), so pointeeMarks has no variable to read, and a value read
+// through the pointer is taken to carry the mark where it can carry a reference, as
+// a value read through the shorthand, `z.ex`, is. Unasked, `(*z).ex`, `*p` and
+// `(*p).Buf()` kept a local array's view past the frame where `z.ex` and `p.Buf()`
+// were refused (rc.5's measurement of the listed gaps).
+func (e *emitter) litPointee(ptr string) string {
+	if e.isFrameVar(ptr) && e.frameHolder[ptr] == tempOrigin {
+		return tempOrigin
+	}
+	return ""
+}
+
+// starPtr is derefOperand through any number of stars: for `*p` the pointer p, and
+// for `**pp` and more the local pointer the stars before the last reach, each read
+// through the mark of the pointer it is applied to (`pp := &p` marks pp "local
+// p"). The value is then `*q` of the q answered, which the marks of q describe.
+// derefOperand models one star, and `gex = (**zz).ex` kept a local array's view
+// past the frame where `(*z).ex` was refused (rc.5's measurement of the listed
+// gaps). A star through a pointer whose mark names no local pointer answers
+// nothing.
+func (e *emitter) starPtr(ast []int32) (string, bool) {
+	if name, ok := e.derefOperand(ast); ok {
+		return name, true
+	}
+	nodes := slices.Collect(it(e.unparenExpr(ast)))
+	for len(nodes) == 1 && (nodes[0].sym == Expression || nodes[0].sym == SimpleExpr || nodes[0].sym == Term) {
+		nodes = slices.Collect(it(nodes[0].ast))
+	}
+	if len(nodes) != 1 || nodes[0].sym != UnaryExpr {
+		return "", false
+	}
+	un := slices.Collect(it(nodes[0].ast))
+	stars := 0
+	for _, k := range un[:len(un)-1] {
+		if tok, ok := e.unaryOpTok(k.ast); k.sym != UnaryOp || !ok || e.f.ch(tok) != MUL {
+			return "", false
+		}
+		stars++
+	}
+	if stars < 2 || un[len(un)-1].sym != Factor {
+		return "", false
+	}
+	name, ok := e.exprIdent(encodeNode(Factor, un[len(un)-1].ast))
+	if !ok {
+		return "", false
+	}
+	for ; stars > 1; stars-- {
+		x, isLocal := strings.CutPrefix(e.frameHolder[name], "local ")
+		if !isLocal || !e.isFrameVar(x) {
+			return "", false
+		}
+		if ct, ok := e.varType(x); !ok || !e.isPointer(ct) {
+			return "", false
+		}
+		name = x
+	}
+	return name, true
+}
+
+// factorStarChain is factorDerefChain through any number of stars (starPtr):
+// `(**zz).ex`, the pointer the stars before the last reach and the steps after.
+func (e *emitter) factorStarChain(kids []Node) (string, []Node, bool) {
+	if len(kids) != 4 || kids[0].sym != 0 || e.f.ch(kids[0].tok) != LPAREN ||
+		kids[2].sym != 0 || e.f.ch(kids[2].tok) != RPAREN || kids[3].sym != FactorSuffix {
+		return "", nil, false
+	}
+	name, ok := e.starPtr(kids[1].ast)
+	if !ok {
+		return "", nil, false
+	}
+	steps := slices.Collect(it(kids[3].ast))
+	if len(steps) == 0 {
+		return "", nil, false
+	}
+	return name, steps, true
+}
+
+// readMayCarry reports whether the value ast reads may carry a reference to this
+// frame: a value of no C type to ask, a string, or a type that can hold one.
+func (e *emitter) readMayCarry(ast []int32) bool {
+	ct, typed := e.inferCType(ast)
+	return !typed || ct == cString || e.carriesReference(ct)
+}
+
 // derefCallResultCType types a call through a dereference that is no shorthand,
 // `(*ps)[i](x)`, as the same call on a name holding the pointee, without binding
 // one: the name is registered for the question and the entries it displaced are
@@ -61901,11 +61988,15 @@ func (e *emitter) frameRefAny(ast []int32) (frameRef, bool) {
 	// into what lb's fields view, as `&lb.d[0]` does; the address walk stops at a
 	// pointer because what one points at is usually the caller's, and this one is
 	// known not to be.
-	if ptr, ok := e.derefOperand(ast); ok {
+	if ptr, ok := e.starPtr(ast); ok {
 		if origin, backed := e.pointeeMarks(ptr); origin != "" {
 			return readHolderRef(e.f.exprSource(Node{sym: Expression, ast: ast}), origin), true
 		} else if backed != "" {
 			return sliceRef(backed), true
+		} else if origin := e.litPointee(ptr); origin != "" && e.readMayCarry(ast) {
+			// Through a pointer holding a literal's address, `p := &[]int{...}; gs =
+			// *p`: the literal's value, which carries what its elements reach.
+			return readHolderRef(e.f.exprSource(Node{sym: Expression, ast: ast}), origin), true
 		}
 	}
 	// The same with steps after the dereference, `(*ps)[0]` and `(*ph).s[0]`: a
@@ -61914,7 +62005,7 @@ func (e *emitter) frameRefAny(ast []int32) (frameRef, bool) {
 	// read the shape, so each was taken where `ph.s[0]` and `t := *ps; gq = t[0]`
 	// were refused.
 	if kids, ok := e.soleFactor(ast); ok {
-		if ptr, steps, isDeref := e.factorDerefChain(kids); isDeref && !slices.ContainsFunc(steps, func(n Node) bool { return n.sym == CallSuffix }) {
+		if ptr, steps, isDeref := e.factorStarChain(kids); isDeref && !slices.ContainsFunc(steps, func(n Node) bool { return n.sym == CallSuffix }) {
 			read := e.f.exprSource(Node{sym: Expression, ast: ast})
 			ct, typed := e.inferCType(ast)
 			carries := !typed || ct == cString || e.carriesReference(ct)
@@ -61925,6 +62016,36 @@ func (e *emitter) frameRefAny(ast []int32) (frameRef, bool) {
 			}
 			if x, isElem := strings.CutPrefix(e.frameHolder[ptr], elemOriginPrefix); isElem && e.isFrameVar(x) {
 				if origin := e.viewedHolder(x); origin != "" && carries {
+					return readHolderRef(read, origin), true
+				}
+			}
+			// Through a pointer holding a literal's address, `z := &W{ex: a[:]}; gex =
+			// (*z).ex`: a part of the literal, carrying what its elements reach, which
+			// z's mark does not name. Unasked, the written-out star kept the view
+			// where `z.ex` was refused.
+			if origin := e.litPointee(ptr); origin != "" && carries {
+				return readHolderRef(read, origin), true
+			}
+		}
+		// And a method called through such a star, `(*p).Buf()`: what it hands back of
+		// the literal, as `p.Buf()` on the marked holder is asked.
+		if ptr, steps, isDeref := e.factorStarChain(kids); isDeref && slices.ContainsFunc(steps, func(n Node) bool { return n.sym == CallSuffix }) {
+			if origin := e.litPointee(ptr); origin != "" {
+				read := e.f.exprSource(Node{sym: Expression, ast: ast})
+				var ct string
+				var typed, several bool
+				e.asDerefName(ptr, func(tmp string) {
+					ct, typed = e.callResultCType(tmp, steps)
+					if _, rts, ok := e.callResultInfo(tmp, steps); ok && len(rts) > 1 && e.resultsCanCarry(rts) {
+						several = true
+					}
+				})
+				switch {
+				case several:
+					r := readHolderRef(read, origin)
+					r.whole = true
+					return r, true
+				case !typed || ct == cString || e.carriesReference(ct):
 					return readHolderRef(read, origin), true
 				}
 			}

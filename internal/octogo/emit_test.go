@@ -10097,6 +10097,93 @@ func run() {
 func main() { run() }
 `,
 		},
+		{
+			// rc.5's measurement of the listed gaps: through a local pointer holding a
+			// literal's address, the star written out read nothing, where the
+			// shorthand, `z.b`, was refused.
+			name: "a field read through a star of a local pointer to a literal viewing a local array, kept",
+			src: `type L struct{ b []byte }
+
+func (l L) get() []byte { return l.b }
+
+func run() {
+	var buf [4]byte
+	z := &L{b: buf[:]}
+	gk = (*z).b
+}
+
+func main() { run() }
+`,
+			want: "cannot store (*z).b, which holds a pointer into a temporary of this function",
+		},
+		{
+			name: "an element read through a star of a local pointer to a slice literal, kept",
+			src: `func run() {
+	var buf [4]byte
+	p := &[][]byte{buf[:]}
+	gk = (*p)[0]
+}
+
+func main() { run() }
+`,
+			want: "cannot store (*p)[0], which holds a pointer into a temporary of this function",
+		},
+		{
+			name: "a method's result through a star of a local pointer to a literal, kept",
+			src: `type L struct{ b []byte }
+
+func (l L) get() []byte { return l.b }
+
+func run() {
+	var buf [4]byte
+	z := &L{b: buf[:]}
+	gk = (*z).get()
+}
+
+func main() { run() }
+`,
+			want: "cannot store (*z).get(), which holds a pointer into a temporary of this function",
+		},
+		{
+			name: "a field read through two stars of a local pointer to a pointer to a local, kept",
+			src: `type L struct{ b []byte }
+
+func run() {
+	var buf [4]byte
+	l := L{b: buf[:]}
+	z := &l
+	zz := &z
+	gk = (**zz).b
+}
+
+func main() { run() }
+`,
+			want: "cannot store (**zz).b, which holds a pointer into local buf",
+		},
+		{
+			name: "a length read through a star of a local pointer to a literal",
+			src: `type L struct{ b []byte }
+
+func run() {
+	var buf [4]byte
+	z := &L{b: buf[:]}
+	gn = len((*z).b)
+}
+
+func main() { run() }
+`,
+		},
+		{
+			name: "a field read through two stars of a pointer to a package variable's pointer",
+			src: `func run() {
+	p := gp
+	pp := &p
+	gn = (**pp).n
+}
+
+func main() { run() }
+`,
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			fsys := fstest.MapFS{"main.ogo": &fstest.MapFile{Data: []byte(decls + test.src)}}

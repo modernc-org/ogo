@@ -112,6 +112,22 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A wrong answer, silent: a view of a local array kept past its frame through
+  a dereference written out**: `z := &W{ex: a[:]}; gex = (*z).ex` kept the view
+  in a package variable, read after the frame as another call's stack, where
+  `gex = z.ex` was refused; so did `gs = *p` and `(*p)[0]` of a `p := &[][]byte{a[:]}`,
+  a method's result through the star, `keep = (*p).Buf()`, and a return, an
+  argument and a `var` declaration alike. Through a pointer holding a local's
+  address the star was asked what the local holds, and through one holding a
+  composite literal's address nothing was asked. And through two stars,
+  `(**zz).ex` for `zz := &z`, nothing was asked of any pointer, a local's
+  among them. Each is refused now as the shorthand is. A field read through a
+  pointer to a literal is refused even where it holds nothing of the frame, as
+  `z.ex` was (a gap, listed), so `(*em).err`, which dom120's notes gave as the
+  spelling that builds, is refused too, and dom120's port with it: one such
+  read, through a method storing the literal's own address in the field,
+  handed out a dead frame's. Found measuring the gaps listed for rc.5. In every
+  release checked (v0.50.0, rc.4).
 - **A program Go refuses, built: a method's result on a run of operators in
   parentheses**: `var y uint8 = (n - m).One()` of a `type N int`, which Go
   refuses, "cannot use (n - m).One() (value of int type N) as uint8 value", built
