@@ -55,6 +55,18 @@ shipped section tells a reader on that version that they have behaviour they do 
   on a P2-EDGE: only `Nums(x)`, a call of a name, was read by the lifetime rules.
   Each is refused now, as the value written without the conversion is. In every
   release checked. Found by dom127's sweep of the conversions (conv-paren).
+- **A program Go refuses is refused: a slice or a pointer of a struct written
+  out given one of another struct**, its fields in another order, of other names
+  or of other types, `var b []struct{ i uint8; bit bool } = a` for an `a
+  []struct{ bit bool; i uint8 }`, or a defined struct's against one written out
+  with its fields, `var v *S = h` for an `h *struct{ x int }`. The first went
+  to the C compilers, which refused the two C types, `ogo build` calling it a
+  fault of its own; the second built, the struct written out being given S's C
+  type, a program Go rejects accepted. The checker compared the two types and
+  had no name to say a struct written out by, and a local pointer to one had no
+  type recorded at all. An array of them and a struct value were refused
+  already. In every release checked. Found by dom127's mutants, can-go's
+  TestData_Bit table.
 - **A blank package variable of a literal's address builds on the host**: `var _
   I = &T{}`, Go's assertion that `*T` implements `I`, declared the static object
   the address is and nothing read it, an unused variable to the host's compiler,

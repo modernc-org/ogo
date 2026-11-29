@@ -1,0 +1,60 @@
+// A slice or a pointer of a struct written out is the type its fields make, in
+// order and by name: one of other fields is another type, as Go has it, and the
+// C each became was two types the C compilers refused (dom127, m0099).
+
+type S struct {
+	x int
+}
+
+type W struct {
+	bits []struct {
+		bit bool
+		i   uint8
+	}
+}
+
+func take(v []struct{ x, y int }) int { return len(v) }
+
+func give() []struct{ x, y int } {
+	// ERROR \(value of type \[\]struct\{y int; x int\}\) as \[\]struct\{x int; y int\} value in return statement
+	return []struct{ y, x int }{{1, 2}}
+}
+
+func main() {
+	var s []struct {
+		x int
+		y bool
+	}
+	// ERROR \(value of type \[\]struct\{y bool; x int\}\) as \[\]struct\{x int; y bool\} value in assignment
+	s = []struct {
+		y bool
+		x int
+	}{{true, 3}}
+	var t []struct{ x int }
+	// ERROR \(value of type \[\]struct\{z int\}\) as \[\]struct\{x int\} value in assignment
+	t = []struct{ z int }{{1}}
+	var p *struct{ x, y int }
+	q := &struct{ y, x int }{1, 2}
+	// ERROR cannot use q \(variable of type \*struct\{y int; x int\}\) as \*struct\{x int; y int\} value in assignment
+	p = q
+	// ERROR \(value of type \[\]struct\{i uint8; bit bool\}\) as \[\]struct\{bit bool; i uint8\} value in struct literal
+	w := W{bits: []struct {
+		i   uint8
+		bit bool
+	}{{1, true}}}
+	// ERROR \(value of type \[\]struct\{y int; x int\}\) as \[\]struct\{x int; y int\} value in argument to take
+	n := take([]struct{ y, x int }{{1, 2}})
+	// ERROR \(value of type \[\]struct\{x int\}\) as \[\]S value in variable declaration
+	var u []S = []struct{ x int }{{1}}
+	var ok []struct{ x int } = []struct{ x int }{{1}}
+	var okp *struct{ x int } = &struct{ x int }{1}
+	var g struct{ x int }
+	var pg *struct{ x int }
+	pg = &g
+	pg.x = 4
+	// ERROR cannot use pg \(variable of type \*struct\{x int\}\) as \*struct\{z int\} value in variable declaration
+	var pz *struct{ z int } = pg
+	ok2 := []struct{ x, y int }{{1, 2}}
+	m := take(ok2)
+	_, _, _, _, _, _, _, _, _, _ = s, t, p, w, n, u, ok, okp, m, pz
+}

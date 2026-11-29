@@ -9402,16 +9402,25 @@ func (f *File) structOrInterfaceType(n Node) bool {
 // arrayType reports whether a Type node denotes an array "[Expression]T" -- it
 // carries a bracketed length expression -- as opposed to a slice "[]T". The
 // length is checked (constant, non-negative integer) when the type is resolved.
-// ptrLitType reports whether n is a pointer to an array or a slice type written out,
-// `*[3]int` or `*[]byte`. Left unresolved, a local declared one had no type at all,
-// and `var q *[3]int = &g` for a [4]int g and `q = p` for a *[4]int p went to the C
-// compiler.
+// ptrLitType reports whether n is a pointer to an array, a slice or a struct type
+// written out, `*[3]int`, `*[]byte` or `*struct{ x int }`. Left unresolved, a local
+// declared one had no type at all, and `var q *[3]int = &g` for a [4]int g and `q =
+// p` for a *[4]int p went to the C compiler; so did `p = q` for a `*struct{ x int
+// }` p and a `*struct{ z int }` q (dom127).
 func (f *File) ptrLitType(n Node) bool {
 	kids := slices.Collect(it(n.ast))
 	if len(kids) != 2 || kids[0].sym != 0 || f.ch(kids[0].tok) != MUL || kids[1].sym != Type {
 		return false
 	}
-	return f.arrayType(kids[1]) || f.sliceType(kids[1])
+	return f.arrayType(kids[1]) || f.sliceType(kids[1]) || f.writtenStructType(kids[1])
+}
+
+// writtenStructType reports whether a Type node is a struct type written out.
+func (f *File) writtenStructType(n Node) bool {
+	for c := range it(n.ast) {
+		return c.sym == StructType
+	}
+	return false
 }
 
 func (f *File) arrayType(n Node) bool {
@@ -24046,7 +24055,12 @@ func (f *File) checkRefAssign(s, wantScope *Scope, want TypeNode, value Node, wh
 	if wi == "" || hi == "" || wi == hi {
 		return
 	}
-	haveS, wantS := have.f.typeNodeString(have.tn, false), f.typeNodeString(want, false)
+	// Spelled as Go prints them, a struct written out among them: asked by
+	// typeNodeString alone, a []struct{ i uint8; bit bool } given for a
+	// []struct{ bit bool; i uint8 } had two identities and no name to say
+	// either by, and went to the C compilers, which refused the two C types
+	// (dom127).
+	haveS, wantS := have.f.typeNodeSpelling(have.tn), f.typeNodeSpelling(want)
 	if haveS == "" || wantS == "" {
 		return
 	}
@@ -24058,6 +24072,35 @@ func (f *File) checkRefAssign(s, wantScope *Scope, want TypeNode, value Node, wh
 		mode = "variable"
 	}
 	f.err(f.tok(value.Pos()).Position(), "cannot use %s (%s of type %s) as %s value in %s", f.exprSource(value), mode, haveS, wantS, what)
+}
+
+// typeNodeSpelling is typeNodeString with a struct written out spelled as Go
+// prints one (structSpelling), under any slices, pointers and arrays of a
+// literal length: the type of a message naming two that differ by their
+// fields.
+func (f *File) typeNodeSpelling(tn TypeNode) string {
+	if str := f.typeNodeString(tn, false); str != "" {
+		return str
+	}
+	switch x := tn.(type) {
+	case *TypeNodeStruct:
+		return f.structSpelling(x)
+	case *TypeNodeSlice:
+		if inner := f.typeNodeSpelling(x.TypeNode); inner != "" {
+			return "[]" + inner
+		}
+	case *TypeNodePointer:
+		if inner := f.typeNodeSpelling(x.TypeNode); inner != "" {
+			return "*" + inner
+		}
+	case *TypeNodeArray:
+		if n, ok := arrayNodeLen(x); ok {
+			if inner := f.typeNodeSpelling(x.TypeNode); inner != "" {
+				return fmt.Sprintf("[%d]%s", n, inner)
+			}
+		}
+	}
+	return ""
 }
 
 // inferredScalarAddr names the type of `&x` for a variable x of a predeclared scalar
