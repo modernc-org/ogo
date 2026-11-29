@@ -77,6 +77,42 @@ Go prints:
 -2147483648 4230196224
 ```
 
+### `unsafe.Sizeof`, `Alignof` and `Offsetof` are the target's layout
+
+A struct is laid out as the target's C compiler lays it out: a field of four
+bytes or more, an array of bytes among them, is aligned on four, and the struct's
+size is a multiple of four. gc aligns an array as its element. So a size or an
+offset gc gives is not the one here, and a program reading memory by `Offsetof`
+reads the target's. The whole rule is in specs.go's section on `unsafe`.
+
+```go
+import "unsafe"
+
+type Frame struct {
+	ID       uint32
+	Length   uint8
+	Data     [8]byte
+	IsRemote bool
+}
+
+func main() {
+	var f Frame
+	println(f.ID, unsafe.Sizeof(f), unsafe.Offsetof(f.Data), unsafe.Offsetof(f.IsRemote), unsafe.Alignof(f.Data))
+}
+```
+
+OctoGo prints:
+
+```
+0 20 8 16 4
+```
+
+Go prints:
+
+```
+0 16 5 13 1
+```
+
 ### `append` does not grow a slice past its capacity
 
 A slice's backing is fixed when it is made. An `append` that does not fit panics, where

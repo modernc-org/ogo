@@ -18,6 +18,16 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ## Unreleased
 
+### Language
+
+- **[DIFFERENCES.md](DIFFERENCES.md) says that `unsafe.Sizeof`, `Alignof` and
+  `Offsetof` answer the target's layout**, which aligns a field of four bytes or
+  more on four, an array of bytes among them, where gc aligns an array as its
+  element: a `struct{ ID uint32; Length uint8; Data [8]byte; IsRemote bool }`
+  takes 20 bytes here and 16 in gc. specs.go said so; the page a Go programmer
+  reads first did not. Its example is a test, run on the host and on the board.
+  Found by dom127, can-go's TestFrame_Size.
+
 ### Fixed
 
 - **A wrong answer, silent: a call heading a chain through an interface's
