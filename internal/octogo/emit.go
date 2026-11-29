@@ -4846,6 +4846,13 @@ func (e *emitter) addTypedef(name, text string, ctypes ...string) {
 // in the C of a program that never wrote one (storesPast).
 func (e *emitter) unminted(fn func()) {
 	units := len(e.typedefUnits)
+	// And the static object a package literal's address is (pkgLitObjectOf):
+	// exprMayPanic renders a blank package variable's initializer to ask it,
+	// and `var _ I = &T{}`, Go's assertion that *T implements I, declared an
+	// object nothing reads -- an unused variable to the host's compiler, which
+	// refused the build (dom127).
+	objects := len(e.pkgLitObjects)
+	defer func() { e.pkgLitObjects = e.pkgLitObjects[:objects] }()
 	var elems []string
 	for el := range e.sliceElems {
 		elems = append(elems, el)
@@ -28777,6 +28784,35 @@ func (e *emitter) factorBracketConv(fac Node) (typeAST []int32, arg []int32, ste
 // the representation -- `([]byte)(s)` from a string -- is not identity and is left
 // to the refusal below, which says what is actually wrong with it.
 func (e *emitter) bracketConvOperand(typeAST []int32, arg []int32) (string, bool) {
+	switch kind, elem, name := e.bracketConvKind(typeAST, arg); kind {
+	case bracketConvVar:
+		return e.varRef(name), true
+	case bracketConvNil:
+		e.needSlice(elem)
+		return "(" + sliceCName(elem) + "){0}", true
+	case bracketConvExpr:
+		return e.exprC(arg), true
+	}
+	return "", false
+}
+
+// The kinds of operand bracketConvKind answers: none, a variable, nil, and any
+// other operand typed as the target's slice, rendered where it stands.
+const (
+	bracketConvNone = iota
+	bracketConvVar
+	bracketConvNil
+	bracketConvExpr
+)
+
+// bracketConvKind answers which operand of a bracketed conversion is the
+// value (bracketConvOperand), the target's slice element and the operand's
+// name where it is a variable, rendering nothing: the typing walk asks it of
+// a conversion it types, and a question asked with the operand rendered went
+// into the program -- `([]int)([]int{f(), 7})`, the spelling a code
+// generator writes, minted the literal's backing and ran f once for each time
+// the walk asked, twice at package scope and four times in a function (dom127).
+func (e *emitter) bracketConvKind(typeAST []int32, arg []int32) (kind int, elem, name string) {
 	if elem, isSlice := e.litSliceType(typeAST); isSlice {
 		// A conversion between slice types changes nothing about the header, so any
 		// operand the emitter types as a slice of the same element is the value: a
@@ -28784,28 +28820,27 @@ func (e *emitter) bracketConvOperand(typeAST []int32, arg []int32) (string, bool
 		// a field, a reslice, another conversion. And nil is the nil slice.
 		if name, isName := e.exprIdent(arg); isName {
 			if el, isVar := e.sliceElem(name); isVar && el == elem {
-				return e.varRef(name), true
+				return bracketConvVar, elem, name
 			}
 		}
 		if e.isNilExpr(arg) {
-			e.needSlice(elem)
-			return "(" + sliceCName(elem) + "){0}", true
+			return bracketConvNil, elem, ""
 		}
 		if ct, ok := e.inferCType(arg); ok && e.sliceElemByName[e.underlyingCType(ct)] == elem {
-			return e.exprC(arg), true
+			return bracketConvExpr, elem, ""
 		}
-		return "", false
+		return bracketConvNone, "", ""
 	}
 	name, isName := e.exprIdent(arg)
 	if !isName {
-		return "", false
+		return bracketConvNone, "", ""
 	}
 	if a, isArray := e.arrayDim(typeAST); isArray {
 		if v, isVar := e.arrayVar(name); isVar && v.elem == a.elem && v.declSuffix() == a.declSuffix() {
-			return e.varRef(name), true
+			return bracketConvVar, "", name
 		}
 	}
-	return "", false
+	return bracketConvNone, "", ""
 }
 
 // hoistArrayResultCallKids is hoistArrayResultCall for a factor's children already
@@ -44083,6 +44118,16 @@ func (e *emitter) chainCText(base string, steps []Node) (text, ctype string, add
 				if len(rts) != 1 {
 					return "", "", false, false
 				}
+				// A call of this occurrence bound already (callReadBase, which
+				// binds a chain's call for the readers that take a base by name):
+				// the chain goes on from its result, and the function value is
+				// not bound again -- bound, `fv().xs[1]` left a temporary of fv
+				// nothing read, which the host's compiler refused (dom127).
+				if bound, done := e.hoistedArrayCalls[n.Pos()]; done && bound != "" && e.outResultOf(rts) == "" {
+					cur, text, addr = e.plainOrSlice(rts[0]), bound, true
+					resultTok = -1
+					continue
+				}
 				if out := e.outResultOf(rts); out != "" {
 					// A single STRUCT result is written through the out parameter
 					// (see outResultOf), into a temporary the chain carries on. The
@@ -44242,6 +44287,20 @@ func (e *emitter) chainCText(base string, steps []Node) (text, ctype string, add
 				}
 				if slot < 0 {
 					return "", "", false, false
+				}
+				// A call of this occurrence bound already (callReadBase, which binds
+				// a chain's call for the readers that take a base by name): the chain
+				// goes on from its result. Rendered again, the call was made again
+				// -- `m.D().xs[1]`, `x := m.D().xs` and `len(m.D().arr)` of an
+				// interface's method called D twice, where Go calls it once, the
+				// direct call's chain reading the binding by its position
+				// (resultTok) and this one by nothing (dom127).
+				if bound, done := e.hoistedArrayCalls[steps[i+1].Pos()]; done && bound != "" && ms[slot].arr.bound == "" && ms[slot].out == "" && ms[slot].res != "void" {
+					text, addr = bound, true
+					cur = e.plainOrSlice(ms[slot].res)
+					resultTok = -1
+					i++ // consumed the CallSuffix
+					continue
 				}
 				// The escape rules a call on an interface VARIABLE obeys, asked of
 				// the union over the implementations. Through a chain --
@@ -57332,7 +57391,7 @@ func (e *emitter) inferNode(n Node) (string, bool) {
 					e.failAt(n.ast, stringSliceConvRefused)
 					return "", false
 				}
-				if _, isID := e.bracketConvOperand(typeAST, arg); !isID || len(steps) != 0 {
+				if kind, _, _ := e.bracketConvKind(typeAST, arg); kind == bracketConvNone || len(steps) != 0 {
 					return "", false
 				}
 				if elem, isSlice := e.litSliceType(typeAST); isSlice {
@@ -61848,7 +61907,12 @@ func (e *emitter) frameRefAny(ast []int32) (frameRef, bool) {
 				if arg, ok = e.assertionOperand(ast); !ok {
 					// And `&unsafe.Slice(p, n)[i]` an address where p points.
 					if arg, ok = e.unsafeSliceAddrOperand(ast); !ok {
-						break
+						// And a conversion to a slice type written as the
+						// type, `[]int(x)`, `([]int)(x)`, `(Nums)(x)`, the
+						// operand (sliceConvOperand).
+						if arg, ok = e.sliceConvOperand(ast); !ok {
+							break
+						}
 					}
 				}
 			}
@@ -63041,6 +63105,61 @@ func (e *emitter) qualifiedWholeTarget(base string, steps []Node) (string, bool)
 func (e *emitter) convToSliceType(recv string, suffix []Node) bool {
 	ct, used, ok := e.convChainHead(recv, suffix)
 	return ok && used == len(suffix) && e.isSliceCType(e.underlyingCType(ct))
+}
+
+// sliceConvOperand answers the operand of a conversion to a slice or an
+// interface type the lifetime rules read as the operand -- the same header,
+// the same pointer -- in the spellings callFrameRef does not see, the call
+// being no call of a name: a slice type written out, bare or in parentheses,
+// `[]int(x)` and `([]int)(x)`, and a defined type's name in parentheses,
+// `(Nums)(x)`, the spelling a code generator writes. Unread, each laundered
+// its operand past every sink: `return ([]int)([]int{f(), 7})` handed back a
+// view of the frame's own backing array where `return Nums([]int{...})` was
+// refused, and the caller read a dead frame (dom127).
+func (e *emitter) sliceConvOperand(ast []int32) ([]int32, bool) {
+	fac, ok := e.soleFactorNode(ast)
+	if !ok {
+		return nil, false
+	}
+	if typeAST, arg, steps, ok := e.factorBracketConv(fac); ok {
+		if _, isSlice := e.litSliceType(typeAST); isSlice && len(steps) == 0 && e.sliceConvSource(arg) {
+			return arg, true
+		}
+		return nil, false
+	}
+	kids := slices.Collect(it(fac.ast))
+	if len(kids) != 4 || kids[0].sym != 0 || e.f.ch(kids[0].tok) != LPAREN ||
+		kids[2].sym != 0 || e.f.ch(kids[2].tok) != RPAREN || kids[3].sym != FactorSuffix {
+		return nil, false
+	}
+	name, isName := e.exprIdent(kids[1].ast)
+	if !isName {
+		return nil, false
+	}
+	suffix := slices.Collect(it(kids[3].ast))
+	if len(suffix) != 1 || suffix[0].sym != CallSuffix {
+		return nil, false
+	}
+	args := e.callArgExprs(suffix[0].ast)
+	if len(args) != 1 {
+		return nil, false
+	}
+	if e.convToIfaceType(name, suffix) || e.convToSliceType(name, suffix) && e.sliceConvSource(args[0].ast) {
+		return args[0].ast, true
+	}
+	return nil, false
+}
+
+// sliceConvSource reports an operand a conversion to a slice type hands on as
+// the same header, a slice or nil: `[]byte("x")` of a string is a copy into an
+// array of this frame (constBytesConv), the value's own reference, and read as
+// its operand the copy went out unasked.
+func (e *emitter) sliceConvSource(arg []int32) bool {
+	if e.isNilExpr(arg) {
+		return true
+	}
+	ct, ok := e.inferCType(arg)
+	return ok && e.isSliceCType(e.underlyingCType(ct))
 }
 
 // convToIfaceType is convToSliceType for an INTERFACE target. An interface value holds

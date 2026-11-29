@@ -54,6 +54,162 @@ const hangsFor = 3 * time.Second
 
 var emitRunCases = []emitRunCase{
 	{
+		// dom127's F1: a call heading a chain through an INTERFACE's method,
+		// `m.D().xs[1]`, `x := m.D().xs`, `len(m.D().arr)`, was made twice
+		// where Go makes it once: the readers that take a base by name bind
+		// the call (callReadBase), and the chain rendered again made it again,
+		// the direct call's chain reading the binding by its position and the
+		// interface's by nothing. A function value's call was made once and its
+		// value bound twice, a temporary nothing read (the host's compiler
+		// refused it). The calls recorded in order, the counter Go's.
+		name: "a call heading a chain through an interface, made once",
+		src: `type S struct {
+	xs  []int
+	s   string
+	arr [3]int
+}
+
+var calls int
+
+var back = [4]int{1, 2, 3, 4}
+
+var gs = S{xs: back[:], s: "hello", arr: [3]int{7, 8, 9}}
+
+type I interface {
+	D() *S
+	E(k int) *S
+}
+
+type T struct{}
+
+func (t *T) D() *S {
+	calls = calls*10 + 1
+	return &gs
+}
+
+func (t *T) E(k int) *S {
+	calls = calls*10 + k
+	return &gs
+}
+
+func mk() *S {
+	calls = calls*10 + 3
+	return &gs
+}
+
+func run(m I, fv func() *S) {
+	n := len(m.D().xs)
+	println(n, calls)
+	v := m.D().xs[1]
+	println(v, calls)
+	x := m.E(2).xs
+	println(len(x), calls)
+	a := len(m.D().arr) + cap(m.D().arr)
+	println(a, calls)
+	w := m.E(4).arr[2]
+	println(w, len(m.D().s), calls)
+	k := 0
+	for range m.D().xs {
+		k++
+	}
+	println(k, calls)
+	calls = 0
+	f := fv().xs[2] + len(fv().arr)
+	println(f, calls)
+}
+
+func main() {
+	var t T
+	run(&t, mk)
+}
+`,
+		want: "4 1\n2 11\n4 112\n6 11211\n9 5 1121141\n4 11211411\n6 33\n",
+	},
+	{
+		// dom127's F2: a conversion written around a literal, the spelling a
+		// code generator writes, `([]int)([]int{f(), 7})`, made the literal
+		// once for each time the typing walk asked about the conversion and
+		// once for the value: twice at package scope and four times in a
+		// function, its calls with it (bracketConvOperand rendered the operand
+		// to answer the walk). The calls recorded in order.
+		name: "a conversion written around a literal, made once",
+		src: `type Nums []int
+
+type R struct{ n int }
+
+var calls int
+
+func f() int {
+	calls = calls*10 + 1
+	return calls
+}
+
+var gx = ([]int)([]int{f(), 7})
+
+var gn = (Nums)([]int{f(), 8})
+
+var gr = (*R)(&R{n: f()})
+
+func run() {
+	calls = 0
+	lx := ([]int)([]int{f(), 9})
+	println(len(lx), lx[0], lx[1], calls)
+	var ln Nums = (Nums)([]int{f()})
+	println(len(ln), ln[0], calls)
+	ll := [][]int{([]int)([]int{f(), f()})}
+	println(len(ll[0]), ll[0][1], calls)
+}
+
+func main() {
+	println(len(gx), gx[0], gn[0], gr.n, calls)
+	run()
+}
+`,
+		want: "2 1 11 111 111\n2 1 9 1\n1 11 11\n2 1111 1111\n",
+	},
+	{
+		// dom127's F3: a blank package variable of a literal's address, Go's
+		// assertion that *T implements I, `var _ I = &T{}`, declared the static
+		// object the literal's address is and nothing read it: exprMayPanic
+		// renders the initializer to ask it, unminted forgot the typedefs the
+		// asking minted and not the object, an unused variable to the host's
+		// compiler, which refused the build. One that calls is evaluated, in
+		// its place in the order.
+		name: "a blank package variable of a literal's address",
+		src: `type I interface{ M() int }
+
+type T struct{ n int }
+
+func (t *T) M() int { return t.n }
+
+type R struct{ p *T }
+
+var calls int
+
+func f() int {
+	calls = calls*10 + 1
+	return calls
+}
+
+var _ I = &T{}
+
+var _ = &T{n: 2}
+
+var _ = &R{p: &T{n: 3}}
+
+var _ = &[2]int{1, 2}
+
+var _ I = &T{n: f()}
+
+var used = &T{n: 5}
+
+func main() {
+	println(calls, used.M())
+}
+`,
+		want: "1 5\n",
+	},
+	{
 		// math/big's `_, x = nat(nil).div(stk, nil, x, m)`: a method of several
 		// results on a conversion, in an assignment, a return and a call handed
 		// its results, was refused, "multiple-assignment target/result count

@@ -16,6 +16,43 @@ same area is a new entry under **Unreleased**, not an edit to the old one. Amend
 shipped section tells a reader on that version that they have behaviour they do not.
 `git show vX.Y.Z:CHANGELOG.md` is the check.
 
+## Unreleased
+
+### Fixed
+
+- **A wrong answer, silent: a call heading a chain through an interface's
+  method was made twice**: `len(m.D().xs)`, `m.D().xs[1]`, `x := m.D().xs` and
+  `len(m.D().arr)` called `D` twice where Go calls it once, measured on a
+  P2-EDGE (a range over `m.D().xs` called it once). A reader taking a chain's
+  base by name binds the call, and the chain written again made it again: a
+  direct call's chain reads the binding by its position, and an interface's
+  read nothing. A function value's call, `fv().xs[1]`, was made once and the
+  value bound twice, a temporary nothing read, which the host's compiler
+  refused. In every release checked. Found by dom127, can-go's cantext and
+  canjson, `len(m.Descriptor().Signals)`.
+- **A wrong answer, silent: a conversion written around a literal made it more
+  than once**: `([]int)([]int{f(), 7})`, the spelling a code generator writes,
+  made the literal, and ran its calls, twice at package scope and four times in
+  a function, measured on a P2-EDGE: the typing walk asked the conversion's
+  operand by rendering it. In every release checked. Found by dom127, can-go's
+  generated database, `(*descriptor.Message)(&descriptor.Message{...})` and its
+  slices throughout.
+- **A wrong answer, silent: a conversion of a value that reaches the frame kept
+  it past the frame**: a slice literal, a local array's view or a local's address
+  converted to a slice or an interface type, `[]int([]int{1, 2})`,
+  `([]int)(a[:])`, `(Nums)(...)`, `(I)(&q)`, was returned, stored in a package
+  variable or handed to a goroutine, and the program read a dead frame, measured
+  on a P2-EDGE: only `Nums(x)`, a call of a name, was read by the lifetime rules.
+  Each is refused now, as the value written without the conversion is. In every
+  release checked. Found by dom127's sweep of the conversions (conv-paren).
+- **A blank package variable of a literal's address builds on the host**: `var _
+  I = &T{}`, Go's assertion that `*T` implements `I`, declared the static object
+  the address is and nothing read it, an unused variable to the host's compiler,
+  which refused the build. The target's build was right. In rc.4 and rc.5,
+  since a blank variable's initializer is asked whether it may panic (v0.50.0
+  left the initializer out). Found by dom127, can-go's `var _ Def =
+  &VersionDef{}`.
+
 ## v1.0.0-rc.5
 
 The fifth release candidate for v1.0, tagged out of order: not after three

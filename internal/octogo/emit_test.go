@@ -24409,3 +24409,105 @@ func TestSanitizeElem(t *testing.T) {
 		}
 	}
 }
+
+// TestEmitCConvLifetime: a conversion to a slice or an interface type of a value
+// that reaches this frame is the value to the lifetime rules in every spelling,
+// the type written out bare and in parentheses, `[]int(x)` and `([]int)(x)`, and
+// a defined type's name in parentheses, `(Nums)(x)`, the spelling a code
+// generator writes. Only `Nums(x)`, a call of a name, was read: the others handed
+// a slice literal's backing array, a local array's view and a local's address
+// past every sink, and the caller read a dead frame (dom127's F4, the conv-sink
+// sweep). Each sink is refused as the value written without the conversion is;
+// each use builds; and a string converted to bytes, a copy of this frame, stays
+// refused (the suite's TestEmitCConstBytesConv found the first fix taking it).
+func TestEmitCConvLifetime(t *testing.T) {
+	const head = `type Nums []int
+
+type I interface{ M() int }
+
+type Q struct{ n int }
+
+func (q *Q) M() int { return q.n }
+
+var gv []int
+
+var gb []byte
+
+var gn Nums
+
+var gi I
+
+var gs struct{ v []int }
+
+var done = make(chan bool)
+
+func worker(v []int) {
+	println(len(v))
+	done <- true
+}
+
+func run() {
+	a := [3]int{1, 2, 3}
+	q := Q{n: 2}
+	if a[0] == 0 || q.n == 0 {
+		println("zero")
+	}
+`
+	const tail = `
+}
+
+func main() { run() }
+`
+	for _, test := range []struct{ stmt, want string }{
+		{"gv = []int([]int{1, 2})", "cannot store a slice literal"},
+		{"gv = ([]int)([]int{1, 2})", "cannot store a slice literal"},
+		{"gn = (Nums)([]int{1, 2})", "cannot store a slice literal"},
+		{"gn = Nums([]int{1, 2})", "cannot store a slice literal"},
+		{"gv = ([]int)(a[:])", "cannot store"},
+		{"gv = []int(a[:])", "cannot store"},
+		{"gn = (Nums)(a[:])", "cannot store"},
+		{"gs.v = ([]int)([]int{1, 2})", "cannot store"},
+		{"gi = (I)(&q)", "cannot store"},
+		{"go worker(([]int)([]int{1, 2}))\n\t<-done", "goroutine"},
+		{"v := ([]int)([]int{1, 2})\n\tgv = v", "cannot store"},
+		{"v := ([]int)([]int{1, 2})\n\tprintln(len(v), v[1])", ""},
+		{"v := (Nums)(a[:])\n\tprintln(len(v), v[1])", ""},
+		{"v := (I)(&q)\n\tprintln(v.M())", ""},
+		{"gv = ([]int)(nil)", ""},
+		// A string's bytes are a copy into an array of this frame, the
+		// conversion's own reference: no operand handed on (constBytesConv).
+		{"gb = []byte(\"xy\")", "cannot store"},
+		{"gb = ([]byte)(\"xy\")", "cannot store"},
+	} {
+		t.Run(test.stmt, func(t *testing.T) {
+			src := head + "\t" + test.stmt + "\n" + tail
+			fsys := fstest.MapFS{"main.ogo": &fstest.MapFile{Data: []byte(src)}}
+			pkg, err := Build(-1, []string{"main.ogo"}, fsys)
+			if err == nil {
+				err = EmitC(pkg, io.Discard, Checked())
+			}
+			switch {
+			case test.want == "" && err != nil:
+				t.Errorf("refused: %v\n%s", err, src)
+			case test.want != "" && err == nil:
+				t.Errorf("accepted, want %q\n%s", test.want, src)
+			case test.want != "" && !strings.Contains(err.Error(), test.want):
+				t.Errorf("got %v, want %q", err, test.want)
+			}
+		})
+	}
+	// A return of each, a function of its own.
+	for _, ret := range []string{"[]int([]int{1, 2})", "([]int)([]int{1, 2})", "(Nums)([]int{1, 2})", "([]int)(a[:])"} {
+		t.Run("return "+ret, func(t *testing.T) {
+			src := "type Nums []int\n\nfunc get() []int {\n\ta := [3]int{1, 2, 3}\n\tif a[0] == 0 {\n\t\tprintln(\"zero\")\n\t}\n\treturn " + ret + "\n}\n\nfunc main() { println(len(get())) }\n"
+			fsys := fstest.MapFS{"main.ogo": &fstest.MapFile{Data: []byte(src)}}
+			pkg, err := Build(-1, []string{"main.ogo"}, fsys)
+			if err == nil {
+				err = EmitC(pkg, io.Discard, Checked())
+			}
+			if err == nil || !strings.Contains(err.Error(), "cannot return") {
+				t.Errorf("got %v, want a refusal of the return\n%s", err, src)
+			}
+		})
+	}
+}
