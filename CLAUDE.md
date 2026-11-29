@@ -568,6 +568,21 @@ silent fault puts the count back to 0. Each round's account is in
   the fixes since rc.4 are in a release, on master as the measurement's fixes
   left it: it starts no clock, the count is 0, and the next candidate is the one
   tagged after three clean rounds in a row
+- dom127 (2026-11-29), an autonomous yard truck's CAN network
+  (einride/can-go's frames, DBC parser, descriptors, text and JSON encodings,
+  its DBC compiler and the code it generates for its example database, Go
+  1.27's text/scanner, sort and a cut of encoding/json ported with their tests,
+  the motor controller, the sonars and the IO board on cogs), the first round
+  against rc.5: silent (a call heading a chain through an interface's method
+  made twice; a conversion written around a literal making it twice and four
+  times; a conversion of a value reaching the frame kept past it; b0be216; a
+  defined struct's slice or pointer given one of a struct written out with its
+  fields, so Go's rejects of it built; d534341), two loud faults fixed (a blank
+  package variable of a literal's address, on the host; b0be216; a slice or a
+  pointer of a struct written out given one of other fields, C no compiler
+  builds; d534341), a difference stated (unsafe's layout the target's;
+  2fccc92), two false refusals listed (a conversion to a type in parentheses
+  of a constant no constant; Offsetof of a literal's field) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1710,6 +1725,13 @@ section. A new finding goes there; the rule it leaves goes here too.
   selection alone is asked of the chain it heads: `c.p[0]` was no field
   selection to the checker, and the emitter refused it by accident, a third of
   the rows with no position.** (dom122, fieldSelector; sweeps/undef-field).
+  **A check that finds two types different and cannot spell them still refuses:
+  the identities of two structs written out differed, typeNodeString had no name
+  for either, and the check returned, the C compilers left to refuse it, or,
+  where one struct had a defined twin's C type, to build it.** **A declaration
+  form records its type in every shape a type is written: a local
+  `*struct{...}` recorded none, and every rule asking a variable's type skipped
+  it.** (dom127, sweeps/anon-ref-identity)
 - **A CALL'S RESULT HAD NO STEPS**: **A walk that types a value hands its type back
   to every rule, and a rule asked of a value asks the walk**. **A walk that passes a
   call hands the call to the argument check.** **A lowering that makes a shape
@@ -1745,7 +1767,12 @@ section. A new finding goes there; the rule it leaves goes here too.
   there** (TestEmitCFrameRefForms and its siblings). **A literal is asked what it
   hands on wherever it stands with steps: its elements were asked where it is
   handed on whole, and a part read or a method called on it handed on what they
-  reach.** (dom125, litHeadRef; sweeps/lit-heads)
+  reach.** (dom125, litHeadRef; sweeps/lit-heads). **A conversion is its operand
+  to every rule that follows a reference, in every spelling the grammar gives it,
+  where it hands the operand on: the lifetime rules read `Nums(x)`, a call of a
+  name, and a frame's literal went out through `[]int(x)`, `([]int)(x)` and
+  `(Nums)(x)`; and `[]byte("xy")` copies into the frame, its own reference, which
+  read as its operand went out unasked.** (dom127, sweeps/conv-sink)
 - **KNOWN MEANS MUST**: a rule that PERMITS on what it knows needs what is true on
   every path, one that refuses may believe a mark. **"Nothing here can name it" is an
   answer for a refusal, never for a permission**. **A permission read off a
@@ -1882,7 +1909,14 @@ section. A new finding goes there; the rule it leaves goes here too.
   v twice** (dom104). **A value bound ahead of a statement for its order is
   rendered as what it is there, the argument of nothing around it: an owner a walk
   keeps for the literal it stands in is the literal's, not the value's.** (dom112,
-  bindLitValues).
+  bindLitValues). **A binding a walk makes for an occurrence is read back by every
+  path that renders the occurrence: the direct call's chain read it by the call's
+  position, and an interface's method and a function value's read nothing, so the
+  call ran twice.** **A question asked by rendering forgets all the rendering
+  minted, the file's static objects among them: unminted forgot the typedefs and
+  kept the object, and a conversion's operand rendered to type it went into the
+  program twice and four times.** (dom127, sweeps/len-call-chain, conv-paren,
+  blank-lit)
 - **Where a statement renders a part of itself that Go evaluates conditionally,
   later, or repeatedly, that part is rendered inside emitOwnPrologue**; **a
   statement that renders parts of itself asks where each part's hoisted statements
@@ -1962,7 +1996,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   every printf argument live through the call** (dom63). **A limit the backend
   reports with no name is found by stubbing: the functions whose bodies, taken
   away, take the error with them are the ones to split** (dom106,
-  build/probes/tools/regstub.py).
+  build/probes/tools/regstub.py). **A package's initializer is one frame on main's
+  stack: a table moved to package scope to free a function's registers costs
+  main's stack every temporary its literal takes. And a local struct of n words
+  takes n of the cog's registers: a mark of every arena and pool, held in each
+  subtest, took 65.** (dom127)
 - **A CALL IS DEAR, AND THE BACKEND INLINES WHAT IT IS TOLD TO**: **every inlined
   copy brings the registers of its locals to where it lands**; **A policy is
   measured by what it breaks**; **no program fails to build for having been made
