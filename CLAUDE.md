@@ -583,6 +583,13 @@ silent fault puts the count back to 0. Each round's account is in
   builds; d534341), a difference stated (unsafe's layout the target's;
   2fccc92), two false refusals listed (a conversion to a type in parentheses
   of a constant no constant; Offsetof of a literal's field) -- 0
+- dom128 (2026-11-30), a tram's passenger information displays
+  (github.com/rivo/uniseg's grapheme clusters, word and sentence boundaries,
+  line breaking and East Asian width ported with its tests and examples, the
+  vehicle bus, the front sign and the interior display on cogs), the second
+  round against rc.5's line, on master d021f8a: clean, one loud gap listed (a
+  switch of many cases whose results the C writes through a pointer, past a
+  cog's registers) -- 1
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1477,7 +1484,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   mutations are the run cases' mutations for the shapes it brings**. **A batch's
   REJ/REJ list is a net too**. **When a mutant is taken, probe its line alone before
   writing a rule: what is missing may be the variable's type.** **A harness's
-  header is checked against what it runs** (run.py's twins, amd64 for 386). **A
+  header is checked against what it runs** (run.py's twins, amd64 for 386).
+  **A harness's filter of the loader's lines is asked of what the program
+  prints: "( " began the banner's line and an example's.** (dom128,
+  mutate/board.sh). **A
   probe script runs bare as all.sh runs it: every argument has a default, and
   nothing it writes lands where it is run** (dom87). **A board check that stops at
   a panic reads what came before it, or the board pins none of it.** **A harness
@@ -2000,7 +2010,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   stack: a table moved to package scope to free a function's registers costs
   main's stack every temporary its literal takes. And a local struct of n words
   takes n of the cog's registers: a mark of every arena and pool, held in each
-  subtest, took 65.** (dom127)
+  subtest, took 65.** (dom127). **A result written through a pointer is asked
+  what each branch storing it costs the cog: a switch returning (int, bool,
+  int) kept four registers a case, where (int, int, int), returned in
+  registers, kept none.** (dom128, found/f1-outparam-switch-registers)
 - **A CALL IS DEAR, AND THE BACKEND INLINES WHAT IT IS TOLD TO**: **every inlined
   copy brings the registers of its locals to where it lands**; **A policy is
   measured by what it breaks**; **no program fails to build for having been made
