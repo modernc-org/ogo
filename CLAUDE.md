@@ -590,6 +590,12 @@ silent fault puts the count back to 0. Each round's account is in
   round against rc.5's line, on master d021f8a: clean, one loud gap listed (a
   switch of many cases whose results the C writes through a pointer, past a
   cog's registers) -- 1
+- dom129 (2026-12-01), an office fax machine (golang.org/x/image's ccitt and
+  tiff ported with their tests, the machine's own T.4 and T.6 encoder over
+  ccitt's tables, the scanner and an ECM line on cogs, the page filed as TIFFs
+  read back), the third round against rc.5's line, on master 3069c3b: clean,
+  one loud host gap listed (a variable read by nothing but unsafe.Sizeof,
+  Alignof or Offsetof, unused in the host's C) -- 2
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1487,7 +1493,9 @@ section. A new finding goes there; the rule it leaves goes here too.
   header is checked against what it runs** (run.py's twins, amd64 for 386).
   **A harness's filter of the loader's lines is asked of what the program
   prints: "( " began the banner's line and an example's.** (dom128,
-  mutate/board.sh). **A
+  mutate/board.sh). **A comparison a harness makes by the text of two lines is
+  asked what the twin rewrites: printf is fmt.Printf there, and Go's line read
+  as another.** (dom129, rejwhy.sh). **A
   probe script runs bare as all.sh runs it: every argument has a default, and
   nothing it writes lands where it is run** (dom87). **A board check that stops at
   a panic reads what came before it, or the board pins none of it.** **A harness
@@ -1557,7 +1565,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   compiler reads the columns, and an if they mislead is no build under -Werror**
   (dom106). **A run case's values fill its type's width: 107 printed by %d read
   right on the host and wrong on the board, and 7000000049 would have failed
-  both.** (dom121).
+  both.** (dom121). **An operand Go does not evaluate is still a use: a
+  variable only unsafe.Sizeof asks of is one the host's C reads nowhere, the
+  row of dom104's array ranged for its indices alone and rc.4's field read only
+  by %T.** (dom129, listed).
 - **When a new refusal fails an old test, ask Go about the test's program before
   doubting the refusal.** **A false refusal fixed in the checker is a program the
   emitter is handed next**. **A new summary rule is run over every program the
