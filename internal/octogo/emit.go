@@ -29472,7 +29472,13 @@ func (e *emitter) emitVarList(names []string, typeAST []int32, inits [][]int32) 
 func (e *emitter) emitPackageVarList(names []string, typeAST []int32, inits [][]int32) {
 	for i, nm := range names {
 		if nm == "_" {
-			continue // a blank package variable declares nothing
+			// A blank package variable declares nothing, and Go runs its
+			// initializer in its place all the same, as the single form's
+			// (pkgInitBlank): `var _, _ = register(), 0` called nothing and `var
+			// g, _ = 1, xs[i]` past the end ran main, in every release (dom130,
+			// sweeps/blank-list).
+			e.pkgInitBlank(inits[i])
+			continue
 		}
 		ctype := ""
 		switch {
@@ -53757,12 +53763,16 @@ func (e *emitter) emitValueList(targets []assignTarget, declare []bool, rhs []No
 		// its turn, and bound to nothing. Bound, it was a temporary nothing read --
 		// an unused variable to both compilers, which a -Werror build refuses, a cog
 		// register, and for a struct holding an array a copy the target refuses.
+		// A value that may panic does something too, as the single form `_ = x`
+		// and a blank package variable's initializer (pkgInitBlank) know: `_, _ =
+		// a[i], 0` past the end, `_, _ = *p, 0` of a nil p and `y, _ := 1, 7 / z`
+		// ran on where Go panics, in every release (dom130, sweeps/blank-list).
 		if t := targets[i]; t.name == "_" && t.plain() {
 			if b, bound := e.boundOperands[&r.ast[0]]; bound {
 				b.used = true
 				e.ind()
 				e.emit("(void)" + b.name + ";\n")
-			} else if e.exprHasEffect(r.ast) {
+			} else if e.exprHasEffect(r.ast) || e.exprMayPanic(r.ast) {
 				e.emitDiscard(r.ast)
 			}
 			continue

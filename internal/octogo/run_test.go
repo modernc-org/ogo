@@ -12800,6 +12800,70 @@ func main() {
 		want: "panic: index out of range",
 	},
 	{
+		// dom130's F1: a blank target of a list assignment or a := keeps
+		// nothing, and Go evaluates its value all the same: one that may panic
+		// was left out, as doing nothing, and `_, _ = 0, a[idx]` past the end
+		// ran on where Go panics, in every release.
+		name:   "a blank target of a list whose value may panic stops the program",
+		panics: true,
+		src: `var idx = 5
+
+func main() {
+	var a [3]int
+	a[0] = 1
+	y, _ := 1, a[0]
+	println("before", y)
+	_, _ = 0, a[idx]
+	println("after")
+}
+`,
+		want: "before 1\npanic: index out of range",
+	},
+	{
+		// dom130's F1: a blank name of a package list declaration declares
+		// nothing, and Go runs its value in its place all the same: `var _, _ =
+		// one(), two()` called neither, in every release.
+		name: "a blank name of a package list declaration runs its value",
+		src: `var calls int
+
+func one() int {
+	calls = calls*10 + 1
+	return 1
+}
+
+func two() int {
+	calls = calls*10 + 2
+	return 2
+}
+
+var _, _ = one(), two()
+
+var g, _ = 3, one()
+
+func main() {
+	println(calls, g)
+}
+`,
+		want: "121 3\n",
+	},
+	{
+		// dom130's F1: ... and one whose value may panic stops the program
+		// before main, as the single form's does.
+		name:   "a blank name of a package list declaration whose value panics stops the program before main",
+		panics: true,
+		src: `var xs = []int{1, 2, 3}
+
+var i = 5
+
+var g, _ = 7, xs[i]
+
+func main() {
+	println("main ran", g)
+}
+`,
+		want: "panic: index out of range",
+	},
+	{
 		// Go initializes, step by step, the variable earliest in declaration
 		// order that is ready. The steps were placed in passes, so a waits on b
 		// ran after c too; a package slice's fill was a step named by its

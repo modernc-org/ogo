@@ -30,6 +30,13 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A wrong answer, silent: a blank target of a list whose value may panic was
+  not evaluated**: `_, _ = a[i], 0` past the end of `a`, `y, _ := 1, *p` of a
+  nil `p` and `_, _ = 0, n / z` of a zero `z` ran on where Go panics, measured
+  on a P2-EDGE; and a blank name of a package list declaration, `var _, _ =
+  register(), 0` or `var g, _ = 1, xs[i]`, ran nothing at all, a call
+  included. The single forms, `_ = a[i]` and `var _ = register()`, were
+  right. In every release. Found by dom130, pion/opus's SILK decoder.
 - **A wrong answer, silent: a call heading a chain through an interface's
   method was made twice**: `len(m.D().xs)`, `m.D().xs[1]`, `x := m.D().xs` and
   `len(m.D().arr)` called `D` twice where Go calls it once, measured on a
