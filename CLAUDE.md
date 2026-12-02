@@ -596,6 +596,17 @@ silent fault puts the count back to 0. Each round's account is in
   read back), the third round against rc.5's line, on master 3069c3b: clean,
   one loud host gap listed (a variable read by nothing but unsafe.Sizeof,
   Alignof or Offsetof, unused in the host's C) -- 2
+- dom130 (2026-12-02), an apartment building's door intercom (pion/opus's
+  SILK decoder, range decoder, table of contents header and Ogg reader and
+  pion/rtp's packets, header extensions, packetizer and Opus payloading ported
+  with their tests, the door station and the line on cogs), the fourth round
+  against rc.5's line, on master 4cb905a: silent (a blank target of a list
+  whose value may panic evaluated nothing, `_, _ = a[i], 0` past the end, and
+  a blank name of a package list declaration ran nothing, a call included;
+  280e47f), three listed (a method promoted from an embedded struct called on
+  a literal's address in parentheses, with no position; a store of the
+  frame's view through a local holding a literal's address; a blank list whose
+  values nothing reads, unused in the host's C) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1495,7 +1506,9 @@ section. A new finding goes there; the rule it leaves goes here too.
   prints: "( " began the banner's line and an example's.** (dom128,
   mutate/board.sh). **A comparison a harness makes by the text of two lines is
   asked what the twin rewrites: printf is fmt.Printf there, and Go's line read
-  as another.** (dom129, rejwhy.sh). **A
+  as another.** (dom129, rejwhy.sh). **A mutant's DIFF where one cog panics
+  while another prints is asked of Go's own twin at GOMAXPROCS above 1: where
+  Go's output varies too, the order is the scheduler's.** (dom130). **A
   probe script runs bare as all.sh runs it: every argument has a default, and
   nothing it writes lands where it is run** (dom87). **A board check that stops at
   a panic reads what came before it, or the board pins none of it.** **A harness
@@ -1947,7 +1960,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   parenthesis, a dereference, a conversion, a call** (nodeHasEffect). **A
   statement that declares as it goes is given a prologue per declaration: a var
   group's later spec reads what the earlier ones declare, and a value bound ahead
-  of the group read the name before it was there.** (dom119, emitVarDecl).
+  of the group read the name before it was there.** (dom119, emitVarDecl). **A
+  question one form asks of a blank's value is asked by every form: the single
+  `_ = x` and a blank package variable asked whether the value may panic, and
+  a list's blank asked only whether it calls.** (dom130, sweeps/blank-list).
 - **A RUN OF PREFIX OPERATORS IS ONE NODE**: **A rule written for an operator and
   its operand asks what the grammar's repetition hands it: a run of prefix
   operators is one node, and the operand of the first is the rest of the run.**
