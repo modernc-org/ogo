@@ -607,6 +607,14 @@ silent fault puts the count back to 0. Each round's account is in
   a literal's address in parentheses, with no position; a store of the
   frame's view through a local holding a literal's address; a blank list whose
   values nothing reads, unused in the host's C) -- 0
+- dom131 (2026-12-03), a village church's bell tower
+  (github.com/teambition/rrule-go ported with its tests and examples over Go
+  1.27's time and its zone database, DCF77's transmitter and receiver on cogs
+  setting the clock, the tower's schedules RFC 5545 text walked across Easter
+  night and the change to summer time, a ringer cog), the first round against
+  master on dom130's records, 8bf7fb0: clean, one loud fault fixed (a struct
+  of a 64-bit member passed by value and named like a member the function
+  selects, C the target's compiler refuses; bfd12c9) -- 1
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1465,6 +1473,9 @@ section. A new finding goes there; the rule it leaves goes here too.
   output shows is the first question a mutant's DIFF asks** (dom108). **An arena
   two cogs allocate from grows a slice in place by how their allocations
   interleave: its peak is the scheduler's, and no output.** (dom113). **A
+  release of an arena asks what outlives it of what the walk made: a time
+  holds a pointer to its Location, which Go's collector keeps alive.**
+  (dom131, the cell). **A
   runner's list is counted against the tests it is listed from: a pattern blind
   to gofmt's alignment of one-line functions left three unrun, in the twin as in
   the program.** (dom121, testlist.py). **A runner's list is read off the Go
@@ -2133,7 +2144,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   made one in the first shape** (dom81, doc/compound-row-element.c). **A
   workaround's gate is asked of every cast the emitter writes, not only of the
   casts the program writes: a conversion was bound, and the narrowing and the byte
-  the emitter adds itself were not.** (dom102, castC). **A dropped
+  the emitter adds itself were not.** (dom102, castC). **A gate asking
+  what the backend keeps whole asks the widths on both sides of a long: a
+  member narrower than one was asked, and time.Time's uint64 and int64,
+  wider, were not.** (dom131, memberShadowParam;
+  found/f1-param-64bit-member/sweep). **A dropped
   load leaves a mark in the listing: a register a function reads and no instruction
   of it writes** (build/probes/tools/unwritten.py).
 - **A workaround written from a symptom covers the symptom: the backend's source is
