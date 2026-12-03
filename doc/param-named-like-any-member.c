@@ -1,6 +1,7 @@
 // A struct parameter passed BY VALUE that the backend keeps whole -- one with a
-// member narrower than a long, a byte, a bool, a uint16, or an aggregate member --
-// cannot be named like ANY member the function selects, of whatever struct:
+// member narrower or wider than a long, a byte, a bool, a uint16, an int64, or an
+// aggregate member -- cannot be named like ANY member the function selects, of
+// whatever struct:
 //
 //	typedef struct dir dir;  struct dir { FS *fs; unsigned short first; };
 //	typedef struct it it;    struct it { int d; int i; };
@@ -15,7 +16,13 @@
 // a pointer parameter. Measured with the in-process flexcc (spin2cpp b5993a84 with
 // the carried diffs) 2026-10-26, the renamed form printing gcc's values on a
 // P2-EDGE; found by a FAT file system's `func (d dir) create(..., it *dirIter)`
-// storing `it.d = d` (dom72).
+// storing `it.d = d` (dom72). A member wider than a long is the same row,
+// measured 2026-12-03 (the in-process flexcc of master 8bf7fb0): a struct of a
+// uint64, an int64 and a pointer, of one int64, of a uint64 beside an int, each
+// refused as `void put(S *s, T d) { s->d = d; }`, where one of three ints or of
+// an int and a pointer builds; found by rrule-go's `func (set *Set)
+// DTStart(dtstart time.Time)` storing `set.dtstart = dtstart` over Go's
+// time.Time{wall uint64; ext int64; loc *Location} (dom131).
 //
 // It is loud. The emitter receives such a parameter under another name wherever
 // its name is one a member may have, and copies it into a local of its own on

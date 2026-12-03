@@ -30,6 +30,15 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A build refused by the target's C compiler: a struct with a 64-bit member
+  passed by value and named like a member the function selects**, `func (set
+  *Set) DTStart(dtstart time.Time)` storing `set.dtstart = dtstart`, or a
+  `func keep(h *holder, n span)` of a `span{n int64}` storing `h.n`: "Expecting
+  identifier after '.'" from `ogo build`, where the host built it. The backend
+  keeps such a struct whole, as it keeps one with a byte or an aggregate
+  member, which the parameter's renaming asked for; a member wider than a long
+  was not asked. Loud: no binary was ever wrong. In every release checked.
+  Found by dom131, rrule-go's Set over Go's time.Time.
 - **A wrong answer, silent: a blank target of a list whose value may panic was
   not evaluated**: `_, _ = a[i], 0` past the end of `a`, `y, _ := 1, *p` of a
   nil `p` and `_, _ = 0, n / z` of a zero `z` ran on where Go panics, measured

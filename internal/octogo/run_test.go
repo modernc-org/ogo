@@ -28644,6 +28644,52 @@ func main() {
 		want: "2 7 2\n8 5\n",
 	},
 	{
+		// The same of a struct with a member wider than a long, which the target's
+		// compiler keeps whole too: time.Time's {wall uint64; ext int64; loc
+		// *Location} as rrule-go's `func (set *Set) DTStart(dtstart time.Time)`
+		// storing `set.dtstart = dtstart`, and a struct of one int64 (dom131).
+		name: "a struct of a 64-bit member passed by value, named like a member",
+		src: `type stamp struct {
+	wall uint64
+	ext  int64
+	loc  *int
+}
+
+type set struct {
+	dtstart stamp
+	n       int
+}
+
+func (s *set) start(dtstart stamp) {
+	s.dtstart = dtstart
+	s.n = int(s.dtstart.ext)
+}
+
+type span struct{ n int64 }
+
+type holder struct {
+	n  int
+	sp span
+}
+
+func keep(h *holder, n span) int64 {
+	h.n = 3
+	h.sp = n
+	return n.n + int64(h.n)
+}
+
+func main() {
+	z := 9
+	var s set
+	s.start(stamp{1, 42, &z})
+	println(s.dtstart.wall, s.dtstart.ext, *s.dtstart.loc, s.n)
+	var h holder
+	println(keep(&h, span{40}), h.n, h.sp.n)
+}
+`,
+		want: "1 42 9 42\n43 3 40\n",
+	},
+	{
 		// A Builder held in a field and in an array's element: its String is a view
 		// of what the holder holds, and an array of Builders was C of types nothing
 		// declared, the Builder's needs minted first by a question that forgets

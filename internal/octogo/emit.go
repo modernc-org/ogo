@@ -24442,12 +24442,15 @@ func paramArgName(name string) string { return paramArgPrefix + userIdent(name) 
 // entry (emitParamCopies, emitRecvCopy).
 //
 // A struct the backend keeps whole rather than split over registers -- one with an
-// aggregate member or a member narrower than a long, a byte, a bool, a uint16 -- is
-// refused the same way wherever the function selects ANY member named like the
-// parameter, of whatever struct: `it->d = x` in a `func (d dir) create(..., it
-// *dirIter)` of a `dir{fs *FS; first uint16}`. So such a parameter is received under
-// another name wherever its name is one a member may have, the program's structs'
-// or the runtime's (memberNameUsed).
+// aggregate member or a member narrower or wider than a long, a byte, a bool, a
+// uint16, an int64 -- is refused the same way wherever the function selects ANY
+// member named like the parameter, of whatever struct: `it->d = x` in a `func (d
+// dir) create(..., it *dirIter)` of a `dir{fs *FS; first uint16}`, and `set->dtstart
+// = x` in a `func (set *Set) DTStart(dtstart time.Time)` of a time.Time{wall
+// uint64; ext int64; loc *Location}, which the gate had not asked of a member wider
+// than a long (dom131). So such a parameter is received under another name wherever
+// its name is one a member may have, the program's structs' or the runtime's
+// (memberNameUsed).
 func (e *emitter) memberShadowParam(name, ct string) bool {
 	if name == "" || name == "_" || e.isPointer(ct) || e.byRefParam(ct) {
 		return false
@@ -24460,7 +24463,7 @@ func (e *emitter) memberShadowParam(name, ct string) bool {
 			return true
 		}
 		switch e.underlyingCType(f.ctype) {
-		case cBool, "uint8_t", "int8_t", "uint16_t", "int16_t":
+		case cBool, "uint8_t", "int8_t", "uint16_t", "int16_t", "uint64_t", "int64_t":
 			aggregate = true
 		}
 		whole = whole || aggregate
