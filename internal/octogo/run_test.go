@@ -28690,6 +28690,45 @@ func main() {
 		want: "1 42 9 42\n43 3 40\n",
 	},
 	{
+		// A multiple assignment binds each value to a temporary of its target's
+		// type where the value is a constant; a float64 is cF64, and until
+		// dom132 it was asked as "double": `a, b = 0, 1` of float64s bound
+		// each to an int initialized with the constant's two words, C neither
+		// compiler builds, in a variable, a field, an element, through a
+		// pointer, of a defined type and beside an int (geodesic's
+		// `sig12, m12x, s12x = 0, 0, 0`).
+		name: "constants assigned together to float64 targets",
+		src: `const k = 5
+
+const kf float64 = 2.5
+
+type F float64
+
+type P struct{ a, b float64 }
+
+func main() {
+	var a, b float64
+	a, b = 0, 1
+	println(a, b)
+	a, b = 1<<40, -3
+	println(a, b)
+	var p P
+	p.a, p.b = k, 0.5
+	var s [2]float64
+	s[0], s[1] = 7, a
+	pa := &a
+	*pa, b = kf, 4
+	var f, g F
+	f, g = 1, 2
+	var x float64
+	var n int
+	x, n = 6, 6
+	println(p.a, p.b, s[0], s[1], a, b, float64(f+g), x, n)
+}
+`,
+		want: "0 1\n1.099511627776e+12 -3\n5 0.5 7 1.099511627776e+12 2.5 4 3 6 6\n",
+	},
+	{
 		// A Builder held in a field and in an array's element: its String is a view
 		// of what the holder holds, and an array of Builders was C of types nothing
 		// declared, the Builder's needs minted first by a question that forgets

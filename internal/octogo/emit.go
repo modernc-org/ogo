@@ -53948,10 +53948,13 @@ func (e *emitter) bindStoredFuncValue(t assignTarget, value []int32) {
 // `1<<40`, in a variable, a field, an element and through a pointer alike. Silent on
 // the target; the host's compiler said "overflow in conversion" of the ones it
 // could see. A TYPED constant already has the target's type, Go allowing no other
-// there, so answering with the target's changes nothing for one.
+// there, so answering with the target's changes nothing for one. A float64 is
+// cF64 since c9eb76c, and until dom132 it was asked as "double" here: `a, b = 0,
+// 1` of float64s bound each value to an int temporary initialized with the
+// constant's two words, C neither compiler builds.
 func (e *emitter) constTmpCType(ct, target string, rhs []int32) string {
 	u := e.underlyingCType(target)
-	if cIntWidths[u] == 0 && u != "float" && u != "double" {
+	if cIntWidths[u] == 0 && u != "float" && u != "double" && u != cF64 {
 		return ct
 	}
 	if _, isConst := e.foldConstVal(rhs); !isConst {

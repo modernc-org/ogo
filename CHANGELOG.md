@@ -30,6 +30,16 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A build refused by both C compilers: constants assigned together to
+  float64 targets**, `a, b = 0, 1` of two float64s, a field, an element, a
+  pointee or a type defined over float64 among them, and geodesic's `sig12,
+  m12x, s12x = 0, 0, 0`: "incompatible types in assignment" from `ogo build`.
+  Each value was bound to a temporary of the target's type only where the
+  target was an integer, a float32 or a C double, and a float64 is two words
+  since it became IEEE binary64 (v0.59.0), so an untyped constant's temporary
+  was an int. Loud: no binary was ever wrong. In every release since float64
+  is binary64 (v0.59.0 on; v1.0.0-rc.5 checked, and v0.50.0, whose float64 was
+  a float, builds it). Found by dom132, tidwall/geodesic's GenInverse.
 - **A build refused by the target's C compiler: a struct with a 64-bit member
   passed by value and named like a member the function selects**, `func (set
   *Set) DTStart(dtstart time.Time)` storing `set.dtstart = dtstart`, or a
