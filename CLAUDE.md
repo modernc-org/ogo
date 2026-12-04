@@ -615,6 +615,17 @@ silent fault puts the count back to 0. Each round's account is in
   master on dom130's records, 8bf7fb0: clean, one loud fault fixed (a struct
   of a 64-bit member passed by value and named like a member the function
   selects, C the target's compiler refuses; bfd12c9) -- 1
+- dom132 (2026-12-04), a sailing yacht's chartplotter
+  (github.com/adrianmo/go-nmea's parser and 31 sentence types and
+  github.com/tidwall/geodesic ported with their tests, a GPS, an instrument
+  bus and an ARPA radar on cogs, the route's cross-track error, a ferry's
+  closest approach and the race area on the ellipsoid), the second round
+  against master on dom131's records, 1c31042: clean, one loud fault fixed
+  (constants assigned together to float64 targets, `a, b = 0, 1`, C neither
+  compiler builds; f0022f7), one loud gap listed (a function whose parameters
+  take more than 32 words crashes the backend), one false refusal listed (a
+  call through a function value held in a field, handed a local's address),
+  a formatter shape listed -- 2
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1533,7 +1544,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   its DIFF is called a fault: an int of a NaN is -2147483648 on 386 and 0 on
   arm64.** (dom109). **A difference a mutant shows is stated in DIFFERENCES.md
   before it is called by design: the prints of two cogs mixing was noise to the
-  rounds of October, and no page said so.** (dom110).
+  rounds of October, and no page said so.** (dom110). **A mutator's comment is
+  the language's: a library translated from C writes /* */, and an apostrophe
+  in one hid 943 lines of its code from every mutant while 49 of 400 changed
+  nothing but a comment.** (dom132, mutate/mutate.py).
 - **A PROGRAM GO REJECTS IS A ROW** (`scripts/rejects.sh`): **What `ogo build` does
   with such a program is the measure** -- **And measure with a struct of MORE THAN
   ONE WORD, and RUN the binary**. **A check written for one of gc's directives
@@ -2036,7 +2050,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   before the board finds them one at a time.** **A FLOAT64 IS ASKED WHAT A DOUBLE
   WAS**: **A new spelling of a type is grepped for in every test of the old one:
   each `"double"` the float64 was not added to was a question it had not been
-  asked.**
+  asked.** **A grep that moves a type to a new spelling is closed by a sweep of
+  the shapes each hit gates, not by the hits it changed: a month after
+  binary64, constTmpCType's "double" stood without cF64, and `a, b = 0, 1` of
+  two float64s built nowhere.** (dom132, found/f1-f64-multiassign-const)
 - **A TEMPORARY IS A COG REGISTER**: every C local takes one of a pool of 480
   (`grep -c '\tres\t1' prog.p2asm` counts them), so a new lowering is asked what it
   hands a call BY VALUE. **A program written as Go that fails the cog's registers is
