@@ -32449,6 +32449,22 @@ func (e *emitter) emitFloatPrefixFold(ast []int32, kids []Node) bool {
 		return false
 	}
 	ut := e.underlyingCType(ct)
+	if ut == cF64 {
+		// A level whose operands are all untyped constants infers their default
+		// type, a float64's, and is no level of float64s, which emitF64Level
+		// writes where a float64 operand computes: Go folds it whole, exactly, and
+		// rounds it once where it meets its type. Since float64 is binary64
+		// (c9eb76c) its type was no "double" here, the level was written for C to
+		// compute, and its divisor guarded as an int's: `var a float32 = 4.0 /
+		// 5.477` was 4.0/5 = 0.8, `7 / 2.0` 3, `2.5 / 0.5` an integer divide by
+		// zero, in a float32's declaration, assignment, field, element, argument,
+		// return and package variable alike (dom133). It is the double C converts
+		// at the float32, as before.
+		if _, ok := e.foldValSeq(kids); !ok {
+			return false
+		}
+		ut = "double"
+	}
 	if ut != "double" && ut != "float" {
 		return false
 	}
@@ -59576,8 +59592,9 @@ func (e *emitter) emitExprNode(n Node) {
 					ct = e.underlyingCType(ct)
 					// A float divisor is never guarded: Go's float division by zero is
 					// ±Inf/NaN, not a panic, and ogo_nonzero(int) would truncate the
-					// divisor (2.5 -> 2), miscompiling the division.
-					if ct == "double" || ct == "float" {
+					// divisor (2.5 -> 2), miscompiling the division. A float64's C
+					// type is cF64 (dom133).
+					if ct == "double" || ct == "float" || ct == cF64 {
 						e.emitExprNode(c)
 						return
 					}
@@ -59716,9 +59733,16 @@ func (e *emitter) emitExprNode(n Node) {
 			}
 			// A float constant expression there is spelled as its value: `-Neg`
 			// names a `static const` object under a unary minus, neither of which
-			// that compiler takes in an initializer.
+			// that compiler takes in an initializer. An untyped one infers its
+			// default type, a float64's, cF64 since c9eb76c, and was written as it
+			// stood, `{--2.5}` for a `const Neg = -2.5`, a decrement to both C
+			// compilers (dom133); a float64 position spells it before this.
 			if ct, ok := e.inferCType(n.ast); ok {
-				if ut := e.underlyingCType(ct); ut == "double" || ut == "float" {
+				ut := e.underlyingCType(ct)
+				if ut == cF64 {
+					ut = "double"
+				}
+				if ut == "double" || ut == "float" {
 					if v, ok := e.foldValNode(n); ok {
 						if lit, ok := floatSpelling(v, ut); ok {
 							e.emit(lit)

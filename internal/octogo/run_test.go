@@ -28729,6 +28729,45 @@ func main() {
 		want: "0 1\n1.099511627776e+12 -3\n5 0.5 7 1.099511627776e+12 2.5 4 3 6 6\n",
 	},
 	{
+		// A level of untyped constants infers their default type, a float64's,
+		// cF64 since binary64, and until dom133 was folded only where it asked
+		// "double": where a float32 took it -- a declaration, an assignment, a
+		// field, an element, an argument, a return, a package variable -- it was
+		// written for C to compute, a float divisor under the int guard,
+		// `4.0 / ogo_nonzero(5.477)` 0.8, `7 / 2.0` 3 and `2.5 / 0.5` an integer
+		// divide by zero; and a negated constant in an initializer was written
+		// `--2.5`, a decrement to both C compilers (mgl32's TestQuatNormalize).
+		name: "untyped constant levels where a float32 takes them",
+		src: `const neg = -2.5
+
+type F struct{ v float32 }
+
+type T32 float32
+
+var pa float32 = 4.0 / 5.477
+
+var pf = F{7 / 2.0}
+
+var pe = [2]float32{-neg, 1}
+
+func arg(x float32) float32 { return x }
+
+func ret() float32 { return 1 / 3.0 / 7.1 }
+
+func main() {
+	var a float32 = 4.0 / 5.477
+	var b float32
+	b = 7 / 2.0
+	c := F{2.5 / 0.5}
+	d := [2]float32{1e10 / 3.3, -neg}
+	var e T32 = 10 / 2.5
+	f := []float32{-neg}
+	printf("%v %v %v %v %v %v %v %v %v %v %v\n", a, b, c, d, e, f, arg(-4.0/5.477), ret(), pa, pf, pe)
+}
+`,
+		want: "0.73032683 3.5 {5} [3.030303e+09 2.5] 4 [2.5] -0.73032683 0.04694836 0.73032683 {3.5} [2.5 1]\n",
+	},
+	{
 		// A Builder held in a field and in an array's element: its String is a view
 		// of what the holder holds, and an array of Builders was C of types nothing
 		// declared, the Builder's needs minted first by a question that forgets

@@ -30,6 +30,19 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A wrong answer, silent: an untyped constant expression dividing by a float
+  constant, where a float32 takes it**, `var a float32 = 4.0 / 5.477`, was 0.8
+  where Go's is 0.73032683, `7 / 2.0` was 3 and `2.5 / 0.5` panicked "integer
+  divide by zero", on the host and on the board, in a declaration, an
+  assignment, a field, an element, an argument, a return or a package
+  variable, of float32 or of a type defined over it. The expression was not
+  folded, as it was before float64 became IEEE binary64, but written for C to
+  compute, its divisor through the guard for an integer divisor, which
+  truncated it. And a negated untyped float constant in a literal or a
+  package initializer, `[]float32{-neg}` of a `const neg = -2.5`, was written
+  as a decrement, which both C compilers refuse. In every release since
+  float64 is binary64 (v0.59.0 on; v1.0.0-rc.5 checked, and v0.50.0 builds
+  both right). Found by dom133, go-gl/mathgl's TestQuatNormalize.
 - **A build refused by both C compilers: constants assigned together to
   float64 targets**, `a, b = 0, 1` of two float64s, a field, an element, a
   pointee or a type defined over float64 among them, and geodesic's `sig12,
