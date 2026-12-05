@@ -3654,8 +3654,63 @@ func (e *emitter) selectChan(n Node, c *selectCase) bool {
 const pkgInitCName = "ogo_pkg_init"
 
 // zeroInitC is the C initializer for a zero value of ctype: a brace for anything
-// aggregate, 0 otherwise.
+// aggregate, 0 otherwise -- zeroMarkC's, but where the target's compiler reads
+// "{0}" short of what C says of it (zeroInFull).
 func (e *emitter) zeroInitC(ctype string) string {
+	z := e.zeroMarkC(ctype)
+	if z == "{0}" && e.zeroInFull(ctype) {
+		return e.zeroBraceC(e.underlyingCType(e.unaliased(ctype)))
+	}
+	return z
+}
+
+// zeroInFull reports whether the zero of a struct is written out in full,
+// zeroBraceC's every field with an array field's braces, where "{0}" would do in
+// C. The target's compiler holds a local struct in registers when its address is
+// never taken, it takes 16 bytes or fewer and its members are all longs, scalars
+// or arrays of 4-byte elements (spin2cpp's TypeGoesOnStack and longOnly; see
+// regHeldArrayField), and initializes such a local member by member
+// (AddInitializers in its functions.c): a member given no initializer of its own
+// -- past the last one written, or an array whose braces the initializer leaves
+// off -- is assigned the scalar 0, and an array member so assigned has its first
+// long written and the rest left as the registers held them. `var s T` of a
+// `struct { A [3]int; N int }`, written `T s = {0};`, read s.A[1] and s.A[2] as
+// garbage on the board, as did a struct with such an array past offset 0 that the
+// program copies whole; a braced array member is zeroed to its end (dom133's
+// regeneration, doc/reg-struct-zero-init.c). An array of one element is one long,
+// which the scalar writes whole.
+func (e *emitter) zeroInFull(ctype string) bool {
+	u := e.underlyingCType(e.unaliased(ctype))
+	fields, ok := e.structs[u]
+	if !ok || e.isIfaceCType(u) {
+		return false
+	}
+	if size, _, ok := e.cLayout(u, 0); !ok || size > 16 {
+		return false
+	}
+	multi := false
+	for _, fld := range fields {
+		size, _, ok := e.fieldLayoutC(fld)
+		if !ok {
+			return false
+		}
+		if d := e.fieldDim(fld); d.bound != "" {
+			if es, _, ok := e.cLayout(d.elem, 1); !ok || es != 4 {
+				return false
+			}
+			if size > 4 {
+				multi = true
+			}
+		} else if size != 4 {
+			return false
+		}
+	}
+	return multi
+}
+
+// zeroMarkC is the zero zeroInitC writes but for zeroInFull, "{0}" for anything
+// aggregate: what a question whether a type is an aggregate in C compares with.
+func (e *emitter) zeroMarkC(ctype string) string {
 	// The Builder is an aggregate the emitter builds rather than reads from a
 	// declaration, so it is in no struct table; `var b Builder` is a zero Builder,
 	// which writes nowhere until it is given a backing, and needs braces like any
@@ -24458,7 +24513,7 @@ func (e *emitter) memberShadowParam(name, ct string) bool {
 	fields := e.structs[e.underlyingCType(ct)]
 	whole := false
 	for _, f := range fields {
-		aggregate := e.zeroInitC(f.ctype) == "{0}" || e.isIfaceCType(f.ctype)
+		aggregate := e.zeroMarkC(f.ctype) == "{0}" || e.isIfaceCType(f.ctype)
 		if f.name == name && aggregate {
 			return true
 		}
@@ -27567,7 +27622,7 @@ func (e *emitter) emitArrayValues(values []*Node, a arrDim) {
 			// initializer takes `{0}` for one as a partial row and fails, "Internal
 			// compiler error, expected initializer list" (doc/partial-aggregate-init.c),
 			// which a `[255][2]Row` padded past its two written rows met.
-			if e.zeroInitC(row.elem) == "{0}" || e.isIfaceCType(row.elem) {
+			if e.zeroMarkC(row.elem) == "{0}" || e.isIfaceCType(row.elem) {
 				e.emit(e.zeroFieldC(structField{ctype: row.elem, dim: row}))
 			} else {
 				e.emit(strings.Repeat("{", row.dims()) + "0" + strings.Repeat("}", row.dims()))
@@ -27613,7 +27668,7 @@ func (e *emitter) emitArrayValues(values []*Node, a arrDim) {
 // and leaves the element short of braces, which the host's compiler warns of
 // (-Wmissing-braces): no such program built on the host, so it is written out too.
 func (e *emitter) padLocalAggregates(values []*Node, a arrDim) []*Node {
-	if len(values) == 0 && e.litDepth == 0 || a.dims() == 1 && e.zeroInitC(a.elem) != "{0}" && !e.isIfaceCType(a.elem) {
+	if len(values) == 0 && e.litDepth == 0 || a.dims() == 1 && e.zeroMarkC(a.elem) != "{0}" && !e.isIfaceCType(a.elem) {
 		return values
 	}
 	n, err := strconv.Atoi(a.bound)
@@ -30601,7 +30656,7 @@ func (e *emitter) emitConversion(ct string, arg Node) {
 		// it was "cannot convert to L". (The checker refuses nil to a struct or an
 		// array.)
 		if e.isNilExpr(arg.ast) {
-			if e.zeroInitC(ct) == "{0}" {
+			if e.zeroMarkC(ct) == "{0}" {
 				e.emit("(" + ct + "){0}")
 			} else {
 				e.emit("((" + ct + ")0)")
@@ -52890,7 +52945,7 @@ func (e *emitter) emitAssignTail(t assignTail) {
 		// slice, is the type's zero: `*p = nil` through an *error or a *[]byte was
 		// `= 0`, which no C compiler takes, the target's saying "Expected multiple
 		// values" (dom71).
-		if t.op == "=" && t.targetCType != "" && e.zeroInitC(t.targetCType) == "{0}" && e.isNilExpr(t.rhs) {
+		if t.op == "=" && t.targetCType != "" && e.zeroMarkC(t.targetCType) == "{0}" && e.isNilExpr(t.rhs) {
 			e.emit("(" + t.targetCType + "){0}")
 			break
 		}

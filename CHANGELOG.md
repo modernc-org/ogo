@@ -55,6 +55,18 @@ shipped section tells a reader on that version that they have behaviour they do 
   through the struct's address, which keeps it in memory. In every release of
   OctoGo (v0.50.0 and v1.0.0-rc.5 checked on the board). Found by dom133,
   go-gl/mathgl's TestQuatMulIdentity.
+- **A wrong answer, silent, on the board: the zero value of a small struct
+  holding an array**, `var s T` of a `struct { A [3]int; N int }`, read
+  `s.A[1]` and `s.A[2]` as whatever the registers held, where the host read
+  zeros; so did a `[4]float32`, a `[2]*int` or an array of four-byte structs
+  leading a struct, declared alone, in a list or in a loop's body. The target's
+  C compiler keeps such a struct in registers and initializes it member by
+  member, and an array member the zero written `{0}` gave no braces of its own
+  had its first word written and no more: a fault of flexprop's backend. The
+  zero of such a struct is now written out in full, every array member braced.
+  In every release of OctoGo (v0.50.0 and v1.0.0-rc.5 checked on the board).
+  Found measuring dom133's backend fix, by F3's row of a struct declared
+  without a value.
 - **A build refused by both C compilers: constants assigned together to
   float64 targets**, `a, b = 0, 1` of two float64s, a field, an element, a
   pointee or a type defined over float64 among them, and geodesic's `sig12,

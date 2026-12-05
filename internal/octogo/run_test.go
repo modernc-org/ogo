@@ -28805,6 +28805,84 @@ func main() {
 		want: "10 10 20 20 30 30 \n0 20 40 60 7 99\n",
 	},
 	{
+		// The target's compiler initializes a local struct it holds in registers
+		// member by member, and an array member the initializer gives no braces of
+		// its own -- the 0 of `T s = {0};` standing for a leading array -- was
+		// assigned the scalar whole, its first long written and the rest left as
+		// the registers held them: s.A[1] and s.A[2] of a `var s F0` read what
+		// the call before left there (spin2cpp's AddInitializers; found measuring
+		// dom133's regeneration, on the board alone). Such a zero is written out
+		// in full, every array member braced (zeroInFull).
+		name: "the zero of a struct the backend holds in registers, an array member among its fields",
+		src: `type F0 struct {
+	A [3]int
+	N int
+}
+
+type FF struct {
+	V [4]float32
+}
+
+type E struct {
+	x int32
+}
+
+type EA struct {
+	A [2]E
+	P [2]*int
+}
+
+var one = 1
+
+func dirty() int {
+	a, b, c, d, e, f, g, h := one*1001, one*1002, one*1003, one*1004, one*1005, one*1006, one*1007, one*1008
+	for i := 0; i < one; i++ {
+		a += b
+		b += c
+		c += d
+		d += e
+		e += f
+		f += g
+		g += h
+		h += a
+	}
+	return a ^ b ^ c ^ d ^ e ^ f ^ g ^ h
+}
+
+var sink int
+
+func f0() {
+	var s F0
+	s.N = one
+	println(s.A[0], s.A[1], s.A[2], s.N)
+}
+
+func ff() {
+	var u, v FF
+	v.V[0] = float32(one)
+	println(u.V[1], u.V[3], v.V[0], v.V[1], v.V[2], v.V[3])
+}
+
+func ea() {
+	for i := 0; i < 2; i++ {
+		var s EA
+		println(s.A[0].x, s.A[1].x, s.P[0] == nil, s.P[1] == nil)
+		sink += dirty()
+	}
+}
+
+func main() {
+	sink += dirty()
+	f0()
+	sink += dirty()
+	ff()
+	sink += dirty()
+	ea()
+}
+`,
+		want: "0 0 0 1\n0 0 1 0 0 0\n0 0 true true\n0 0 true true\n",
+	},
+	{
 		// A Builder held in a field and in an array's element: its String is a view
 		// of what the holder holds, and an array of Builders was C of types nothing
 		// declared, the Builder's needs minted first by a question that forgets
