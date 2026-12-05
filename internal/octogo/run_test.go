@@ -28768,6 +28768,43 @@ func main() {
 		want: "0.73032683 3.5 {5} [3.030303e+09 2.5] 4 [2.5] -0.73032683 0.04694836 0.73032683 {3.5} [2.5 1]\n",
 	},
 	{
+		// The target's compiler holds a local struct in registers where its
+		// address is never taken, it takes 16 bytes or fewer and its members are
+		// longs, and indexed an array member past the first long by a value it
+		// does not know at the struct's first register, the member's offset
+		// dropped: q.V[0] read q.W, and a store wrote over the field before
+		// (spin2cpp's ApplyArrayIndex; dom133, mgl32's TestQuatMulIdentity, on
+		// the board alone). Such a field is selected off (*&q), which keeps the
+		// struct in memory (regHeldArrayField).
+		name: "an array field indexed in a struct the backend holds in registers",
+		src: `type Q struct {
+	W float32
+	V [3]float32
+}
+
+type I struct {
+	N int
+	A [3]int
+}
+
+var gk = 1
+
+func main() {
+	q := Q{1, [3]float32{10, 20, 30}}
+	s := I{7, [3]int{10, 20, 30}}
+	var t I
+	for i := 0; i < 3; i++ {
+		printf("%v %v ", q.V[i], s.A[i])
+		t.A[i] = s.A[i] * 2
+	}
+	k := gk
+	s.A[k] = 99
+	printf("\n%v %v %v %v %v %v\n", t.N, t.A[0], t.A[1], t.A[2], s.N, s.A[k])
+}
+`,
+		want: "10 10 20 20 30 30 \n0 20 40 60 7 99\n",
+	},
+	{
 		// A Builder held in a field and in an array's element: its String is a view
 		// of what the holder holds, and an array of Builders was C of types nothing
 		// declared, the Builder's needs minted first by a question that forgets

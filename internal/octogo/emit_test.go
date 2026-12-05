@@ -7519,7 +7519,9 @@ func main() {
 		"int main(void) {\n" +
 		"\tP a = {1, {2, 3}};\n" +
 		"\tP b = {4, {5, 6}};\n" +
-		"\tprintf(\"%d %d %d\\n\", a.y[1], b.y[0], one.y[1]);\n" +
+		// An array field of a struct of longs the target's compiler may hold
+		// in registers is selected off (*&s) (regHeldArrayField, dom133).
+		"\tprintf(\"%d %d %d\\n\", (*&a).y[1], (*&b).y[0], (*&one).y[1]);\n" +
 		"\treturn 0;\n" +
 		"}\n"
 	if !bytes.Contains(buf.Bytes(), []byte(want)) {

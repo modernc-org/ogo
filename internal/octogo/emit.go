@@ -56450,6 +56450,9 @@ func (e *emitter) selectThroughC(prefix, ctype, field string, guard bool) (strin
 		return "", false
 	}
 	text := prefix
+	if len(path) == 1 && !e.isPointer(ctype) && isCIdent(prefix) && e.regHeldArrayField(ctype, path[0]) {
+		text = "(*&" + prefix + ")" // see regHeldArrayField
+	}
 	for i, step := range path {
 		if e.isPointer(ctype) {
 			if guard {
@@ -56465,6 +56468,50 @@ func (e *emitter) selectThroughC(prefix, ctype, field string, guard bool) (strin
 		}
 	}
 	return text, true
+}
+
+// regHeldArrayField reports whether a field of a struct is an array the target's
+// compiler misindexes where the struct is a local it holds in registers. It holds
+// a local there when the local's address is never taken, it takes 16 bytes or
+// fewer and its members are all longs, scalars or arrays of 4-byte elements
+// (spin2cpp's TypeGoesOnStack and longOnly); a member is then a subregister of the
+// struct's first, and an array member indexed by a value it does not know is read
+// and written at the struct's first register plus the index, the member's own
+// offset dropped (ApplyArrayIndex and OffsetMemory in its outasm.c): `q.V[i]` of a
+// `struct { W float32; V [3]float32 }` read q.W for q.V[0], and a store wrote over
+// the field before, in silence on the board, in every flexprop release measured
+// (7.6.2, upstream master 29125040; dom133, doc/reg-struct-array-index.c). A
+// member at offset 0 is right. Such a field is selected off `(*&q)`, the struct
+// itself to C in every use, whose address taken keeps it in memory.
+func (e *emitter) regHeldArrayField(ctype, field string) bool {
+	u := e.underlyingCType(e.unaliased(ctype))
+	fields, ok := e.structs[u]
+	if !ok || e.isIfaceCType(u) {
+		return false
+	}
+	if size, _, ok := e.cLayout(u, 0); !ok || size > 16 {
+		return false
+	}
+	var off int64
+	hit := false
+	for _, fld := range fields {
+		size, _, ok := e.fieldLayoutC(fld)
+		if !ok {
+			return false
+		}
+		if d := e.fieldDim(fld); d.bound != "" {
+			if es, _, ok := e.cLayout(d.elem, 1); !ok || es != 4 {
+				return false
+			}
+			if fld.name == field && off > 0 {
+				hit = true
+			}
+		} else if size != 4 {
+			return false
+		}
+		off += size
+	}
+	return hit
 }
 
 // structFieldDirect is structFieldType for a field the type declares itself, with

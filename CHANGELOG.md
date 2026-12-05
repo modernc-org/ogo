@@ -43,6 +43,18 @@ shipped section tells a reader on that version that they have behaviour they do 
   as a decrement, which both C compilers refuse. In every release since
   float64 is binary64 (v0.59.0 on; v1.0.0-rc.5 checked, and v0.50.0 builds
   both right). Found by dom133, go-gl/mathgl's TestQuatNormalize.
+- **A wrong answer, silent, on the board: an array field of a small local
+  struct indexed by a variable**, `q.V[i]` of a `struct { W float32; V
+  [3]float32 }`, read `q.W` for `q.V[0]`, and a store `q.V[i] = x` wrote over
+  the field before, where the host was right. The target's C compiler keeps a
+  local struct of 16 bytes or fewer whose members are all four-byte values or
+  arrays of them in registers, unless its address is taken, and a variable
+  index into such an array member past the struct's first word dropped the
+  member's offset: a fault of flexprop's backend, in every release measured
+  (7.6.2, and upstream's master of 2026-12-02). Such a field is now selected
+  through the struct's address, which keeps it in memory. In every release of
+  OctoGo (v0.50.0 and v1.0.0-rc.5 checked on the board). Found by dom133,
+  go-gl/mathgl's TestQuatMulIdentity.
 - **A build refused by both C compilers: constants assigned together to
   float64 targets**, `a, b = 0, 1` of two float64s, a field, an element, a
   pointee or a type defined over float64 among them, and geodesic's `sig12,
