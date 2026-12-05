@@ -39,15 +39,16 @@ const (
 	// sit on spin2cpp's master for longer than that -- which is what spin2cppRef,
 	// below, is for.
 	//
-	// All five committed backends were regenerated against this pair a second time
-	// on 2026-11-05 with ccgo v4.36.1 and libc v1.77.1, go.mod's (flexprop at
+	// All five committed backends were regenerated against this pair on
+	// 2026-12-05 with ccgo v4.36.1 and libc v1.77.1, go.mod's (flexprop at
 	// v7.7.0, spin2cpp at spin2cppRef, the five spin2cppDiffs applied).
 	// scripts/flexcc built for each of the five platforms compiles the doc/
 	// reproducers and a scripts/dumpcorpus.sh dump of the run cases and fuzzer seeds
 	// 1-400 to one and the same scripts/cccorpus.sh list -- windows/amd64's taken
 	// under wine -- and that list is a native build's of the same tree. The
-	// regeneration before, earlier the same day, was without optimize_ir.c.diff's
-	// second hunk; 2026-10-28's without asm_peep.c.diff either; 2026-10-25's and 2026-10-14's
+	// regeneration before, the second of 2026-11-05, was without outasm.c.diff's
+	// third change and functions.c.diff's third hunk; the one earlier that day without optimize_ir.c.diff's
+	// second hunk either; 2026-10-28's without asm_peep.c.diff either; 2026-10-25's and 2026-10-14's
 	// without functions.c.diff's second hunk either, and the one of 2026-10-14
 	// without outasm.c.diff's second hunk either; 2026-10-13's without
 	// functions.c.diff and outasm.c.diff; the one before it,
@@ -221,7 +222,27 @@ var (
 	// build switch, `func tracing() bool { return false }`, an early return on it
 	// and a zeroed array stored before another store, crashed the backend
 	// (doc/dead-block-store-crash.c; found by dom102's mutants). The SETQ keeps the
-	// instruction it modifies now, and the mark asks for one.
+	// instruction it modifies now, and the mark asks for one. outasm.c.diff's
+	// third change, since 2026-12-05, is a silent fault: a member of a local struct
+	// held in registers is a subregister of its first register, and ApplyArrayIndex
+	// and OffsetMemory folded the subregister's offset where only the constant
+	// index's path reads it, so an array member past the first long indexed by a
+	// variable was read and written at the struct's first register plus the index:
+	// `s.v[i]` of a local `struct { int w; int v[3]; }` read s.w for s.v[0], a store
+	// wrote over it (doc/reg-struct-array-index.c; found by dom133's program, its
+	// test of mgl32's quaternions). The variable index's path adds the
+	// subregister's offset now. The emitter's workaround, regHeldArrayField, stays.
+	// functions.c.diff's third hunk, since the same day, is a silent fault:
+	// AddInitializers initializes a local struct held in registers member by
+	// member, and an array member given a single value -- the 0 of `{0}` for a
+	// struct leading with an array, its braces elided, or the 0 a member past the
+	// end of the list is given -- was assigned it whole, which set the first
+	// element and left the rest as the registers held them: `var s T` of a
+	// `struct { A [3]int; N int }` read s.A[1] and s.A[2] as garbage
+	// (doc/reg-struct-zero-init.c; found measuring the regeneration of the third
+	// change). A single value for an array is a list of one now, its first
+	// element's, the rest zeroed as C says. The emitter's workaround, zeroInFull,
+	// stays.
 	spin2cppDiffs = []string{"mcpp_main.c.diff", "optimize_ir.c.diff", "functions.c.diff", "outasm.c.diff", "asm_peep.c.diff"}
 	target        = fmt.Sprintf("%s/%s", goos, goarch)
 )

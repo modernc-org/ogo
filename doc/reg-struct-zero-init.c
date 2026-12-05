@@ -39,6 +39,12 @@
 // [3]int; N int }`, which read s.A[1] and s.A[2] as garbage on the board. Found
 // measuring the regeneration of dom133's fix: F3's row i_var_store_el, `var s I`,
 // came out of the fixed backend still wrong in its last element.
+//
+// A single value for an array is a list of one since 2026-12-05, the first
+// element's, the rest zeroed as C says (carried as internal/functions.c.diff's
+// third hunk), and the reproducer prints gcc's lines with the backend
+// regenerated then. Upstream's bytecode backend, -2nu, which OctoGo does not
+// use, went wrong too: AddInitializers is shared. The emitter's workaround stays.
 #include <stdio.h>
 
 typedef struct { int n; int a[3]; } S;

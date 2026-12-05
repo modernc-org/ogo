@@ -28,6 +28,19 @@ shipped section tells a reader on that version that they have behaviour they do 
   reads first did not. Its example is a test, run on the host and on the board.
   Found by dom127, can-go's TestFrame_Size.
 
+### Toolchain
+
+- **The C backend carries two more fixes of its own**, regenerated on all five
+  platforms on 2026-12-05 at the same spin2cpp pin: a variable index into an
+  array member of a small local struct the backend holds in registers reads and
+  writes the member's own registers (internal/outasm.c.diff), and an array
+  member given a single value, the 0 of `{0}`, has every element initialized
+  (internal/functions.c.diff); both faults are below, with what the emitter
+  writes to route around them, which stays. Of 1752 programs (doc/, the run
+  cases, seeds 1-400, the domain programs and the two faults' rows) the 23 the
+  fixes build differently run on a P2-EDGE as on the host, and the five
+  platforms build them alike.
+
 ### Fixed
 
 - **A wrong answer, silent: an untyped constant expression dividing by a float

@@ -2651,14 +2651,16 @@ func s__AppendOneSrcLine(tls *libc.TLS, cc *CC, f uintptr, line int32, L uintptr
 
 func s__ApplyArrayIndex(tls *libc.TLS, cc *CC, irl uintptr, base uintptr, offset uintptr, siz int32) (r uintptr) {
 	var addr, basereg, linenum, newbase, temp, temp2 uintptr
-	var idx int32
+	var idx, subreg int32
 	var offval int64
-	_, _, _, _, _, _, _, _ = addr, basereg, idx, linenum, newbase, offval, temp, temp2
+	_, _, _, _, _, _, _, _, _ = addr, basereg, idx, linenum, newbase, offval, subreg, temp, temp2
 	linenum = libc.UintptrFromInt32(0)
 	// check for COG memory references
 	if !(s__IsMemRef(tls, cc, base) != 0) && s__IsCogMem(tls, cc, base) != 0 {
 		offval = (*_Operand)(unsafe.Pointer(offset)).Fval * int64(siz)
+		subreg = 0
 		if (*_Operand)(unsafe.Pointer(base)).Fkind == int32(_REG_SUBREG) {
+			subreg = int32((*_Operand)(unsafe.Pointer(base)).Fval)
 			offval = offval + (*_Operand)(unsafe.Pointer(base)).Fval*int64(m_LONG_SIZE)
 			base = (*_Operand)(unsafe.Pointer(base)).Fname
 		}
@@ -2686,6 +2688,11 @@ func s__ApplyArrayIndex(tls *libc.TLS, cc *CC, irl uintptr, base uintptr, offset
 			addr = x__NewOperand(tls, cc, int32(_IMM_COG_LABEL), (*_Operand)(unsafe.Pointer(base)).Fname, 0)
 			temp = x__NewFunctionTempRegister(tls, cc)
 			x__EmitMove(tls, cc, irl, temp, addr, linenum)
+			if subreg != 0 {
+				// a member of a struct held in registers: its own longs
+				// come after the struct's first
+				x__EmitOp2(tls, cc, irl, int32(_OPC_ADD), temp, x__NewImmediate(tls, cc, subreg))
+			}
 			base = x__CogMemRef(tls, cc, temp, 0)
 			// this will interfere with inlining the function
 			//printf("prevent inlining of %s\n", curfunc->name);
@@ -12454,13 +12461,15 @@ func s__NuReplaceMacro(tls *libc.TLS, cc *CC, lists uintptr, macro uintptr) (r u
 
 func s__OffsetMemory(tls *libc.TLS, cc *CC, irl uintptr, base uintptr, offset uintptr, type1 uintptr, linenum uintptr) (r uintptr) {
 	var addr, basereg, newbase, temp uintptr
-	var idx, shift, siz int32
+	var idx, shift, siz, subreg int32
 	var offval int64
-	_, _, _, _, _, _, _, _ = addr, basereg, idx, newbase, offval, shift, siz, temp
+	_, _, _, _, _, _, _, _, _ = addr, basereg, idx, newbase, offval, shift, siz, subreg, temp
 	// check for COG memory references
 	if !(s__IsMemRef(tls, cc, base) != 0) && s__IsCogMem(tls, cc, base) != 0 {
 		offval = (*_Operand)(unsafe.Pointer(offset)).Fval
+		subreg = 0
 		if (*_Operand)(unsafe.Pointer(base)).Fkind == int32(_REG_SUBREG) {
+			subreg = int32((*_Operand)(unsafe.Pointer(base)).Fval)
 			offval = offval + (*_Operand)(unsafe.Pointer(base)).Fval*int64(m_LONG_SIZE)
 			base = (*_Operand)(unsafe.Pointer(base)).Fname
 		}
@@ -12488,6 +12497,11 @@ func s__OffsetMemory(tls *libc.TLS, cc *CC, irl uintptr, base uintptr, offset ui
 			addr = x__NewOperand(tls, cc, int32(_IMM_COG_LABEL), (*_Operand)(unsafe.Pointer(base)).Fname, 0)
 			temp = x__NewFunctionTempRegister(tls, cc)
 			x__EmitMove(tls, cc, irl, temp, addr, linenum)
+			if subreg != 0 {
+				// a member of a struct held in registers: its own longs
+				// come after the struct's first
+				x__EmitOp2(tls, cc, irl, int32(_OPC_ADD), temp, x__NewImmediate(tls, cc, subreg))
+			}
 			base = x__CogMemRef(tls, cc, temp, 0)
 			// this will interfere with inlining the function
 			//printf("prevent inlining of %s\n", curfunc->name);

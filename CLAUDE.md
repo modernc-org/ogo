@@ -1016,35 +1016,47 @@ inputs, and never hand-edit the outputs.
    `freopen`, and the `ungetc`/`abort` todo-stub redirects — that libc lacks or
    stubs for both darwin arches).
 
-   > **Backend regenerated a second time on 2026-11-05, at the same pin, spin2cpp
-   > `b5993a84`, with a second hunk in `internal/optimize_ir.c.diff`** (inside flexprop
-   > `v7.7.0`; ccgo v4.36.1, libc v1.77.1), for a loud fault: the backend crashed, a nil
-   > dereference in EliminateDeadCode, where a call it inlines leaves a branch dead and
-   > the dead code holds a block store with more after it -- a build switch, `func
-   > tracing() bool { return false }`, an early return on it and `buf = [16]byte{}`
-   > before another store, at -O1 and -O2. OptimizeReadWrite marks a SETQ before a memory
-   > operation kept and not the operation; deleting the dead code up to the next label
-   > but what is kept, EliminateDeadCode deleted the store and spared the SETQ, the
-   > function's last instruction once the rest was gone, and marking the instruction
-   > after a SETQ kept it read through a NULL. In every release, and natively in flexprop
-   > v7.6.2, at the pin and on upstream master a487858e; no binary was ever wrong.
-   > dom102's mutants found it: m0320, a uint32's bit count over a loop that never runs
-   > (doc/dead-block-store-crash.c). A kept SETQ keeps the instruction it modifies now,
-   > and the mark asks for one. Measured natively before adoption, the pin with the five
-   > carried diffs against the same with the hunk: spin2cpp's `make test_offline` passes
-   > 588 of 588 either way; of 1641 programs (the run cases, seeds 1-400, doc/, the
-   > domain programs dom59-dom101) none builds differently; on a P2-EDGE the reproducer
-   > prints gcc's line, and m0320 built by `ogo build` prints Go's 74. Each builder's
-   > turn changed its own target only (the fold expanded and hashed after each), and in
-   > each of the five expanded transpiles, the string table's offsets masked, the one
-   > change is the fixed lines. The five scripts/flexcc lists are the native build's but
-   > for doc/switch-case-span-overflow.c, which the linux transpiles' qsort never
-   > finishes, doc/register-limit-crash.c, which crashes the backend in every build, and
-   > dom93's C of before 9db1da6, which the native build crashes on and the transpiles
-   > build, the amd64 hosts' to one binary and the arm64 ones' to another; its C since
-   > builds alike. p2-11's and obeam's thirteen binaries are byte-identical, and dom102
-   > builds to the binary it was. Host suite and `make board` (1105 run cases,
-   > every TestOnBoard test) green.
+   > **Backend regenerated on 2026-12-05 at the same pin, spin2cpp `b5993a84`, with a
+   > third change in `internal/outasm.c.diff` and a third hunk in
+   > `internal/functions.c.diff`** (inside flexprop `v7.7.0`; ccgo v4.36.1, libc
+   > v1.77.1), for two silent faults of a small local struct the backend holds in
+   > registers -- 16 bytes or fewer, its members four-byte values or arrays of them,
+   > its address never taken (TypeGoesOnStack, the class's longOnly). A member is a
+   > subregister of the struct's first register, and ApplyArrayIndex and OffsetMemory
+   > folded its offset where only the constant index's path reads it: an array member
+   > past the first long indexed by a variable was read and written at the first
+   > register plus the index, `s.v[i]` of a `struct { int w; int v[3]; }` reading s.w
+   > for s.v[0] (doc/reg-struct-array-index.c; dom133 found it, mgl32's quaternions on
+   > the board; offered upstream as spin2cpp#527). And AddInitializers initializes such
+   > a struct member by member and assigned an array member a single value whole --
+   > the 0 of `{0}` with its braces elided, or the 0 a member past the list's end is
+   > given -- which set its first element only: `var s T` of a `struct { A [3]int; N
+   > int }` read s.A[1] and s.A[2] as the registers held them
+   > (doc/reg-struct-zero-init.c; found measuring this regeneration, F3's row of a
+   > struct declared without a value still wrong with the first fix alone). Both in
+   > every release, and natively on upstream master 29125040; the emitter routes
+   > around both (regHeldArrayField, 8af0d86; zeroInFull, 15ae156), and the
+   > workarounds stay. Measured natively before adoption, the pin with the five
+   > carried diffs against the same with the first fix, and that against the same with
+   > both: spin2cpp's `make -k test_offline` gives the same result lines each time (572
+   > passed, the 16 goldens the carried diffs change failing, the outputs they leave
+   > byte-identical), and upstream's passes 590 of 590 on master with either fix; of
+   > 1740 programs (the run cases, seeds 1-400, doc/, the domain programs, and dom133's
+   > 15 rows by the dumpc before the emitter's workaround) the first fix builds 16
+   > differently, the rows and the reproducer, and of 1752 (Z1's sweep of 12 added)
+   > the second builds 9 differently, the sweep's 5 wrong on the board, two of the
+   > rows and two run cases. On a P2-EDGE all 23 print the host's lines, and the
+   > reproducers gcc's. Each builder's turn changed its own target only (the fold
+   > expanded and hashed after each), and in each of the five expanded transpiles, the
+   > string table's offsets masked, the one change is the 29 fixed lines. The five
+   > scripts/flexcc lists are the native build's but for
+   > doc/switch-case-span-overflow.c, which the linux transpiles' qsort never
+   > finishes, doc/register-limit-crash.c, which crashes the backend in every build,
+   > and dom93's C, which the native build crashes on at the old pin as at the new and
+   > every transpile builds to the old backend's binary. p2-11's and obeam's
+   > thirteen binaries are byte-identical, and so they were across the emitter's
+   > workaround. Host suite and `make board` (1158 run cases, every TestOnBoard
+   > test) green, and p2-11's 73 tests on the board.
    >
    > Every regeneration's record, this one included, is in `doc/REGEN-HISTORY.md`,
    > newest first; the next one goes there and replaces the entry above. What still
@@ -2165,7 +2177,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   local struct of four longs or fewer, its address never taken, lives in the
   cog's registers, and an array member indexed by a variable was read at the
   struct's first register.** (dom133, regHeldArrayField;
-  doc/reg-struct-array-index.c)
+  doc/reg-struct-array-index.c) **A backend fix is measured by every program
+  it changes, and a program it leaves wrong is asked why: F3's row of a struct
+  declared without a value came out of the fixed backend wrong in its last
+  element, a second fault, the struct's initialization.** (dom133's
+  regeneration, zeroInFull; doc/reg-struct-zero-init.c)
 - **A STATIC INITIALIZER IS LAID OUT BY ANOTHER RULE THAN ITS TYPE**: **A rule about
   the target's layout is measured on the board in C first**; **The host's compiler
   is no witness for an initializer's layout**. **A field of no bytes is asked of

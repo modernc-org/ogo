@@ -700,6 +700,163 @@ func s__AddEnumerators(tls *libc.TLS, cc *CC, identifier uintptr, enumlist uintp
 	return cc.x__ast_type_long
 }
 
+// C documentation
+//
+//	//
+//	// add initializers of the form "ident = expr" to a given sequence "seq"
+//	// the type of ident is "basetype"
+//	//
+func s__AddInitializers(tls *libc.TLS, cc *CC, seq uintptr, ident uintptr, expr uintptr, basetype uintptr) (r uintptr) {
+	bp := tls.Alloc(48)
+	defer tls.Free(48)
+	var P, assign, curexpr, decl, params, sub, subident, subtype, tmpname, tmpvar, varlist, v2 uintptr
+	var dstlen, i, limit, srclen int32
+	var moreVars uint8
+	var _ /* saveinfo at bp+0 */ _ASTReportInfo
+	_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ = P, assign, curexpr, decl, dstlen, i, limit, moreVars, params, srclen, sub, subident, subtype, tmpname, tmpvar, varlist, v2
+	if !(expr != 0) {
+		return seq
+	}
+	x__AstReportAs(tls, cc, expr, bp)
+	if x__IsArrayType(tls, cc, basetype) != 0 && (*_AST)(unsafe.Pointer(expr)).Fkind != int32(_AST_EXPRLIST) && (*_AST)(unsafe.Pointer(expr)).Fkind != int32(_AST_STRINGPTR) {
+		// a single value for an array, its braces elided (<left-brace>0} for a struct
+		// leading with an array) or the 0 given a member past the end of the
+		// list, initializes the first element and zeroes the rest; assigned
+		// to the whole array it would set only the first element
+		expr = x__NewAST(tls, cc, int32(_AST_EXPRLIST), expr, libc.UintptrFromInt32(0))
+	}
+	if x__TypeGoesOnStack(tls, cc, basetype) != 0 {
+		if s__AllZeros(tls, cc, expr) != 0 {
+			params = x__NewAST(tls, cc, int32(_AST_EXPRLIST), x__NewAST(tls, cc, int32(_AST_ABSADDROF), ident, libc.UintptrFromInt32(0)), x__NewAST(tls, cc, int32(_AST_EXPRLIST), x__AstInteger(tls, cc, 0), x__NewAST(tls, cc, int32(_AST_EXPRLIST), x__AstInteger(tls, cc, int64(x__TypeSize(tls, cc, basetype))), libc.UintptrFromInt32(0))))
+			assign = x__NewAST(tls, cc, int32(_AST_FUNCCALL), x__AstIdentifier(tls, cc, __ccgo_ts+28830), params)
+			seq = x__AddToList(tls, cc, seq, x__NewAST(tls, cc, int32(_AST_SEQUENCE), assign, libc.UintptrFromInt32(0)))
+			x__AstReportDone(tls, cc, bp)
+			return seq
+		} else {
+			if x__IsConstInitializer(tls, cc, expr) != 0 {
+				tmpname = x__AstTempIdentifier(tls, cc, __ccgo_ts+28847)
+				tmpvar = x__NewAST(tls, cc, int32(_AST_ASSIGN), tmpname, expr)
+				x__DeclareOneGlobalVar(tls, cc, cc.x__current, tmpvar, basetype, int32(1))
+				params = x__NewAST(tls, cc, int32(_AST_EXPRLIST), x__NewAST(tls, cc, int32(_AST_ABSADDROF), ident, libc.UintptrFromInt32(0)), x__NewAST(tls, cc, int32(_AST_EXPRLIST), x__NewAST(tls, cc, int32(_AST_ABSADDROF), tmpname, libc.UintptrFromInt32(0)), x__NewAST(tls, cc, int32(_AST_EXPRLIST), x__AstInteger(tls, cc, int64(x__TypeSize(tls, cc, basetype))), libc.UintptrFromInt32(0))))
+				assign = x__NewAST(tls, cc, int32(_AST_FUNCCALL), x__AstIdentifier(tls, cc, __ccgo_ts+20689), params)
+				seq = x__AddToList(tls, cc, seq, x__NewAST(tls, cc, int32(_AST_SEQUENCE), assign, libc.UintptrFromInt32(0)))
+				x__AstReportDone(tls, cc, bp)
+				return seq
+			}
+		}
+	}
+	if (*_AST)(unsafe.Pointer(expr)).Fkind == int32(_AST_STRINGPTR) && x__IsArrayType(tls, cc, basetype) != 0 {
+		srclen = x__AstStringLen(tls, cc, expr)
+		dstlen = x__TypeSize(tls, cc, basetype)
+		if srclen > dstlen {
+			x__ERROR(tls, cc, expr, __ccgo_ts+28854, libc.VaList(bp+24, srclen, dstlen))
+		}
+		params = x__NewAST(tls, cc, int32(_AST_EXPRLIST), ident, x__NewAST(tls, cc, int32(_AST_EXPRLIST), expr, libc.UintptrFromInt32(0)))
+		assign = x__NewAST(tls, cc, int32(_AST_FUNCCALL), x__AstIdentifier(tls, cc, __ccgo_ts+28911), params)
+		seq = x__AddToList(tls, cc, seq, x__NewAST(tls, cc, int32(_AST_SEQUENCE), assign, libc.UintptrFromInt32(0)))
+		x__AstReportDone(tls, cc, bp)
+		return seq
+	} else {
+		if (*_AST)(unsafe.Pointer(expr)).Fkind == int32(_AST_EXPRLIST) {
+			expr = x__FixupInitList(tls, cc, basetype, expr, libc.BoolUint8(m_true != 0))
+			if x__IsArrayType(tls, cc, basetype) != 0 {
+				if !(x__IsConstExpr(tls, cc, (*_AST)(unsafe.Pointer(basetype)).Fright) != 0) {
+					x__ERROR(tls, cc, ident, __ccgo_ts+28928, 0)
+					x__AstReportDone(tls, cc, bp)
+					return seq
+				}
+				limit = int32(x__EvalConstExpr(tls, cc, (*_AST)(unsafe.Pointer(basetype)).Fright))
+				subtype = (*_AST)(unsafe.Pointer(basetype)).Fleft
+				i = 0
+				for {
+					if !(expr != 0 && i < limit) {
+						break
+					}
+					sub = x__NewAST(tls, cc, int32(_AST_ARRAYREF), ident, x__AstInteger(tls, cc, int64(i)))
+					seq = s__AddInitializers(tls, cc, seq, sub, (*_AST)(unsafe.Pointer(expr)).Fleft, subtype)
+					expr = (*_AST)(unsafe.Pointer(expr)).Fright
+					goto _1
+				_1:
+					;
+					i = i + 1
+				}
+				for i < limit {
+					sub = x__NewAST(tls, cc, int32(_AST_ARRAYREF), ident, x__AstInteger(tls, cc, int64(i)))
+					seq = s__AddInitializers(tls, cc, seq, sub, x__AstInteger(tls, cc, 0), (*_AST)(unsafe.Pointer(basetype)).Fleft)
+					i = i + 1
+				}
+				x__AstReportDone(tls, cc, bp)
+				return seq
+			}
+			if x__IsClassType(tls, cc, basetype) != 0 {
+				P = x__GetClassPtr(tls, cc, basetype)
+				if P != 0 {
+					v2 = (*_Module)(unsafe.Pointer(P)).Ffinalvarblock
+				} else {
+					v2 = libc.UintptrFromInt32(0)
+				}
+				varlist = v2
+				moreVars = libc.BoolUint8(m_true != 0)
+				for varlist != 0 && (*_AST)(unsafe.Pointer(varlist)).Fkind == int32(_AST_LISTHOLDER) && moreVars != 0 {
+					decl = (*_AST)(unsafe.Pointer(varlist)).Fleft
+					varlist = (*_AST)(unsafe.Pointer(varlist)).Fright
+					if decl != 0 && ((*_AST)(unsafe.Pointer(decl)).Fkind == int32(_AST_DECLARE_VAR) || (*_AST)(unsafe.Pointer(decl)).Fkind == int32(_AST_DECLARE_BITFIELD)) {
+						subtype = (*_AST)(unsafe.Pointer(decl)).Fleft
+						decl = (*_AST)(unsafe.Pointer(decl)).Fright
+						for decl != 0 && moreVars != 0 {
+							if (*_AST)(unsafe.Pointer(decl)).Fkind == int32(_AST_LISTHOLDER) {
+								subident = (*_AST)(unsafe.Pointer(decl)).Fleft
+								decl = (*_AST)(unsafe.Pointer(decl)).Fright
+							} else {
+								subident = decl
+								decl = libc.UintptrFromInt32(0)
+							}
+							if expr != 0 {
+								if (*_AST)(unsafe.Pointer(expr)).Fkind == int32(_AST_EXPRLIST) {
+									curexpr = (*_AST)(unsafe.Pointer(expr)).Fleft
+									expr = (*_AST)(unsafe.Pointer(expr)).Fright
+								} else {
+									curexpr = expr
+									expr = libc.UintptrFromInt32(0)
+								}
+							} else {
+								curexpr = x__AstInteger(tls, cc, 0)
+							}
+							if curexpr != 0 && (*_AST)(unsafe.Pointer(curexpr)).Fkind == int32(_AST_ASSIGN_INIT) {
+								subident = (*_AST)(unsafe.Pointer(curexpr)).Fleft
+								curexpr = (*_AST)(unsafe.Pointer(curexpr)).Fright
+								if curexpr != 0 && (*_AST)(unsafe.Pointer(curexpr)).Fkind == int32(_AST_CAST) {
+									subtype = (*_AST)(unsafe.Pointer(curexpr)).Fleft
+								}
+								moreVars = libc.BoolUint8(m_false != 0)
+							}
+							if !(s__IsHiddenIdent(tls, cc, subident) != 0) {
+								sub = x__NewAST(tls, cc, int32(_AST_METHODREF), ident, subident)
+								seq = s__AddInitializers(tls, cc, seq, sub, curexpr, subtype)
+							}
+						}
+					}
+				}
+				x__AstReportDone(tls, cc, bp)
+				return seq
+			}
+		}
+	}
+	if x__IsConstType(tls, cc, basetype) != 0 {
+		// cast to avoid warnings
+		ident = x__NewAST(tls, cc, int32(_AST_CAST), x__RemoveTypeModifiers(tls, cc, basetype), ident)
+	}
+	assign = x__AstAssign(tls, cc, ident, expr)
+	(*_AST)(unsafe.Pointer(assign)).Fkind = int32(_AST_ASSIGN_INIT)
+	seq = x__AddToList(tls, cc, seq, x__NewAST(tls, cc, int32(_AST_SEQUENCE), assign, libc.UintptrFromInt32(0)))
+	x__AstReportDone(tls, cc, bp)
+	return seq
+}
+
+//
+// declare some static variables
+//
+
 func s__AddToCSESet(tls *libc.TLS, cc *CC, name uintptr, cse uintptr, expr uintptr, exprHash uint32, replaceptr uintptr) (r uintptr) {
 	bp := tls.Alloc(16)
 	defer tls.Free(16)
@@ -871,14 +1028,16 @@ func s__AppendLblJump(tls *libc.TLS, cc *CC, lbl uintptr, jmp uintptr) {
 
 func s__ApplyArrayIndex(tls *libc.TLS, cc *CC, irl uintptr, base uintptr, offset uintptr, siz int32) (r uintptr) {
 	var addr, basereg, linenum, newbase, temp, temp2 uintptr
-	var idx int32
+	var idx, subreg int32
 	var offval int64
-	_, _, _, _, _, _, _, _ = addr, basereg, idx, linenum, newbase, offval, temp, temp2
+	_, _, _, _, _, _, _, _, _ = addr, basereg, idx, linenum, newbase, offval, subreg, temp, temp2
 	linenum = libc.UintptrFromInt32(0)
 	// check for COG memory references
 	if !(s__IsMemRef(tls, cc, base) != 0) && s__IsCogMem(tls, cc, base) != 0 {
 		offval = (*_Operand)(unsafe.Pointer(offset)).Fval * int64(siz)
+		subreg = 0
 		if (*_Operand)(unsafe.Pointer(base)).Fkind == int32(_REG_SUBREG) {
+			subreg = int32((*_Operand)(unsafe.Pointer(base)).Fval)
 			offval = offval + (*_Operand)(unsafe.Pointer(base)).Fval*int64(m_LONG_SIZE)
 			base = (*_Operand)(unsafe.Pointer(base)).Fname
 		}
@@ -906,6 +1065,11 @@ func s__ApplyArrayIndex(tls *libc.TLS, cc *CC, irl uintptr, base uintptr, offset
 			addr = x__NewOperand(tls, cc, int32(_IMM_COG_LABEL), (*_Operand)(unsafe.Pointer(base)).Fname, 0)
 			temp = x__NewFunctionTempRegister(tls, cc)
 			x__EmitMove(tls, cc, irl, temp, addr, linenum)
+			if subreg != 0 {
+				// a member of a struct held in registers: its own longs
+				// come after the struct's first
+				x__EmitOp2(tls, cc, irl, int32(_OPC_ADD), temp, x__NewImmediate(tls, cc, subreg))
+			}
 			base = x__CogMemRef(tls, cc, temp, 0)
 			// this will interfere with inlining the function
 			//printf("prevent inlining of %s\n", curfunc->name);
@@ -1189,6 +1353,303 @@ func s__BCAddStaticReference(tls *libc.TLS, cc *CC, P uintptr, obj uintptr) {
 	**(**uintptr)(__ccgo_up((*_Module)(unsafe.Pointer(P)).Fbedata + 4112 + uintptr(v2)*8)) = obj
 	s__BCPrepareObject(tls, cc, x__GetClassPtr(tls, cc, obj))
 	x__DEBUG(tls, cc, obj, __ccgo_ts+79666, libc.VaList(bp+8, (*_Module)(unsafe.Pointer(x__GetClassPtr(tls, cc, obj))).Fclassname))
+}
+
+func s__BCCompileAssignment(tls *libc.TLS, cc *CC, irbuf uintptr, node uintptr, context _BCContext, asExpression uint8, modifyMathKind _MathOpKind) {
+	bp := tls.Alloc(80)
+	defer tls.Free(80)
+	var elem, expr, left, list, memopNode, operand, ref, sym, type1 uintptr
+	var extendlen, extendlen1 _int32_t
+	var i, size, v2 int32
+	var isUnaryModify, modifyReverseMath, v5 uint8
+	var mok, mok1, v4 _MathOpKind
+	var _ /* isUnary at bp+32 */ uint8
+	var _ /* isUnary at bp+40 */ uint8
+	var _ /* needsAbs at bp+8 */ uint8
+	var _ /* opleft at bp+48 */ uintptr
+	var _ /* opright at bp+56 */ uintptr
+	var _ /* optoken at bp+36 */ int32
+	var _ /* optoken at bp+44 */ int32
+	var _ /* right at bp+0 */ uintptr
+	var _ /* save at bp+16 */ _ASTReportInfo
+	_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ = elem, expr, extendlen, extendlen1, i, isUnaryModify, left, list, memopNode, modifyReverseMath, mok, mok1, operand, ref, size, sym, type1, v2, v4, v5
+	if !(node != 0) {
+		x__ERROR(tls, cc, libc.UintptrFromInt32(0), __ccgo_ts+69467, 0)
+		return
+	} else {
+		if (*_AST)(unsafe.Pointer(node)).Fkind != int32(_AST_ASSIGN) {
+			x__ERROR(tls, cc, node, __ccgo_ts+69545, libc.VaList(bp+72, (*_AST)(unsafe.Pointer(node)).Fkind))
+			return
+		}
+	}
+	left = (*_AST)(unsafe.Pointer(node)).Fleft
+	**(**uintptr)(__ccgo_up(bp)) = (*_AST)(unsafe.Pointer(node)).Fright
+	modifyReverseMath = libc.BoolUint8(m_false != 0)
+	**(**uint8)(__ccgo_up(bp + 8)) = libc.BoolUint8(m_false != 0)
+	// check for left hand side needing multiple assignments
+	if (*_AST)(unsafe.Pointer(left)).Fkind != int32(_AST_EXPRLIST) {
+		size = int32(m_LONG_SIZE)
+		type1 = x__ExprType(tls, cc, left)
+		if type1 != 0 {
+			size = x__TypeSize(tls, cc, type1)
+		}
+		if size > int32(m_LONG_SIZE) {
+			list = libc.UintptrFromInt32(0)
+			size = (size + int32(m_LONG_SIZE) - int32(1)) / int32(m_LONG_SIZE)
+			x__AstReportAs(tls, cc, left, bp+16)
+			// convert to a list of assignments
+			// like long[@foo][n] = ...
+			ref = x__NewAST(tls, cc, int32(_AST_ADDROF), left, libc.UintptrFromInt32(0))
+			ref = x__NewAST(tls, cc, int32(_AST_MEMREF), cc.x__ast_type_long, ref)
+			i = 0
+			for {
+				if !(i < size) {
+					break
+				}
+				elem = x__NewAST(tls, cc, int32(_AST_ARRAYREF), ref, x__AstInteger(tls, cc, int64(i)))
+				list = x__AddToList(tls, cc, list, x__NewAST(tls, cc, int32(_AST_EXPRLIST), elem, libc.UintptrFromInt32(0)))
+				goto _1
+			_1:
+				;
+				i = i + 1
+			}
+			x__AstReportDone(tls, cc, bp+16)
+			left = list
+		}
+	}
+	// This only happens with assignments where the lhs has side effects
+	if *(*_uint64_t)(unsafe.Pointer(node + 8)) != uint64(_K_ASSIGN) {
+		if modifyMathKind != 0 {
+			x__ERROR(tls, cc, node, __ccgo_ts+69621, 0)
+		}
+		if (*_AST)(unsafe.Pointer(left)).Fkind == int32(_AST_EXPRLIST) {
+			x__ERROR(tls, cc, node, __ccgo_ts+69689, 0)
+		}
+		**(**uint8)(__ccgo_up(bp + 32)) = libc.BoolUint8(m_false != 0)
+		mok = int32(_MOK_MOD_UNDEFINED)
+		**(**int32)(__ccgo_up(bp + 36)) = libc.Int32FromUint64(*(*_uint64_t)(unsafe.Pointer(node + 8)))
+		x__OptimizeOperator(tls, cc, bp+36, libc.UintptrFromInt32(0), bp)
+		switch **(**int32)(__ccgo_up(bp + 36)) {
+		case int32(_K_SIGNEXTEND):
+			if **(**uintptr)(__ccgo_up(bp)) != 0 && x__IsConstExpr(tls, cc, **(**uintptr)(__ccgo_up(bp))) != 0 {
+				extendlen = int32(x__EvalConstExpr(tls, cc, **(**uintptr)(__ccgo_up(bp))))
+				if extendlen == int32(8) || extendlen == int32(16) {
+					if extendlen == int32(16) {
+						v2 = int32(_MOK_MOD_SIGNX_WORD)
+					} else {
+						v2 = int32(_MOK_MOD_SIGNX_BYTE)
+					}
+					mok = v2
+					**(**uintptr)(__ccgo_up(bp)) = libc.UintptrFromInt32(0)
+					**(**uint8)(__ccgo_up(bp + 32)) = libc.BoolUint8(m_true != 0)
+				} else {
+					x__ERROR(tls, cc, node, __ccgo_ts+69740, 0)
+				}
+			} else {
+				x__ERROR(tls, cc, node, __ccgo_ts+69773, 0)
+			}
+		default:
+			mok = s__Optoken2MathOpKind(tls, cc, **(**int32)(__ccgo_up(bp + 36)), bp+32, bp+8)
+			break
+		}
+		// Handle no-ops
+		if mok == int32(_MOK_ADD) && x__IsConstZero(tls, cc, **(**uintptr)(__ccgo_up(bp))) != 0 {
+			if asExpression != 0 || x__ExprHasSideEffects(tls, cc, left) != 0 {
+				s__BCCompileExpression(tls, cc, irbuf, left, context, libc.BoolUint8(!(asExpression != 0)))
+			}
+			return
+		}
+		if !(mok != 0) {
+			x__ERROR(tls, cc, node, __ccgo_ts+69811, libc.VaList(bp+72, **(**int32)(__ccgo_up(bp + 36))))
+		}
+		modifyMathKind = mok
+	}
+	// Try to contract things like "a := a + 1" into a modify op
+	if modifyMathKind == 0 && **(**uintptr)(__ccgo_up(bp)) != 0 && (*_AST)(unsafe.Pointer(**(**uintptr)(__ccgo_up(bp)))).Fkind == int32(_AST_OPERATOR) {
+		**(**uint8)(__ccgo_up(bp + 40)) = libc.BoolUint8(m_false != 0)
+		mok1 = int32(_MOK_MOD_UNDEFINED)
+		**(**int32)(__ccgo_up(bp + 44)) = libc.Int32FromUint64(*(*_uint64_t)(unsafe.Pointer(**(**uintptr)(__ccgo_up(bp)) + 8)))
+		**(**uintptr)(__ccgo_up(bp + 48)) = (*_AST)(unsafe.Pointer(**(**uintptr)(__ccgo_up(bp)))).Fleft
+		**(**uintptr)(__ccgo_up(bp + 56)) = (*_AST)(unsafe.Pointer(**(**uintptr)(__ccgo_up(bp)))).Fright
+		x__OptimizeOperator(tls, cc, bp+44, bp+48, bp+56)
+		switch **(**int32)(__ccgo_up(bp + 44)) {
+		case int32(_K_SIGNEXTEND):
+			if **(**uintptr)(__ccgo_up(bp + 56)) != 0 && x__IsConstExpr(tls, cc, **(**uintptr)(__ccgo_up(bp + 56))) != 0 {
+				extendlen1 = int32(x__EvalConstExpr(tls, cc, **(**uintptr)(__ccgo_up(bp + 56))))
+				if extendlen1 == int32(8) || extendlen1 == int32(16) {
+					if extendlen1 == int32(16) {
+						v2 = int32(_MOK_MOD_SIGNX_WORD)
+					} else {
+						v2 = int32(_MOK_MOD_SIGNX_BYTE)
+					}
+					mok1 = v2
+					**(**uintptr)(__ccgo_up(bp + 56)) = **(**uintptr)(__ccgo_up(bp + 48))
+					**(**uintptr)(__ccgo_up(bp + 48)) = libc.UintptrFromInt32(0)
+					**(**uint8)(__ccgo_up(bp + 40)) = libc.BoolUint8(m_true != 0)
+				}
+			}
+		default:
+			mok1 = s__Optoken2MathOpKind(tls, cc, **(**int32)(__ccgo_up(bp + 44)), bp+40, bp+8)
+			break
+		}
+		if mok1 == 0 || **(**uint8)(__ccgo_up(bp + 8)) != 0 {
+			goto nocontract
+		}
+		if **(**uint8)(__ccgo_up(bp + 40)) != 0 && x__AstMatch(tls, cc, left, **(**uintptr)(__ccgo_up(bp + 56))) != 0 {
+			operand = libc.UintptrFromInt32(0)
+			modifyReverseMath = libc.BoolUint8(m_false != 0)
+		} else {
+			if !(**(**uint8)(__ccgo_up(bp + 40)) != 0) && x__AstMatch(tls, cc, left, **(**uintptr)(__ccgo_up(bp + 48))) != 0 { // "a := a +1"
+				operand = **(**uintptr)(__ccgo_up(bp + 56))
+				modifyReverseMath = libc.BoolUint8(m_false != 0)
+				// Handle no-ops
+				if mok1 == int32(_MOK_ADD) && x__IsConstZero(tls, cc, **(**uintptr)(__ccgo_up(bp + 56))) != 0 {
+					if asExpression != 0 || x__ExprHasSideEffects(tls, cc, **(**uintptr)(__ccgo_up(bp + 48))) != 0 {
+						s__BCCompileExpression(tls, cc, irbuf, **(**uintptr)(__ccgo_up(bp + 48)), context, libc.BoolUint8(!(asExpression != 0)))
+					}
+					return
+				}
+			} else {
+				if !(**(**uint8)(__ccgo_up(bp + 40)) != 0) && x__AstMatch(tls, cc, left, **(**uintptr)(__ccgo_up(bp + 56))) != 0 { // "a := 1 + a"
+					operand = **(**uintptr)(__ccgo_up(bp + 48))
+					modifyReverseMath = libc.BoolUint8(m_true != 0)
+				} else {
+					goto nocontract
+				}
+			}
+		}
+		if x__ExprHasSideEffects(tls, cc, left) != 0 {
+			goto nocontract
+		}
+		// Do contraction
+		modifyMathKind = mok1
+		**(**uintptr)(__ccgo_up(bp)) = operand
+	}
+	goto nocontract
+nocontract:
+	;
+	if modifyMathKind == 0 && asExpression != 0 {
+		modifyMathKind = int32(_MOK_MOD_WRITE)
+	}
+	v4 = modifyMathKind
+	v5 = libc.BoolUint8(v4 > int32(_MOK___MATHUNARY_FIRST) && v4 < int32(_MOK___MATHUNARY_LAST) || v4 > int32(_MOK___MODUNARY_FIRST) && v4 < int32(_MOK___MODUNARY_LAST))
+	goto _6
+_6:
+	isUnaryModify = v5
+	if isUnaryModify != 0 && **(**uintptr)(__ccgo_up(bp)) != 0 {
+		x__ERROR(tls, cc, node, __ccgo_ts+69859, libc.VaList(bp+72, cc.x__mathOpKindNames[modifyMathKind]))
+		return
+	} else {
+		if !(isUnaryModify != 0) && !(**(**uintptr)(__ccgo_up(bp)) != 0) {
+			x__ERROR(tls, cc, node, __ccgo_ts+69913, libc.VaList(bp+72, cc.x__mathOpKindNames[modifyMathKind]))
+			return
+		}
+	}
+	if isUnaryModify != 0 && modifyReverseMath != 0 {
+		x__ERROR(tls, cc, node, __ccgo_ts+69974, 0)
+	}
+	memopNode = libc.UintptrFromInt32(0)
+	goto redoLeft
+redoLeft:
+	;
+	switch (*_AST)(unsafe.Pointer(left)).Fkind {
+	case int32(_AST_EMPTY):
+		if asExpression != 0 || x__ExprHasSideEffects(tls, cc, **(**uintptr)(__ccgo_up(bp))) != 0 {
+			s__BCCompileExpression(tls, cc, irbuf, **(**uintptr)(__ccgo_up(bp)), context, libc.BoolUint8(!(asExpression != 0)))
+		}
+		return
+	case int32(_AST_RANGEREF):
+		fallthrough
+	case int32(_AST_HWREG):
+		memopNode = left
+	case int32(_AST_ARRAYREF):
+		memopNode = left
+	case int32(_AST_RESULT):
+		memopNode = left
+	case int32(_AST_METHODREF):
+		memopNode = left
+	case int32(_AST_SYMBOL):
+		fallthrough
+	case int32(_AST_LOCAL_IDENTIFIER):
+		fallthrough
+	case int32(_AST_IDENTIFIER):
+		sym = x__LookupAstSymbol(tls, cc, left, libc.UintptrFromInt32(0))
+		if sym != 0 {
+			switch (*_Symbol)(unsafe.Pointer(sym)).Fkind {
+			case int32(_SYM_TEMPVAR):
+				x__DEBUG(tls, cc, node, __ccgo_ts+69996, libc.VaList(bp+72, (*_Symbol)(unsafe.Pointer(sym)).Four_name)) // fall through
+				fallthrough
+			case int32(_SYM_LABEL):
+				fallthrough
+			case int32(_SYM_VARIABLE):
+				fallthrough
+			case int32(_SYM_LOCALVAR):
+				fallthrough
+			case int32(_SYM_PARAMETER):
+				fallthrough
+			case int32(_SYM_RESULT):
+				memopNode = left
+			case int32(_SYM_RESERVED):
+				if !(libc.Xstrcmp(tls, (*_Symbol)(unsafe.Pointer(sym)).Four_name, __ccgo_ts+20315) != 0) {
+					// FIXME the parser should give AST_RESULT here, I think
+					memopNode = x__NewAST(tls, cc, int32(_AST_RESULT), (*_AST)(unsafe.Pointer(left)).Fleft, (*_AST)(unsafe.Pointer(left)).Fright)
+				} else {
+					x__ERROR(tls, cc, node, __ccgo_ts+68092, libc.VaList(bp+72, (*_Symbol)(unsafe.Pointer(sym)).Four_name))
+				}
+			case int32(_SYM_HWREG):
+				memopNode = x__NewAST(tls, cc, int32(_AST_HWREG), libc.UintptrFromInt32(0), libc.UintptrFromInt32(0))
+				*(*uintptr)(unsafe.Pointer(memopNode + 8)) = *(*uintptr)(unsafe.Pointer(sym + 32))
+			case int32(_SYM_ALIAS):
+				// this is an alias for an expression, so compile the expression
+				expr = *(*uintptr)(unsafe.Pointer(sym + 32))
+				for expr != 0 && (*_AST)(unsafe.Pointer(expr)).Fkind == int32(_AST_CAST) {
+					expr = (*_AST)(unsafe.Pointer(expr)).Fright
+				}
+				if !(expr != 0) || !((*_AST)(unsafe.Pointer(expr)).Fkind == int32(_AST_IDENTIFIER) || (*_AST)(unsafe.Pointer(expr)).Fkind == int32(_AST_LOCAL_IDENTIFIER)) {
+					x__ERROR(tls, cc, left, __ccgo_ts+70018, 0)
+					return
+				}
+				left = expr
+				goto redoLeft
+			default:
+				x__ERROR(tls, cc, left, __ccgo_ts+70070, libc.VaList(bp+72, (*_Symbol)(unsafe.Pointer(sym)).Fkind))
+				return
+			}
+		} else {
+			x__ERROR(tls, cc, node, __ccgo_ts+70120, 0)
+			return
+		}
+	case int32(_AST_SPRREF):
+		memopNode = left
+	case int32(_AST_EXPRLIST):
+		if asExpression != 0 {
+			x__ERROR(tls, cc, left, __ccgo_ts+70167, 0)
+			return
+		}
+		s__BCCompileExpression(tls, cc, irbuf, **(**uintptr)(__ccgo_up(bp)), context, libc.BoolUint8(m_false != 0))
+		// we have to pop the values off in the reverse order
+		s__BCPopRestOfList(tls, cc, irbuf, left, context)
+		return
+	default:
+		x__ERROR(tls, cc, left, __ccgo_ts+70214, libc.VaList(bp+72, (*_AST)(unsafe.Pointer(left)).Fkind))
+		break
+	}
+	if !(memopNode != 0) {
+		x__ERROR(tls, cc, node, __ccgo_ts+70244, 0)
+		return
+	}
+	if modifyMathKind == 0 || **(**uint8)(__ccgo_up(bp + 8)) != 0 {
+		if asExpression != 0 {
+			x__ERROR(tls, cc, node, __ccgo_ts+70273, 0)
+		}
+		s__BCCompileExpression(tls, cc, irbuf, **(**uintptr)(__ccgo_up(bp)), context, libc.BoolUint8(m_false != 0))
+		s__BCCompileMemOp(tls, cc, irbuf, memopNode, context, int32(_MEMOP_WRITE))
+	} else {
+		if !(isUnaryModify != 0) {
+			s__BCCompileExpression(tls, cc, irbuf, **(**uintptr)(__ccgo_up(bp)), context, libc.BoolUint8(m_false != 0))
+		}
+		s__BCCompileMemOpEx(tls, cc, irbuf, memopNode, context, int32(_MEMOP_MODIFY), modifyMathKind, modifyReverseMath, asExpression)
+	}
 }
 
 func s__BCCompileCast(tls *libc.TLS, cc *CC, irbuf uintptr, node uintptr, context _BCContext, asStatement uint8) {
@@ -1477,6 +1938,109 @@ func s__BCCompileConditionalJump(tls *libc.TLS, cc *CC, irbuf uintptr, condition
 
 func s__BCCompileDatModuleFuncRef(tls *libc.TLS, cc *CC, where uintptr, M uintptr, funcid _int32_t) {
 	x__ERROR(tls, cc, libc.UintptrFromInt32(0), __ccgo_ts+66775, 0)
+}
+
+func s__BCCompileFunction(tls *libc.TLS, cc *CC, bob uintptr, F uintptr) {
+	bp := tls.Alloc(176)
+	defer tls.Free(176)
+	var M, allocmem, args, copymem, ident_temp, nodeInfo uintptr
+	var context _BCContext
+	var framesize, func_localsize, func_offset, func_ptr, numPushed int32
+	var _ /* irbuf at bp+0 */ _BCIRBuffer
+	var _ /* irbuf_pending at bp+32 */ _BCIRBuffer
+	var _ /* retop at bp+80 */ _ByteOpIR
+	var _ /* save at bp+64 */ _ASTReportInfo
+	_, _, _, _, _, _, _, _, _, _, _, _ = M, allocmem, args, context, copymem, framesize, func_localsize, func_offset, func_ptr, ident_temp, nodeInfo, numPushed
+	x__DEBUG(tls, cc, libc.UintptrFromInt32(0), __ccgo_ts+79096, libc.VaList(bp+144, (*_Function)(unsafe.Pointer(F)).Fname))
+	cc.x__curfunc = F // Set this global, I guess;
+	// make sure function offsets are good
+	x__NormalizeVarOffsets(tls, cc, F)
+	// first up, we now know the function's address, so let's fix it up in the header
+	func_ptr = (*_ByteOutputBuffer)(unsafe.Pointer(bob)).Ftotal_size
+	func_offset = 0
+	func_localsize = s__BCLocalSize(tls, cc, F) // F->numlocals*4; // SUPER DUPER FIXME smaller locals
+	M = (*_Function)(unsafe.Pointer(F)).Fmodule
+	if (*_Module)(unsafe.Pointer(M)).Fbedata == libc.UintptrFromInt32(0) || (*_BCModData)(unsafe.Pointer((*_Module)(unsafe.Pointer(M)).Fbedata)).FcompiledAddress < 0 {
+		x__ERROR(tls, cc, libc.UintptrFromInt32(0), __ccgo_ts+79131, 0)
+	} else {
+		func_offset = func_ptr - (*_BCModData)(unsafe.Pointer((*_Module)(unsafe.Pointer(M)).Fbedata)).FcompiledAddress
+	}
+	if (*_Function)(unsafe.Pointer(F)).Fbedata == libc.UintptrFromInt32(0) || !((*_BCFunData)(unsafe.Pointer((*_Function)(unsafe.Pointer(F)).Fbedata)).FheaderEntry != 0) {
+		x__ERROR(tls, cc, libc.UintptrFromInt32(0), __ccgo_ts+79199, 0)
+		return
+	}
+	(*_BCFunData)(unsafe.Pointer((*_Function)(unsafe.Pointer(F)).Fbedata)).FcompiledAddress = func_ptr
+	(*_BCFunData)(unsafe.Pointer((*_Function)(unsafe.Pointer(F)).Fbedata)).FlocalSize = func_localsize
+	switch cc.x__gl_interp_kind {
+	case int32(m_INTERP_KIND_P1ROM):
+		x__BOB_ReplaceLong(tls, cc, (*_BCFunData)(unsafe.Pointer((*_Function)(unsafe.Pointer(F)).Fbedata)).FheaderEntry, libc.Uint32FromInt32(func_offset&int32(0xFFFF)+func_localsize<<int32(16)), x__auto_printf(tls, cc, uint64(128), __ccgo_ts+79252, libc.VaList(bp+144, (*_Function)(unsafe.Pointer(F)).Fname, func_ptr, func_localsize)))
+	default:
+		x__ERROR(tls, cc, libc.UintptrFromInt32(0), __ccgo_ts+66492, 0)
+		return
+	}
+	x__BOB_Push(tls, cc, bob, libc.UintptrFromInt32(0), 0, x__auto_printf(tls, cc, uint64(128), __ccgo_ts+79286, libc.VaList(bp+144, (*_Function)(unsafe.Pointer(F)).Fname)))
+	// Compile function
+	**(**_BCIRBuffer)(__ccgo_up(bp)) = _BCIRBuffer{}
+	**(**_BCIRBuffer)(__ccgo_up(bp + 32)) = _BCIRBuffer{}
+	(**(**_BCIRBuffer)(__ccgo_up(bp))).Fpending = bp + 32
+	// I think there's other body types so let's leave this instead of using ASSERT_AST_KIND
+	if !((*_Function)(unsafe.Pointer(F)).Fbody != 0) {
+		x__DEBUG(tls, cc, libc.UintptrFromInt32(0), __ccgo_ts+79302, libc.VaList(bp+144, (*_Function)(unsafe.Pointer(F)).Fname))
+	} else {
+		if (*_AST)(unsafe.Pointer((*_Function)(unsafe.Pointer(F)).Fbody)).Fkind == int32(_AST_STRING) {
+			x__DEBUG(tls, cc, libc.UintptrFromInt32(0), __ccgo_ts+79340, libc.VaList(bp+144, (*_Function)(unsafe.Pointer(F)).Fname))
+		} else {
+			if (*_AST)(unsafe.Pointer((*_Function)(unsafe.Pointer(F)).Fbody)).Fkind != int32(_AST_STMTLIST) {
+				x__ERROR(tls, cc, (*_Function)(unsafe.Pointer(F)).Fbody, __ccgo_ts+79388, libc.VaList(bp+144, (*_AST)(unsafe.Pointer((*_Function)(unsafe.Pointer(F)).Fbody)).Fkind))
+				return
+			} else {
+				context = _BCContext{
+					FcaseVarsAt:    -int32(1),
+					FcountRepeatAt: -int32(1),
+				}
+				if (*_Function)(unsafe.Pointer(F)).Fclosure != 0 {
+					nodeInfo = (*_Function)(unsafe.Pointer(F)).Fbody
+					framesize = x__FuncLocalSize(tls, cc, F)
+					x__WARNING(tls, cc, nodeInfo, __ccgo_ts+79437, 0)
+					x__AstReportAs(tls, cc, nodeInfo, bp+64)
+					ident_temp = x__NewAST(tls, cc, int32(_AST_RESULT), libc.UintptrFromInt32(0), libc.UintptrFromInt32(0))
+					// result = _gc_alloc_managed(framesize)
+					args = x__NewAST(tls, cc, int32(_AST_EXPRLIST), x__AstInteger(tls, cc, int64(framesize)), libc.UintptrFromInt32(0))
+					allocmem = x__NewAST(tls, cc, int32(_AST_FUNCCALL), x__AstIdentifier(tls, cc, __ccgo_ts+29108), args)
+					allocmem = x__AstAssign(tls, cc, ident_temp, allocmem)
+					allocmem = x__NewAST(tls, cc, int32(_AST_STMTLIST), allocmem, libc.UintptrFromInt32(0))
+					// longcopy(result, dbase, framesize)
+					args = x__NewAST(tls, cc, int32(_AST_EXPRLIST), x__AstInteger(tls, cc, int64(framesize)), libc.UintptrFromInt32(0))
+					args = x__NewAST(tls, cc, int32(_AST_EXPRLIST), x__AstIdentifier(tls, cc, __ccgo_ts+10246), args)
+					args = x__NewAST(tls, cc, int32(_AST_EXPRLIST), ident_temp, args)
+					copymem = x__NewAST(tls, cc, int32(_AST_FUNCCALL), x__AstIdentifier(tls, cc, __ccgo_ts+20680), args)
+					copymem = x__NewAST(tls, cc, int32(_AST_STMTLIST), copymem, libc.UintptrFromInt32(0))
+					// dbase := result
+					args = x__AstAssign(tls, cc, x__AstIdentifier(tls, cc, __ccgo_ts+10261), ident_temp)
+					args = x__NewAST(tls, cc, int32(_AST_STMTLIST), args, (*_Function)(unsafe.Pointer(F)).Fbody)
+					allocmem = x__AddToList(tls, cc, allocmem, copymem)
+					allocmem = x__AddToList(tls, cc, allocmem, args)
+					(*_Function)(unsafe.Pointer(F)).Fbody = allocmem
+					x__AstReportDone(tls, cc, bp+64)
+				}
+				s__BCCompileStmtlist(tls, cc, bp, (*_Function)(unsafe.Pointer(F)).Fbody, context)
+			}
+		}
+	}
+	// Only need to append a return for void functions
+	numPushed = s__BCGetNumResults(tls, cc, F)
+	if numPushed <= int32(1) {
+		*(*_ByteOpIR)(unsafe.Pointer(bp + 80)) = _ByteOpIR{}
+		*(*uintptr)(unsafe.Pointer(bp + 80)) = uintptr(0)
+		*(*_ByteOpKind)(unsafe.Pointer(bp + 96)) = int32(_BOK_RETURN_PLAIN)
+		*(*uint32)(unsafe.Pointer(bp + 104)) = libc.Uint32FromInt32(numPushed)
+		x__BIRB_PushCopy(tls, cc, bp, bp+80)
+	}
+	x__BIRB_AppendPending(tls, cc, bp)
+	x__BCIR_ResolveNamedLabels(tls, cc, bp)
+	x__BCIR_Optimize(tls, cc, bp)
+	x__BCIR_to_BOB(tls, cc, bp, bob, func_ptr-(*_BCModData)(unsafe.Pointer((*_Module)(unsafe.Pointer(cc.x__current)).Fbedata)).FcompiledAddress)
+	cc.x__curfunc = libc.UintptrFromInt32(0)
 }
 
 func s__BCCompileJumpEx(tls *libc.TLS, cc *CC, irbuf uintptr, label uintptr, kind _ByteOpKind, context _BCContext, stackoffset int32, logicallyTerminal uint8) {
@@ -3438,6 +4002,35 @@ func s__CompileFunctionBody(tls *libc.TLS, cc *CC, f uintptr) {
  * called late (after all optimizations have been finished)
  */
 
+func s__CompileIdentifierForFunc(tls *libc.TLS, cc *CC, irl uintptr, expr uintptr, func1 uintptr) (r uintptr) {
+	var name, resultexpr, sym uintptr
+	_, _, _ = name, resultexpr, sym
+	if (*_AST)(unsafe.Pointer(expr)).Fkind == int32(_AST_RESULT) {
+		resultexpr = (*_Function)(unsafe.Pointer(func1)).Fresultexpr
+		if resultexpr != 0 && (*_AST)(unsafe.Pointer(resultexpr)).Fkind == int32(_AST_DECLARE_VAR) {
+			resultexpr = (*_AST)(unsafe.Pointer(resultexpr)).Fright
+		}
+		if resultexpr != 0 && (*_AST)(unsafe.Pointer(resultexpr)).Fkind == int32(_AST_IDENTIFIER) {
+			name = *(*uintptr)(unsafe.Pointer(resultexpr + 8))
+		} else {
+			name = __ccgo_ts + 20315
+		}
+	} else {
+		name = x__VarName(tls, cc, expr)
+		if !(name != 0) {
+			x__ERROR(tls, cc, expr, __ccgo_ts+45898, 0)
+			return s__EmptyOperand(tls, cc)
+		}
+	}
+	sym = x__LookupSymbol(tls, cc, name)
+	if sym != 0 {
+		return x__CompileSymbolForFunc(tls, cc, irl, sym, func1, expr)
+	} else {
+		x__ERROR_UNKNOWN_SYMBOL(tls, cc, expr)
+	}
+	return x__GetOneGlobal(tls, cc, int32(_REG_LOCAL), x__IdentifierLocalName(tls, cc, func1, name), 0)
+}
+
 func s__CompileJumpOffset_Spin1(tls *libc.TLS, cc *CC, buf uintptr, pos uintptr, ir uintptr, baseSize int32, func_relative uint8, offset_offset int32, encoding _Spin1OffsetEncoding) (r int32) {
 	bp := tls.Alloc(32)
 	defer tls.Free(32)
@@ -5382,6 +5975,104 @@ func s__EmitFunctionHeader(tls *libc.TLS, cc *CC, irl uintptr, func1 uintptr) {
 		} else {
 			x__EmitOp2(tls, cc, irl, int32(_OPC_ADD), cc.x__stackptr, x__NewImmediate(tls, cc, localsize))
 		}
+	}
+}
+
+func s__EmitFunctionProlog(tls *libc.TLS, cc *CC, irl uintptr, func1 uintptr) {
+	var ast, astlist, basedst, dst, framesize, linenum, src, tmp, type1 uintptr
+	var i, maxArg, n, size, starttempreg, tsize, v2 int32
+	_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ = ast, astlist, basedst, dst, framesize, i, linenum, maxArg, n, size, src, starttempreg, tmp, tsize, type1, v2
+	n = 0
+	if (*_IRFuncData)(unsafe.Pointer((*_Function)(unsafe.Pointer(func1)).Fbedata)).Fasmentername != 0 {
+		x__EmitLabel(tls, cc, irl, (*_IRFuncData)(unsafe.Pointer((*_Function)(unsafe.Pointer(func1)).Fbedata)).Fasmentername)
+	}
+	if !(func1 != uintptr(0) && (*_IRFuncData)(unsafe.Pointer((*_Function)(unsafe.Pointer(func1)).Fbedata)).Fconvention == int32(_STACK_CALL)) {
+		//
+		// move parameters into local registers
+		//
+		astlist = (*_Function)(unsafe.Pointer(func1)).Fparams
+		for astlist != libc.UintptrFromInt32(0) {
+			ast = (*_AST)(unsafe.Pointer(astlist)).Fleft
+			astlist = (*_AST)(unsafe.Pointer(astlist)).Fright
+			type1 = libc.UintptrFromInt32(0)
+			size = int32(1)
+			if (*_AST)(unsafe.Pointer(ast)).Fkind == int32(_AST_DECLARE_VAR) {
+				type1 = (*_AST)(unsafe.Pointer(ast)).Fleft
+				ast = (*_AST)(unsafe.Pointer(ast)).Fright
+			}
+			if ast != 0 && (*_AST)(unsafe.Pointer(ast)).Fkind == int32(_AST_ARRAYDECL) {
+				size = int32(x__EvalConstExpr(tls, cc, (*_AST)(unsafe.Pointer(ast)).Fright))
+			}
+			// how many longs will we need?
+			if type1 != 0 {
+				tsize = size * x__TypeSize(tls, cc, type1)
+				tsize = (tsize + int32(m_LONG_SIZE) - int32(1)) & ^(libc.Int32FromInt32(m_LONG_SIZE) - libc.Int32FromInt32(1))
+				size = tsize / int32(m_LONG_SIZE)
+			}
+			if ast != 0 && (*_AST)(unsafe.Pointer(ast)).Fkind != int32(_AST_INTTYPE) && (*_AST)(unsafe.Pointer(ast)).Fkind != int32(_AST_UNSIGNEDTYPE) {
+				basedst = s__CompileIdentifierForFunc(tls, cc, irl, ast, func1)
+			} else {
+				basedst = libc.UintptrFromInt32(0)
+				size = 0
+			}
+			i = 0
+			for {
+				if !(i < size) {
+					break
+				}
+				v2 = n
+				n = n + 1
+				src = s__GetFunctionParameterForCall(tls, cc, irl, func1, (*_Function)(unsafe.Pointer(func1)).Foveralltype, v2)
+				if !(src != 0) {
+					maxArg = (*_Function)(unsafe.Pointer(func1)).Fnumparams
+					if maxArg < 0 {
+						src = x__GetArgReg(tls, cc, -maxArg)
+					} else {
+						x__ERROR(tls, cc, libc.UintptrFromInt32(0), __ccgo_ts+46206, 0)
+						src = cc.x__stackptr
+					}
+				}
+				if size > int32(1) {
+					dst = s__ApplyArrayIndex(tls, cc, irl, basedst, x__NewImmediate(tls, cc, i), int32(m_LONG_SIZE))
+				} else {
+					dst = basedst
+				}
+				x__EmitMove(tls, cc, irl, dst, src, ast)
+				goto _1
+			_1:
+				;
+				i = i + 1
+			}
+		}
+	}
+	if (*_Function)(unsafe.Pointer(func1)).Fclosure != 0 {
+		// need to copy the stack frame into the heap
+		framesize = x__NewImmediate(tls, cc, x__FuncLocalSize(tls, cc, func1))
+		if !(cc.s__allocfunc != 0) {
+			cc.s__allocfunc = s__GetSystemFunction(tls, cc, __ccgo_ts+29108)
+		}
+		if !(cc.s__copyfunc != 0) {
+			cc.s__copyfunc = s__GetSystemFunction(tls, cc, __ccgo_ts+20680)
+		}
+		linenum = (*_Function)(unsafe.Pointer(func1)).Fbody
+		x__ValidateStackptr(tls, cc)
+		tmp = x__GetResultReg(tls, cc, int32(5)) // we know this won't be used in the system functions
+		tmp = x__NewFunctionTempRegister(tls, cc)
+		starttempreg = (*_IRFuncData)(unsafe.Pointer((*_Function)(unsafe.Pointer(cc.x__curfunc)).Fbedata)).Fcurtempreg //FuncData(curfunc)->curtempreg;
+		// tmp = _gc_alloc_managed(framesize)
+		x__EmitMove(tls, cc, irl, x__GetArgReg(tls, cc, 0), framesize, linenum)
+		x__EmitOp1(tls, cc, irl, int32(_OPC_CALL), cc.s__allocfunc)
+		x__EmitMove(tls, cc, irl, tmp, x__GetResultReg(tls, cc, 0), linenum)
+		// bytemove(tmp, frameptr, framesize)
+		x__EmitMove(tls, cc, irl, x__GetArgReg(tls, cc, 0), tmp, linenum)
+		x__EmitMove(tls, cc, irl, x__GetArgReg(tls, cc, int32(1)), cc.x__frameptr, linenum)
+		x__EmitMove(tls, cc, irl, x__GetArgReg(tls, cc, int32(2)), framesize, linenum)
+		x__EmitOp1(tls, cc, irl, int32(_OPC_CALL), cc.s__copyfunc)
+		// frameptr = tmp
+		x__EmitMove(tls, cc, irl, cc.x__frameptr, tmp, linenum)
+		// adjust stack pointer back
+		x__EmitOp2(tls, cc, irl, int32(_OPC_SUB), cc.x__stackptr, framesize)
+		x__FreeTempRegisters(tls, cc, irl, starttempreg)
 	}
 }
 
@@ -8966,6 +9657,105 @@ func s__NuCompileFunCall(tls *libc.TLS, cc *CC, irl uintptr, node uintptr) (r in
 	return pushed
 }
 
+func s__NuCompileFunction(tls *libc.TLS, cc *CC, F uintptr) {
+	bp := tls.Alloc(16)
+	defer tls.Free(16)
+	var allocmem, args, copymem, irl, newbody, saveFunc, supervar, tempvar uintptr
+	var expectRets, framesize, n int32
+	_, _, _, _, _, _, _, _, _, _, _ = allocmem, args, copymem, expectRets, framesize, irl, n, newbody, saveFunc, supervar, tempvar
+	saveFunc = cc.x__curfunc
+	cc.x__curfunc = F
+	s__NuPrepareFunctionBedata(tls, cc, F)
+	x__NormalizeVarOffsets(tls, cc, F)
+	// I think there's other body types so let's leave this instead of using ASSERT_AST_KIND
+	if !((*_Function)(unsafe.Pointer(F)).Fbody != 0) {
+		x__DEBUG(tls, cc, libc.UintptrFromInt32(0), __ccgo_ts+79302, libc.VaList(bp+8, (*_Function)(unsafe.Pointer(F)).Fname))
+	} else {
+		if (*_AST)(unsafe.Pointer((*_Function)(unsafe.Pointer(F)).Fbody)).Fkind == int32(_AST_STRING) {
+			//WARNING(NULL,"compiling function %s which is just a reference",F->name);
+			return
+		} else {
+			if (*_AST)(unsafe.Pointer((*_Function)(unsafe.Pointer(F)).Fbody)).Fkind == int32(_AST_BYTECODE) {
+				// do nothing
+				cc.x__curfunc = saveFunc
+				return
+			} else {
+				if (*_AST)(unsafe.Pointer((*_Function)(unsafe.Pointer(F)).Fbody)).Fkind != int32(_AST_STMTLIST) {
+					x__ERROR(tls, cc, (*_Function)(unsafe.Pointer(F)).Fbody, __ccgo_ts+79388, libc.VaList(bp+8, (*_AST)(unsafe.Pointer((*_Function)(unsafe.Pointer(F)).Fbody)).Fkind))
+					cc.x__curfunc = saveFunc
+					return
+				} else {
+					if (*_Function)(unsafe.Pointer(F)).Fclosure != 0 {
+						framesize = x__FuncLocalSize(tls, cc, F) + int32(16)
+						tempvar = x__AstIdentifier(tls, cc, __ccgo_ts+10332)
+						supervar = x__AstIdentifier(tls, cc, __ccgo_ts+10317)
+						// tempvar = _gc_alloc_managed(framesize)
+						args = x__NewAST(tls, cc, int32(_AST_EXPRLIST), x__AstInteger(tls, cc, int64(framesize)), libc.UintptrFromInt32(0))
+						allocmem = x__NewAST(tls, cc, int32(_AST_FUNCCALL), x__AstIdentifier(tls, cc, __ccgo_ts+29108), args)
+						allocmem = x__AstAssign(tls, cc, tempvar, allocmem)
+						allocmem = x__NewAST(tls, cc, int32(_AST_STMTLIST), allocmem, libc.UintptrFromInt32(0))
+						// longcopy(tempvar, dbase, framesize)
+						args = x__NewAST(tls, cc, int32(_AST_EXPRLIST), x__AstInteger(tls, cc, int64(framesize)), libc.UintptrFromInt32(0))
+						args = x__NewAST(tls, cc, int32(_AST_EXPRLIST), x__AstIdentifier(tls, cc, __ccgo_ts+10246), args)
+						args = x__NewAST(tls, cc, int32(_AST_EXPRLIST), tempvar, args)
+						copymem = x__NewAST(tls, cc, int32(_AST_FUNCCALL), x__AstIdentifier(tls, cc, __ccgo_ts+20680), args)
+						copymem = x__NewAST(tls, cc, int32(_AST_STMTLIST), copymem, libc.UintptrFromInt32(0))
+						// super := vbase
+						supervar = x__AstAssign(tls, cc, supervar, x__AstIdentifier(tls, cc, __ccgo_ts+10261))
+						supervar = x__NewAST(tls, cc, int32(_AST_STMTLIST), supervar, libc.UintptrFromInt32(0))
+						// vbase := result
+						args = x__AstAssign(tls, cc, x__AstIdentifier(tls, cc, __ccgo_ts+10261), tempvar)
+						args = x__NewAST(tls, cc, int32(_AST_STMTLIST), args, (*_Function)(unsafe.Pointer(F)).Fbody)
+						newbody = x__AddToList(tls, cc, allocmem, copymem)
+						newbody = x__AddToList(tls, cc, newbody, supervar)
+						newbody = x__AddToList(tls, cc, newbody, args)
+						(*_Function)(unsafe.Pointer(F)).Fbody = newbody
+					}
+					irl = (*_Function)(unsafe.Pointer(F)).Fbedata + 8
+					// emit function prologue
+					x__NuEmitLabel(tls, cc, irl, (*_NuFunData)(unsafe.Pointer((*_Function)(unsafe.Pointer(F)).Fbedata)).FentryLabel)
+					// ENTER needs on stack:
+					//  number of return values
+					//      number of arguments
+					//  number of locals
+					x__NuEmitConst(tls, cc, irl, x__FuncLongResults(tls, cc, (*_Function)(unsafe.Pointer(F)).Foveralltype)<<int32(8)|x__FuncLongParams(tls, cc, (*_Function)(unsafe.Pointer(F)).Foveralltype))
+					//NuEmitConst(irl, NumArgLongs(F));
+					x__NuEmitConst(tls, cc, irl, (*_Function)(unsafe.Pointer(F)).Fnumlocals)
+					x__NuEmitOp(tls, cc, irl, int32(_NU_OP_ENTER))
+					s__NuCompileStmtlist(tls, cc, irl, (*_Function)(unsafe.Pointer(F)).Fbody)
+					// emit function epilogue
+					//NuEmitLabel(irl, FunData(F)->exitLabel);
+					// verify that we ended with a RET
+					if (*_NuIrList)(unsafe.Pointer(irl)).Ftail != 0 && (*_NuIr)(unsafe.Pointer((*_NuIrList)(unsafe.Pointer(irl)).Ftail)).Fop != int32(_NU_OP_RET) {
+						expectRets = x__FuncLongResults(tls, cc, (*_Function)(unsafe.Pointer(F)).Foveralltype)
+						if expectRets == 0 {
+							// just insert RET
+							x__NuEmitConst(tls, cc, irl, x__FuncLongParams(tls, cc, (*_Function)(unsafe.Pointer(cc.x__curfunc)).Foveralltype))
+							x__NuEmitOp(tls, cc, irl, int32(_NU_OP_RET))
+						} else {
+							// FIXME: maybe we don't actually need to do this?
+							// it's possible there are already returns before this
+							n = s__NuCompileExpression(tls, cc, irl, (*_Function)(unsafe.Pointer(F)).Fresultexpr)
+							// make sure stack has expected number of longs
+							if n > expectRets {
+								x__ERROR(tls, cc, (*_Function)(unsafe.Pointer(F)).Fresultexpr, __ccgo_ts+87095, libc.VaList(bp+8, (*_Function)(unsafe.Pointer(cc.x__curfunc)).Fname))
+							} else {
+								for n < expectRets {
+									x__NuEmitConst(tls, cc, irl, 0)
+									n = n + 1
+								}
+							}
+							x__NuEmitConst(tls, cc, irl, n<<int32(8)|x__FuncLongParams(tls, cc, (*_Function)(unsafe.Pointer(cc.x__curfunc)).Foveralltype))
+							x__NuEmitOp(tls, cc, irl, int32(_NU_OP_RET))
+						}
+					}
+				}
+			}
+		}
+	}
+	cc.x__curfunc = saveFunc
+}
+
 // C documentation
 //
 //	//
@@ -9033,6 +9823,142 @@ func s__NuCompileInlineAsm(tls *libc.TLS, cc *CC, irl uintptr, ast uintptr) {
 	x__NuEmitAddress(tls, cc, irl, startLabel)
 	x__NuEmitConst(tls, cc, irl, libc.Int32FromUint32(endPos-uint32(1)))
 	x__NuEmitOp(tls, cc, irl, int32(_NU_OP_INLINEASM))
+}
+
+// C documentation
+//
+//	/* compile address for lhs of assignment, return store op (or NU_OP_ILLEGAL if fail) */
+func s__NuCompileLhsAddress(tls *libc.TLS, cc *CC, irl uintptr, lhs uintptr) (r _NuIrOpcode1) {
+	bp := tls.Alloc(16)
+	defer tls.Free(16)
+	var F, P, Q, hwreg, lab, memberName, methodname, nulabel, objref, sym, typ, typ1, v1 uintptr
+	var labelval _uint32_t
+	var n, n1, offset, origSize, siz int32
+	var op _NuIrOpcode1
+	var v2 bool
+	_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ = F, P, Q, hwreg, lab, labelval, memberName, methodname, n, n1, nulabel, objref, offset, op, origSize, siz, sym, typ, typ1, v1, v2
+	op = int32(_NU_OP_ILLEGAL)
+	origSize = 0
+	if (*_AST)(unsafe.Pointer(lhs)).Fkind == int32(_AST_CAST) {
+		origSize = x__TypeSize(tls, cc, (*_AST)(unsafe.Pointer(lhs)).Fleft)
+		lhs = (*_AST)(unsafe.Pointer(lhs)).Fright
+		siz = x__TypeSize(tls, cc, x__ExprType(tls, cc, lhs))
+		if origSize != siz {
+			x__ERROR(tls, cc, lhs, __ccgo_ts+85020, 0)
+		}
+	}
+	switch (*_AST)(unsafe.Pointer(lhs)).Fkind {
+	case int32(_AST_SYMBOL):
+		fallthrough
+	case int32(_AST_IDENTIFIER):
+		fallthrough
+	case int32(_AST_LOCAL_IDENTIFIER):
+		op = s__NuCompileIdentifierAddress(tls, cc, irl, lhs, 0)
+	case int32(_AST_RESULT):
+		if (*_Function)(unsafe.Pointer(cc.x__curfunc)).Fresultexpr != 0 && ((*_AST)(unsafe.Pointer((*_Function)(unsafe.Pointer(cc.x__curfunc)).Fresultexpr)).Fkind == int32(_AST_IDENTIFIER) || (*_AST)(unsafe.Pointer((*_Function)(unsafe.Pointer(cc.x__curfunc)).Fresultexpr)).Fkind == int32(_AST_LOCAL_IDENTIFIER)) {
+			return s__NuCompileLhsAddress(tls, cc, irl, (*_Function)(unsafe.Pointer(cc.x__curfunc)).Fresultexpr)
+		}
+		if x__LookupSymbolInTable(tls, cc, cc.x__curfunc+160, __ccgo_ts+20315) != 0 {
+			op = s__NuCompileIdentifierAddress(tls, cc, irl, x__AstIdentifier(tls, cc, __ccgo_ts+20315), 0)
+		} else {
+			x__ERROR(tls, cc, lhs, __ccgo_ts+85061, 0)
+		}
+	case int32(_AST_ARRAYREF):
+		op = s__NuCompileArrayAddress(tls, cc, irl, lhs, 0)
+	case int32(_AST_MEMREF):
+		n = s__NuCompileExpression(tls, cc, irl, (*_AST)(unsafe.Pointer(lhs)).Fright)
+		typ = (*_AST)(unsafe.Pointer(lhs)).Fleft
+		op = s__LoadStoreOp(tls, cc, typ, 0)
+		if n != int32(1) {
+			x__ERROR(tls, cc, lhs, __ccgo_ts+85094, 0)
+		}
+	case int32(_AST_SPRREF):
+		n1 = s__NuCompileExpression(tls, cc, irl, (*_AST)(unsafe.Pointer(lhs)).Fleft)
+		op = int32(_NU_OP_STREG)
+		if n1 != int32(1) {
+			x__ERROR(tls, cc, lhs, __ccgo_ts+85094, 0)
+		}
+	case int32(_AST_METHODREF):
+		objref = (*_AST)(unsafe.Pointer(lhs)).Fleft
+		methodname = (*_AST)(unsafe.Pointer(lhs)).Fright
+		typ1 = x__ExprType(tls, cc, (*_AST)(unsafe.Pointer(lhs)).Fleft)
+		if !((*_AST)(unsafe.Pointer(methodname)).Fkind == int32(_AST_IDENTIFIER) || (*_AST)(unsafe.Pointer(methodname)).Fkind == int32(_AST_LOCAL_IDENTIFIER)) {
+			x__ERROR(tls, cc, lhs, __ccgo_ts+85126, 0)
+			return op
+		}
+		memberName = x__GetUserIdentifierName(tls, cc, methodname)
+		if typ1 != 0 {
+			if v2 = !(x__IsClassType(tls, cc, typ1) != 0); !v2 {
+				v1 = x__GetClassPtr(tls, cc, typ1)
+				P = v1
+			}
+			if v2 || libc.UintptrFromInt32(0) == v1 {
+				x__ERROR(tls, cc, lhs, __ccgo_ts+85154, libc.VaList(bp+8, memberName))
+				return op
+			}
+			sym = x__LookupSymbolInTable(tls, cc, P+144, memberName)
+		} else {
+			sym = x__LookupMethodRef(tls, cc, lhs, libc.UintptrFromInt32(0), libc.UintptrFromInt32(0))
+		}
+		if !(sym != 0) {
+			x__ERROR(tls, cc, lhs, __ccgo_ts+85203, libc.VaList(bp+8, memberName))
+			return op
+		}
+		switch (*_Symbol)(unsafe.Pointer(sym)).Fkind {
+		case int32(_SYM_VARIABLE):
+			s__NuCompileLhsAddress(tls, cc, irl, objref) // don't care about load op
+			typ1 = *(*uintptr)(unsafe.Pointer(sym + 32))
+			x__NuEmitConst(tls, cc, irl, (*_Symbol)(unsafe.Pointer(sym)).Foffset)
+			x__NuEmitCommentedOp(tls, cc, irl, int32(_NU_OP_ADD), x__auto_printf(tls, cc, uint64(128), __ccgo_ts+85221, libc.VaList(bp+8, memberName)))
+			op = s__LoadStoreOp(tls, cc, typ1, 0)
+		case int32(_SYM_FUNCTION):
+			F = *(*uintptr)(unsafe.Pointer(sym + 32))
+			s__NuPrepareFunctionBedata(tls, cc, F)
+			x__NuEmitCommentedAddress(tls, cc, irl, (*_NuFunData)(unsafe.Pointer((*_Function)(unsafe.Pointer(F)).Fbedata)).FentryLabel, (*_Function)(unsafe.Pointer(F)).Fname)
+			op = s__LoadStoreOp(tls, cc, cc.x__ast_type_long, 0)
+			return op
+		case int32(_SYM_LABEL):
+			lab = *(*uintptr)(unsafe.Pointer(sym + 32))
+			nulabel = libc.UintptrFromInt32(0)
+			labelval = (*_Label)(unsafe.Pointer(lab)).Fhubval
+			Q = (*_Symbol)(unsafe.Pointer(sym)).Fmodule
+			if !(Q != 0) {
+				Q = cc.x__current
+			}
+			offset = libc.Int32FromUint32(labelval)
+			op = s__LoadStoreOp(tls, cc, (*_Label)(unsafe.Pointer(lab)).Ftype1, 0)
+			if !((*_Module)(unsafe.Pointer(Q)).Fbedata != 0) {
+				s__NuPrepareModuleBedata(tls, cc, Q)
+			}
+			nulabel = (*_NuModData)(unsafe.Pointer((*_Module)(unsafe.Pointer(Q)).Fbedata)).FdatLabel
+			nulabel = s__NuIrOffsetLabel(tls, cc, nulabel, offset)
+			x__NuEmitCommentedAddress(tls, cc, irl, nulabel, memberName)
+			return op
+		default:
+			x__ERROR(tls, cc, lhs, __ccgo_ts+67508, libc.VaList(bp+8, (*_Symbol)(unsafe.Pointer(sym)).Fkind))
+			break
+		}
+	case int32(_AST_HWREG):
+		hwreg = *(*uintptr)(unsafe.Pointer(lhs + 8))
+		x__NuEmitConst(tls, cc, irl, libc.Int32FromUint32((*_HwReg)(unsafe.Pointer(hwreg)).Faddr))
+		op = int32(_NU_OP_STREG)
+	case int32(_AST_SEQUENCE):
+		fallthrough
+	case int32(_AST_STMTLIST):
+		if (*_AST)(unsafe.Pointer(lhs)).Fright != 0 {
+			s__NuCompileExpression(tls, cc, irl, (*_AST)(unsafe.Pointer(lhs)).Fleft)
+			lhs = (*_AST)(unsafe.Pointer(lhs)).Fright
+		} else {
+			lhs = (*_AST)(unsafe.Pointer(lhs)).Fleft
+		}
+		return s__NuCompileLhsAddress(tls, cc, irl, lhs)
+	case int32(_AST_EMPTY):
+		return int32(_NU_OP_DROP) // just discard this value
+	default:
+		x__ERROR(tls, cc, lhs, __ccgo_ts+85238, 0)
+		break
+	}
+	return op
 }
 
 // C documentation
@@ -9426,6 +10352,174 @@ func s__NuCompileOperator(tls *libc.TLS, cc *CC, irl uintptr, node uintptr) (r i
 	return pushed
 }
 
+// C documentation
+//
+//	/* push effective address of a symbol onto the stack */
+//	/* returns an opcode for how to load this symbol, if we know */
+func s__NuCompileSymbolAddress(tls *libc.TLS, cc *CC, irl uintptr, sym uintptr, isLoad int32, node uintptr) (r _NuIrOpcode1) {
+	bp := tls.Alloc(16)
+	defer tls.Free(16)
+	var F, Q, expr, hwreg, ir, lab, name, nulabel uintptr
+	var labelval _uint32_t
+	var loadOp, offsetOp _NuIrOpcode1
+	var offset, v1 int32
+	var offsetValid uint8
+	_, _, _, _, _, _, _, _, _, _, _, _, _, _ = F, Q, expr, hwreg, ir, lab, labelval, loadOp, name, nulabel, offset, offsetOp, offsetValid, v1
+	offsetOp = int32(_NU_OP_ADD_DBASE)
+	loadOp = int32(_NU_OP_ILLEGAL)
+	name = libc.UintptrFromInt32(0)
+	offset = 0
+	offsetValid = libc.BoolUint8(m_true != 0)
+	if sym != 0 && (*_Symbol)(unsafe.Pointer(sym)).Fkind == int32(_SYM_WEAK_ALIAS) {
+		sym = x__LookupSymbol(tls, cc, *(*uintptr)(unsafe.Pointer(sym + 32)))
+	}
+	if !(sym != 0) {
+		x__ERROR(tls, cc, node, __ccgo_ts+84743, libc.VaList(bp+8, x__GetUserIdentifierName(tls, cc, node)))
+		if isLoad != 0 {
+			v1 = int32(_NU_OP_LDL)
+		} else {
+			v1 = int32(_NU_OP_STL)
+		}
+		return v1
+	}
+	name = (*_Symbol)(unsafe.Pointer(sym)).Fuser_name
+	if (*_Symbol)(unsafe.Pointer(sym)).Fkind == int32(_SYM_RESERVED) && !(libc.Xstrcasecmp(tls, name, __ccgo_ts+20315) != 0) {
+		if (*_Function)(unsafe.Pointer(cc.x__curfunc)).Fresultexpr != 0 {
+			sym = x__LookupAstSymbol(tls, cc, (*_Function)(unsafe.Pointer(cc.x__curfunc)).Fresultexpr, libc.UintptrFromInt32(0))
+		} else {
+			sym = uintptr(0)
+		}
+		if !(sym != 0) {
+			x__ERROR(tls, cc, node, __ccgo_ts+84767, 0)
+			return loadOp
+		}
+	}
+	switch (*_Symbol)(unsafe.Pointer(sym)).Fkind {
+	case int32(_SYM_LOCALVAR):
+		fallthrough
+	case int32(_SYM_TEMPVAR):
+		fallthrough
+	case int32(_SYM_PARAMETER):
+		fallthrough
+	case int32(_SYM_RESULT):
+		offset = (*_Symbol)(unsafe.Pointer(sym)).Foffset
+		if (*_Function)(unsafe.Pointer(cc.x__curfunc)).Fclosure != 0 {
+			offsetOp = int32(_NU_OP_ADD_VBASE)
+		}
+		loadOp = s__LoadStoreOp(tls, cc, *(*uintptr)(unsafe.Pointer(sym + 32)), isLoad)
+	case int32(_SYM_CLOSURE):
+		offset = (*_Symbol)(unsafe.Pointer(sym)).Foffset
+		offsetOp = int32(_NU_OP_ADD_VBASE)
+		loadOp = s__LoadStoreOp(tls, cc, *(*uintptr)(unsafe.Pointer(sym + 32)), isLoad)
+	case int32(_SYM_VARIABLE):
+		loadOp = s__LoadStoreOp(tls, cc, *(*uintptr)(unsafe.Pointer(sym + 32)), isLoad)
+		if (*_Symbol)(unsafe.Pointer(sym)).Fflags&int32(m_SYMF_GLOBAL11) != 0 {
+			offset = (*_Symbol)(unsafe.Pointer(sym)).Foffset
+			if offset < 0 {
+				switch offset {
+				case -int32(1): // sendptr
+					offset = int32(0x1e8)
+					if isLoad != 0 {
+						v1 = int32(_NU_OP_LDREG)
+					} else {
+						v1 = int32(_NU_OP_STREG)
+					}
+					loadOp = v1
+				case -int32(2): // recvptr
+					offset = int32(0x1e9)
+					if isLoad != 0 {
+						v1 = int32(_NU_OP_LDREG)
+					} else {
+						v1 = int32(_NU_OP_STREG)
+					}
+					loadOp = v1
+				default:
+					offset = -offset
+					if isLoad != 0 {
+						v1 = int32(_NU_OP_LDREG)
+					} else {
+						v1 = int32(_NU_OP_STREG)
+					}
+					loadOp = v1
+					break
+				}
+			}
+			offsetOp = int32(_NU_OP_ILLEGAL)
+		} else {
+			offset = (*_Symbol)(unsafe.Pointer(sym)).Foffset
+			if (*_Function)(unsafe.Pointer(cc.x__curfunc)).Fclosure != 0 {
+				offsetOp = int32(_NU_OP_ADD_SUPER)
+			} else {
+				offsetOp = int32(_NU_OP_ADD_VBASE)
+			}
+		}
+	case int32(_SYM_LABEL):
+		lab = *(*uintptr)(unsafe.Pointer(sym + 32))
+		nulabel = libc.UintptrFromInt32(0)
+		labelval = (*_Label)(unsafe.Pointer(lab)).Fhubval
+		Q = (*_Symbol)(unsafe.Pointer(sym)).Fmodule
+		if !(Q != 0) {
+			Q = cc.x__current
+		}
+		offset = libc.Int32FromUint32(labelval)
+		loadOp = s__LoadStoreOp(tls, cc, (*_Label)(unsafe.Pointer(lab)).Ftype1, isLoad)
+		if !((*_Module)(unsafe.Pointer(Q)).Fbedata != 0) {
+			s__NuPrepareModuleBedata(tls, cc, Q)
+		}
+		nulabel = (*_NuModData)(unsafe.Pointer((*_Module)(unsafe.Pointer(Q)).Fbedata)).FdatLabel
+		nulabel = s__NuIrOffsetLabel(tls, cc, nulabel, offset)
+		ir = x__NuEmitCommentedAddress(tls, cc, irl, nulabel, name)
+		return loadOp
+	case int32(_SYM_HWREG):
+		hwreg = *(*uintptr)(unsafe.Pointer(sym + 32))
+		offset = libc.Int32FromUint32((*_HwReg)(unsafe.Pointer(hwreg)).Faddr)
+		if isLoad != 0 {
+			v1 = int32(_NU_OP_LDREG)
+		} else {
+			v1 = int32(_NU_OP_STREG)
+		}
+		loadOp = v1
+		offsetOp = int32(_NU_OP_ILLEGAL)
+	case int32(_SYM_FUNCTION):
+		F = *(*uintptr)(unsafe.Pointer(sym + 32))
+		s__NuPrepareFunctionBedata(tls, cc, F)
+		x__NuEmitCommentedAddress(tls, cc, irl, (*_NuFunData)(unsafe.Pointer((*_Function)(unsafe.Pointer(F)).Fbedata)).FentryLabel, (*_Function)(unsafe.Pointer(F)).Fname)
+		if isLoad != 0 {
+			v1 = int32(_NU_OP_LDL)
+		} else {
+			v1 = int32(_NU_OP_STL)
+		}
+		loadOp = v1
+		offsetOp = int32(_NU_OP_ILLEGAL)
+		offsetValid = libc.BoolUint8(m_false != 0)
+	case int32(_SYM_ALIAS):
+		expr = *(*uintptr)(unsafe.Pointer(sym + 32))
+		// this had better be a simple alias
+		for expr != 0 && (*_AST)(unsafe.Pointer(expr)).Fkind == int32(_AST_CAST) {
+			expr = (*_AST)(unsafe.Pointer(expr)).Fright
+		}
+		if !(expr != 0) {
+			x__ERROR(tls, cc, node, __ccgo_ts+84805, 0)
+			return loadOp
+		}
+		loadOp = s__NuCompileLhsAddress(tls, cc, irl, expr)
+		if isLoad != 0 {
+			loadOp = s__NuLoadOpFor(tls, cc, loadOp)
+		}
+	default:
+		x__ERROR(tls, cc, node, __ccgo_ts+84842, libc.VaList(bp+8, (*_Symbol)(unsafe.Pointer(sym)).Fuser_name))
+		return loadOp
+	}
+	if offsetValid != 0 {
+		x__NuEmitConst(tls, cc, irl, offset)
+	}
+	if offsetOp != int32(_NU_OP_ILLEGAL) {
+		ir = x__NuEmitOp(tls, cc, irl, offsetOp)
+		(*_NuIr)(unsafe.Pointer(ir)).Fcomment = x__auto_printf(tls, cc, uint64(128), __ccgo_ts+84871, libc.VaList(bp+8, name))
+	}
+	return loadOp
+}
+
 func s__NuDebugEval(tls *libc.TLS, cc *CC, ast uintptr, regNum int32, addr uintptr, ourArg uintptr) (r int32) {
 	bp := tls.Alloc(16)
 	defer tls.Free(16)
@@ -9657,13 +10751,15 @@ func s__NuRevisitFunctions(tls *libc.TLS, cc *CC, vptr uintptr, P uintptr) (r in
 
 func s__OffsetMemory(tls *libc.TLS, cc *CC, irl uintptr, base uintptr, offset uintptr, type1 uintptr, linenum uintptr) (r uintptr) {
 	var addr, basereg, newbase, temp uintptr
-	var idx, shift, siz int32
+	var idx, shift, siz, subreg int32
 	var offval int64
-	_, _, _, _, _, _, _, _ = addr, basereg, idx, newbase, offval, shift, siz, temp
+	_, _, _, _, _, _, _, _, _ = addr, basereg, idx, newbase, offval, shift, siz, subreg, temp
 	// check for COG memory references
 	if !(s__IsMemRef(tls, cc, base) != 0) && s__IsCogMem(tls, cc, base) != 0 {
 		offval = (*_Operand)(unsafe.Pointer(offset)).Fval
+		subreg = 0
 		if (*_Operand)(unsafe.Pointer(base)).Fkind == int32(_REG_SUBREG) {
+			subreg = int32((*_Operand)(unsafe.Pointer(base)).Fval)
 			offval = offval + (*_Operand)(unsafe.Pointer(base)).Fval*int64(m_LONG_SIZE)
 			base = (*_Operand)(unsafe.Pointer(base)).Fname
 		}
@@ -9691,6 +10787,11 @@ func s__OffsetMemory(tls *libc.TLS, cc *CC, irl uintptr, base uintptr, offset ui
 			addr = x__NewOperand(tls, cc, int32(_IMM_COG_LABEL), (*_Operand)(unsafe.Pointer(base)).Fname, 0)
 			temp = x__NewFunctionTempRegister(tls, cc)
 			x__EmitMove(tls, cc, irl, temp, addr, linenum)
+			if subreg != 0 {
+				// a member of a struct held in registers: its own longs
+				// come after the struct's first
+				x__EmitOp2(tls, cc, irl, int32(_OPC_ADD), temp, x__NewImmediate(tls, cc, subreg))
+			}
 			base = x__CogMemRef(tls, cc, temp, 0)
 			// this will interfere with inlining the function
 			//printf("prevent inlining of %s\n", curfunc->name);
@@ -11550,6 +12651,16 @@ func s__SpinAddDatList(tls *libc.TLS, cc *CC, datlist uintptr) (r uintptr) {
 	return ptr
 }
 
+func s__SpinFunctionSpecialCase(tls *libc.TLS, cc *CC, astptr uintptr, ast uintptr) (r uint8) {
+	var name uintptr
+	_ = name
+	name = *(*uintptr)(unsafe.Pointer((*_AST)(unsafe.Pointer(ast)).Fleft + 8))
+	if !(libc.Xstrcasecmp(tls, name, __ccgo_ts+20636) != 0) {
+		return s__TransformLongMove(tls, cc, astptr, ast)
+	}
+	return libc.BoolUint8(m_false != 0)
+}
+
 func s__SplitLocalStructs(tls *libc.TLS, cc *CC, irl uintptr) {
 	bp := tls.Alloc(64)
 	defer tls.Free(64)
@@ -12771,6 +13882,147 @@ func s__doAstMatch(tls *libc.TLS, cc *CC, a uintptr, b uintptr, ignoreStatic int
 	return libc.BoolInt32(s__doAstMatch(tls, cc, (*_AST)(unsafe.Pointer(a)).Fleft, (*_AST)(unsafe.Pointer(b)).Fleft, ignoreStatic) != 0 && s__doAstMatch(tls, cc, (*_AST)(unsafe.Pointer(a)).Fright, (*_AST)(unsafe.Pointer(b)).Fright, ignoreStatic) != 0)
 }
 
+func s__doCTransform(tls *libc.TLS, cc *CC, astptr uintptr, cflags uint32) {
+	bp := tls.Alloc(16)
+	defer tls.Free(16)
+	var ast, f, newprintf, replace, typ, typ1, v1 uintptr
+	var _ /* func at bp+0 */ uintptr
+	var _ /* sym at bp+8 */ uintptr
+	_, _, _, _, _, _, _ = ast, f, newprintf, replace, typ, typ1, v1
+	ast = **(**uintptr)(__ccgo_up(astptr))
+	**(**uintptr)(__ccgo_up(bp)) = libc.UintptrFromInt32(0)
+	for ast != 0 && (*_AST)(unsafe.Pointer(ast)).Fkind == int32(_AST_COMMENTEDNODE) {
+		astptr = ast + 16
+		ast = **(**uintptr)(__ccgo_up(astptr))
+	}
+	if !(ast != 0) {
+		return
+	}
+	switch (*_AST)(unsafe.Pointer(ast)).Fkind {
+	case int32(_AST_ASSIGN):
+		s__doCTransform(tls, cc, ast+16, cflags)
+		s__doCTransform(tls, cc, ast+24, cflags)
+		// this seems pretty hacky but is needed to make some
+		// bitfield tests work
+		if (*_AST)(unsafe.Pointer(ast)).Fleft != 0 && (*_AST)(unsafe.Pointer((*_AST)(unsafe.Pointer(ast)).Fleft)).Fkind == int32(_AST_CAST) && (*_AST)(unsafe.Pointer((*_AST)(unsafe.Pointer(ast)).Fleft)).Fright != 0 && (*_AST)(unsafe.Pointer((*_AST)(unsafe.Pointer((*_AST)(unsafe.Pointer(ast)).Fleft)).Fright)).Fkind == int32(_AST_RANGEREF) {
+			(*_AST)(unsafe.Pointer(ast)).Fleft = (*_AST)(unsafe.Pointer((*_AST)(unsafe.Pointer(ast)).Fleft)).Fright
+		}
+		if (*_AST)(unsafe.Pointer(ast)).Fleft != 0 && (*_AST)(unsafe.Pointer((*_AST)(unsafe.Pointer(ast)).Fleft)).Fkind == int32(_AST_RANGEREF) {
+			v1 = x__TransformRangeAssign(tls, cc, (*_AST)(unsafe.Pointer(ast)).Fleft, (*_AST)(unsafe.Pointer(ast)).Fright, libc.Int32FromUint64(*(*_uint64_t)(unsafe.Pointer(ast + 8))), int32(1))
+			ast = v1
+			**(**uintptr)(__ccgo_up(astptr)) = v1
+		}
+	case int32(_AST_COUNTREPEAT):
+		// convert repeat count into a for loop
+		s__doCTransform(tls, cc, ast+16, cflags)
+		s__doCTransform(tls, cc, ast+24, cflags)
+		**(**uintptr)(__ccgo_up(astptr)) = x__TransformCountRepeat(tls, cc, **(**uintptr)(__ccgo_up(astptr)))
+	case int32(_AST_RANGEREF):
+		s__doCTransform(tls, cc, ast+16, cflags)
+		s__doCTransform(tls, cc, ast+24, cflags)
+		v1 = x__TransformRangeUse(tls, cc, ast)
+		ast = v1
+		**(**uintptr)(__ccgo_up(astptr)) = v1
+	case int32(_AST_ALLOCA):
+		s__doCTransform(tls, cc, ast+24, cflags)
+		if cc.x__curfunc != 0 {
+			libc.SetBitFieldPtr32Uint32(cc.x__curfunc+1248, libc.Uint32FromInt32(1), 15, 0x8000)
+		} else {
+			x__ERROR(tls, cc, ast, __ccgo_ts+42517, 0)
+		}
+	case int32(_AST_ADDROF):
+		fallthrough
+	case int32(_AST_ABSADDROF):
+		s__doCTransform(tls, cc, ast+16, cflags)
+		s__doCTransform(tls, cc, ast+24, cflags)
+		if cc.x__curfunc != 0 && x__IsLocalVariableEx(tls, cc, (*_AST)(unsafe.Pointer(ast)).Fleft, bp+8) != 0 {
+			libc.SetBitFieldPtr32Uint32(cc.x__curfunc+1248, libc.Uint32FromInt32(1), 10, 0x400)
+			if **(**uintptr)(__ccgo_up(bp + 8)) != 0 {
+				**(**int32)(__ccgo_up(**(**uintptr)(__ccgo_up(bp + 8)) + 40)) |= int32(m_SYMF_ADDRESSABLE3)
+			} else {
+				libc.SetBitFieldPtr32Uint32(cc.x__curfunc+1248, libc.Uint32FromInt32(1), 11, 0x800) // fallback if we couldn't get a symbol
+			}
+		}
+		// taking the address of a function may restrict how
+		// we can call it (stack vs. register calling)
+		f = libc.UintptrFromInt32(0)
+		**(**uintptr)(__ccgo_up(bp + 8)) = x__FindCalledFuncSymbol(tls, cc, ast, libc.UintptrFromInt32(0), 0)
+		if **(**uintptr)(__ccgo_up(bp + 8)) != 0 && (*_Symbol)(unsafe.Pointer(**(**uintptr)(__ccgo_up(bp + 8)))).Fkind == int32(_SYM_FUNCTION) {
+			f = *(*uintptr)(unsafe.Pointer(**(**uintptr)(__ccgo_up(bp + 8)) + 32))
+		}
+		if f != 0 {
+			libc.SetBitFieldPtr32Uint32(f+1248, libc.Uint32FromInt32(1), 9, 0x200)
+			if (*_Function)(unsafe.Pointer(f)).FcallSites == uint32(0) {
+				x__MarkUsed(tls, cc, f, __ccgo_ts+42410)
+			}
+		}
+	case int32(_AST_METHODREF):
+		s__doCTransform(tls, cc, ast+16, cflags)
+		s__doCTransform(tls, cc, ast+24, cflags)
+		typ = x__ExprType(tls, cc, ast)
+		if typ != 0 && (*_AST)(unsafe.Pointer(typ)).Fkind == int32(_AST_USING) {
+			replace = x__DupAST(tls, cc, (*_AST)(unsafe.Pointer(typ)).Fleft)
+			if replace != 0 && (*_AST)(unsafe.Pointer(replace)).Fright != 0 && (*_AST)(unsafe.Pointer((*_AST)(unsafe.Pointer(replace)).Fright)).Fkind == int32(_AST_RANGEREF) {
+				(*_AST)(unsafe.Pointer(ast)).Fright = (*_AST)(unsafe.Pointer((*_AST)(unsafe.Pointer(replace)).Fright)).Fleft
+				(*_AST)(unsafe.Pointer((*_AST)(unsafe.Pointer(replace)).Fright)).Fleft = x__DupAST(tls, cc, ast)
+			}
+			**(**_AST)(__ccgo_up(ast)) = **(**_AST)(__ccgo_up(replace))
+		}
+	case int32(_AST_TRYENV):
+		s__doCTransform(tls, cc, ast+16, cflags)
+		s__doCTransform(tls, cc, ast+24, cflags)
+		// keep local variables on stack, so they will be preserved
+		// if an exception throws us back here without cleanup
+		if cc.x__curfunc != 0 {
+			libc.SetBitFieldPtr32Uint32(cc.x__curfunc+1248, libc.Uint32FromInt32(1), 11, 0x800)
+		} else {
+			x__ERROR(tls, cc, ast, __ccgo_ts+42550, 0)
+		}
+	case int32(_AST_LABEL):
+		x__AddSymbolForLabel(tls, cc, ast)
+	case int32(_AST_COGINIT):
+		s__doCTransform(tls, cc, ast+16, cflags)
+		s__doCTransform(tls, cc, ast+24, cflags)
+		if x__IsSpinCoginit(tls, cc, ast, bp) != 0 && **(**uintptr)(__ccgo_up(bp)) != 0 {
+			libc.SetBitFieldPtr32Uint32(**(**uintptr)(__ccgo_up(bp))+1248, libc.Uint32FromInt32(1), 8, 0x100)
+			libc.SetBitFieldPtr32Uint32(**(**uintptr)(__ccgo_up(bp))+1248, libc.Uint32FromInt32(1), 7, 0x80)
+		}
+	case int32(_AST_FUNCCALL):
+		// handle __builtin_printf(x, ...) specially
+		s__doCTransform(tls, cc, ast+16, cflags)
+		s__doCTransform(tls, cc, ast+24, cflags)
+		if (*_AST)(unsafe.Pointer(ast)).Fleft != 0 && (*_AST)(unsafe.Pointer((*_AST)(unsafe.Pointer(ast)).Fleft)).Fkind == int32(_AST_PRINT) {
+			newprintf = x__genPrintf(tls, cc, ast)
+			if newprintf != 0 {
+				**(**_AST)(__ccgo_up(ast)) = **(**_AST)(__ccgo_up(newprintf))
+			} else {
+				(*_AST)(unsafe.Pointer(ast)).Fleft = x__AstIdentifier(tls, cc, __ccgo_ts+20948)
+			}
+		}
+	case int32(_AST_CASE):
+		s__doCTransform(tls, cc, ast+16, cflags)
+		s__doCTransform(tls, cc, ast+24, cflags)
+		**(**_AST)(__ccgo_up(ast)) = **(**_AST)(__ccgo_up(x__CreateSwitch(tls, cc, ast, libc.UintptrFromInt32(0))))
+	case int32(_AST_LOCAL_IDENTIFIER):
+		fallthrough
+	case int32(_AST_IDENTIFIER):
+		if cc.x__curfunc != 0 && x__IsLocalVariable(tls, cc, ast) != 0 {
+			typ1 = x__ExprType(tls, cc, ast)
+			if typ1 != 0 {
+				if x__TypeGoesOnStack(tls, cc, typ1) != 0 {
+					libc.SetBitFieldPtr32Uint32(cc.x__curfunc+1248, libc.Uint32FromInt32(1), 16, 0x10000)
+				}
+			}
+		}
+	case int32(_AST_INLINEASM):
+		/* don't mess with RANGEREFs in here */
+	default:
+		s__doCTransform(tls, cc, ast+16, cflags)
+		s__doCTransform(tls, cc, ast+24, cflags)
+		break
+	}
+}
+
 // C documentation
 //
 //	/* change AST so that it casts src to desttype */
@@ -12910,6 +14162,129 @@ func s__doCast(tls *libc.TLS, cc *CC, desttype uintptr, srctype uintptr, src uin
 	x__AstReportDone(tls, cc, bp)
 	x__ERROR(tls, cc, src, __ccgo_ts+34307, libc.VaList(bp+24, name))
 	return libc.UintptrFromInt32(0)
+}
+
+// C documentation
+//
+//	/* see if a variable is used or set within an AST block */
+func s__doCheckLocalVar(tls *libc.TLS, cc *CC, sym uintptr, body uintptr, identifierUse _VarUse1, where uintptr) (r _VarUse1) {
+	var left, right _VarUse1
+	var name uintptr
+	_, _, _ = left, name, right
+	goto again
+again:
+	;
+	for body != 0 && (*_AST)(unsafe.Pointer(body)).Fkind == int32(_AST_COMMENTEDNODE) {
+		body = (*_AST)(unsafe.Pointer(body)).Fleft
+	}
+	if !(body != 0) {
+		return int32(_VAR_UNUSED)
+	}
+	switch (*_AST)(unsafe.Pointer(body)).Fkind {
+	case int32(_AST_CONSTREF):
+		return int32(_VAR_UNUSED)
+	case int32(_AST_METHODREF):
+		left = s__doCheckLocalVar(tls, cc, sym, (*_AST)(unsafe.Pointer(body)).Fleft, identifierUse, where)
+		return left // do not go down right, that's the member reference
+	case int32(_AST_INLINEASM):
+		left = s__doCheckLocalVar(tls, cc, sym, (*_AST)(unsafe.Pointer(body)).Fleft, int32(_VAR_SET), where)
+		if left != int32(_VAR_UNUSED) {
+			return left
+		}
+		return s__doCheckLocalVar(tls, cc, sym, (*_AST)(unsafe.Pointer(body)).Fright, int32(_VAR_SET), where)
+	case int32(_AST_RESULT):
+		if (*_Function)(unsafe.Pointer(cc.x__curfunc)).Fresultexpr != 0 && (*_AST)(unsafe.Pointer((*_Function)(unsafe.Pointer(cc.x__curfunc)).Fresultexpr)).Fkind != int32(_AST_RESULT) {
+			return s__doCheckLocalVar(tls, cc, sym, (*_Function)(unsafe.Pointer(cc.x__curfunc)).Fresultexpr, identifierUse, where)
+		}
+		if !(libc.Xstrcmp(tls, (*_Symbol)(unsafe.Pointer(sym)).Fuser_name, __ccgo_ts+20315) != 0) {
+			return identifierUse
+		}
+		return int32(_VAR_UNUSED)
+	case int32(_AST_IDENTIFIER):
+		fallthrough
+	case int32(_AST_LOCAL_IDENTIFIER):
+		name = x__GetIdentifierName(tls, cc, body)
+		if name != 0 && !(libc.Xstrcmp(tls, name, (*_Symbol)(unsafe.Pointer(sym)).Four_name) != 0) {
+			**(**uintptr)(__ccgo_up(where)) = body
+			return identifierUse
+		}
+		return int32(_VAR_UNUSED)
+	case int32(_AST_ADDROF):
+		fallthrough
+	case int32(_AST_ABSADDROF):
+		// not, strictly speaking, accurate, but it makes things
+		// like memset(foo, 0, sizeof(foo)) work
+		return s__doCheckLocalVar(tls, cc, sym, (*_AST)(unsafe.Pointer(body)).Fleft, int32(_VAR_SET), where)
+	case int32(_AST_SIZEOF):
+		fallthrough
+	case int32(_AST_OFFSETOF):
+		/* these expressions do not actually evaluate their parameters */
+		return int32(_VAR_UNUSED)
+	case int32(_AST_ASSIGN):
+		fallthrough
+	case int32(_AST_VA_START):
+		right = s__doCheckLocalVar(tls, cc, sym, (*_AST)(unsafe.Pointer(body)).Fright, int32(_VAR_USED), where)
+		if right != int32(_VAR_UNUSED) {
+			return right
+		}
+		left = s__doCheckLocalVar(tls, cc, sym, (*_AST)(unsafe.Pointer(body)).Fleft, int32(_VAR_SET), where)
+		return left
+	case int32(_AST_ARRAYREF):
+		right = s__doCheckLocalVar(tls, cc, sym, (*_AST)(unsafe.Pointer(body)).Fright, int32(_VAR_USED), where)
+		if right != int32(_VAR_UNUSED) {
+			return right
+		}
+		left = s__doCheckLocalVar(tls, cc, sym, (*_AST)(unsafe.Pointer(body)).Fleft, identifierUse, where)
+		return left
+	case int32(_AST_SEQUENCE):
+		fallthrough
+	case int32(_AST_STMTLIST):
+		left = s__doCheckLocalVar(tls, cc, sym, (*_AST)(unsafe.Pointer(body)).Fleft, int32(_VAR_USED), where)
+		if left != int32(_VAR_UNUSED) {
+			return left
+		}
+		body = (*_AST)(unsafe.Pointer(body)).Fright
+		goto again
+	case int32(_AST_FORATLEASTONCE):
+		fallthrough
+	case int32(_AST_FOR):
+		left = s__doCheckLocalVar(tls, cc, sym, (*_AST)(unsafe.Pointer(body)).Fleft, int32(_VAR_SET), where)
+		if left != int32(_VAR_UNUSED) {
+			return left
+		}
+		return s__doCheckLocalVar(tls, cc, sym, (*_AST)(unsafe.Pointer(body)).Fright, int32(_VAR_USED), where)
+	case int32(_AST_COUNTREPEAT):
+		left = s__doCheckLocalVar(tls, cc, sym, (*_AST)(unsafe.Pointer(body)).Fleft, int32(_VAR_SET), where)
+		if left != int32(_VAR_UNUSED) {
+			return left
+		}
+		return s__doCheckLocalVar(tls, cc, sym, (*_AST)(unsafe.Pointer(body)).Fright, int32(_VAR_USED), where)
+	case int32(_AST_DOWHILE):
+		right = s__doCheckLocalVar(tls, cc, sym, (*_AST)(unsafe.Pointer(body)).Fright, identifierUse, where)
+		if right != int32(_VAR_UNUSED) {
+			return right
+		}
+		left = s__doCheckLocalVar(tls, cc, sym, (*_AST)(unsafe.Pointer(body)).Fleft, identifierUse, where)
+		return left
+	case int32(_AST_THENELSE):
+		left = s__doCheckLocalVar(tls, cc, sym, (*_AST)(unsafe.Pointer(body)).Fleft, identifierUse, where)
+		right = s__doCheckLocalVar(tls, cc, sym, (*_AST)(unsafe.Pointer(body)).Fright, identifierUse, where)
+		if left == int32(_VAR_SET) && right == int32(_VAR_SET) {
+			return int32(_VAR_SET)
+		}
+		if left == int32(_VAR_USED) || right == int32(_VAR_USED) {
+			return int32(_VAR_USED)
+		}
+		return int32(_VAR_UNUSED)
+	default:
+		left = s__doCheckLocalVar(tls, cc, sym, (*_AST)(unsafe.Pointer(body)).Fleft, identifierUse, where)
+		if left == int32(_VAR_UNUSED) {
+			right = s__doCheckLocalVar(tls, cc, sym, (*_AST)(unsafe.Pointer(body)).Fright, identifierUse, where)
+			return right
+		}
+		return left
+	}
+	return r
 }
 
 func s__doCompileMul(tls *libc.TLS, cc *CC, irl uintptr, lhs uintptr, rhs uintptr, gethi int32, dest uintptr) (r uintptr) {
@@ -14464,6 +15839,182 @@ func s__filelen(tls *libc.TLS, cc *CC, ast uintptr) (r1 int64) {
 	siz = libc.Xftell(tls, f)
 	fclose(tls, cc, f)
 	return siz
+}
+
+// C documentation
+//
+//	//
+//	// FIXME: someday we should implement scopes other
+//	// than function scope
+//	//
+func s__findLocalsAndDeclare(tls *libc.TLS, cc *CC, func1 uintptr, ast uintptr) {
+	bp := tls.Alloc(16)
+	defer tls.Free(16)
+	var C, Parent, arrayinfo, basetype, closure_name, closure_type, datatype, expr, fbody, ftype, ident, identlist, name, name1, ptrref, seq, sym, tmp, v1 uintptr
+	var kind int32
+	var skipDef uint8
+	_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ = C, Parent, arrayinfo, basetype, closure_name, closure_type, datatype, expr, fbody, ftype, ident, identlist, kind, name, name1, ptrref, seq, skipDef, sym, tmp, v1
+	seq = libc.UintptrFromInt32(0) // sequence for variable initialization
+	arrayinfo = libc.UintptrFromInt32(0)
+	if !(ast != 0) {
+		return
+	}
+	kind = (*_AST)(unsafe.Pointer(ast)).Fkind
+	switch kind {
+	case int32(_AST_DECLARE_ALIAS):
+		/* this case may be obsolete now */
+		name = (*_AST)(unsafe.Pointer(ast)).Fleft
+		ident = (*_AST)(unsafe.Pointer(ast)).Fright
+		x__DeclareAlias(tls, cc, func1+160, name, ident)
+		x__AstNullify(tls, cc, ast) // delete the declaration so we don't see it again
+		return
+	case int32(_AST_GLOBALVARS):
+		x__ERROR(tls, cc, ast, __ccgo_ts+28969, 0)
+		return
+	case int32(_AST_CAST):
+		return
+	case int32(_AST_DECLARE_VAR):
+		fallthrough
+	case int32(_AST_DECLARE_VAR_WEAK):
+		identlist = (*_AST)(unsafe.Pointer(ast)).Fright
+		basetype = (*_AST)(unsafe.Pointer(ast)).Fleft
+		if basetype != 0 && (*_AST)(unsafe.Pointer(basetype)).Fkind == int32(_AST_STATIC) {
+			x__ERROR(tls, cc, ast, __ccgo_ts+29023, 0)
+			return
+		}
+		for identlist != 0 {
+			v1 = libc.UintptrFromInt32(0)
+			expr = v1
+			datatype = v1
+			if (*_AST)(unsafe.Pointer(identlist)).Fkind == int32(_AST_LISTHOLDER) {
+				ident = (*_AST)(unsafe.Pointer(identlist)).Fleft
+				identlist = (*_AST)(unsafe.Pointer(identlist)).Fright
+			} else {
+				ident = identlist
+				identlist = libc.UintptrFromInt32(0)
+			}
+			if (*_AST)(unsafe.Pointer(ident)).Fkind == int32(_AST_ASSIGN) {
+				// check for x[] = <left-brace>a, b, c} type initializers here
+				if x__IsArrayType(tls, cc, basetype) != 0 && (*_AST)(unsafe.Pointer(basetype)).Fright == libc.UintptrFromInt32(0) {
+					tmp = x__FixupInitList(tls, cc, basetype, (*_AST)(unsafe.Pointer(ident)).Fright, libc.BoolUint8(m_false != 0))
+					(*_AST)(unsafe.Pointer(ident)).Fright = tmp
+					//fixupInitializer(current, ident->right, basetype);
+					if (*_AST)(unsafe.Pointer((*_AST)(unsafe.Pointer(ident)).Fright)).Fkind == int32(_AST_EXPRLIST) {
+						(*_AST)(unsafe.Pointer(basetype)).Fright = x__AstInteger(tls, cc, int64(x__AstListLen(tls, cc, (*_AST)(unsafe.Pointer(ident)).Fright)))
+					} else {
+						if (*_AST)(unsafe.Pointer((*_AST)(unsafe.Pointer(ident)).Fright)).Fkind == int32(_AST_STRINGPTR) {
+							(*_AST)(unsafe.Pointer(basetype)).Fright = x__AstInteger(tls, cc, int64(x__AstStringLen(tls, cc, (*_AST)(unsafe.Pointer(ident)).Fright)))
+						}
+					}
+				}
+				// write out an initialization for the variable
+				expr = (*_AST)(unsafe.Pointer(ident)).Fright
+				ident = (*_AST)(unsafe.Pointer(ident)).Fleft
+				seq = s__AddInitializers(tls, cc, seq, ident, expr, basetype)
+				// scan for lambdas?
+				s__findLocalsAndDeclare(tls, cc, func1, expr)
+			}
+			if (*_AST)(unsafe.Pointer(ident)).Fkind == int32(_AST_ARRAYDECL) {
+				name = (*_AST)(unsafe.Pointer(ident)).Fleft
+				arrayinfo = ident
+			} else {
+				name = ident
+				arrayinfo = libc.UintptrFromInt32(0)
+			}
+			if kind == int32(_AST_DECLARE_VAR_WEAK) {
+				sym = x__LookupSymbol(tls, cc, *(*uintptr)(unsafe.Pointer(name + 8)))
+				skipDef = libc.BoolUint8(uintptr(0) != sym)
+				if sym != 0 && (*_Symbol)(unsafe.Pointer(sym)).Fkind == int32(_SYM_CONSTANT) {
+					x__ERROR(tls, cc, ast, __ccgo_ts+29050, libc.VaList(bp+8, (*_Symbol)(unsafe.Pointer(sym)).Fuser_name))
+					skipDef = libc.BoolUint8(m_false != 0)
+				}
+			} else {
+				skipDef = libc.BoolUint8(m_false != 0)
+			}
+			if !(skipDef != 0) && basetype != 0 && (*_AST)(unsafe.Pointer(basetype)).Fkind == int32(_AST_FUNCTYPE) && ((*_Function)(unsafe.Pointer(func1)).Flanguage >= int32(m_LANG_CFAMILY_C3) && (*_Function)(unsafe.Pointer(func1)).Flanguage <= int32(m_LANG_CFAMILY_CPP3)) {
+				// ignore definitions of global functions and such
+				// complication: since it's a local variable we've defined
+				// an alias for it; we need to undo that here
+				skipDef = libc.BoolUint8(m_true != 0)
+				if (*_AST)(unsafe.Pointer(ident)).Fkind == int32(_AST_LOCAL_IDENTIFIER) {
+					s__UndoLocalIdentifier(tls, cc, (*_Function)(unsafe.Pointer(func1)).Fbody, ident)
+				}
+			}
+			if !(skipDef != 0) {
+				if basetype != 0 {
+					datatype = basetype
+				} else {
+					if expr != 0 {
+						datatype = x__ExprType(tls, cc, expr)
+					}
+				}
+				if !(datatype != 0) {
+					datatype = x__InferTypeFromName(tls, cc, name)
+				}
+				if arrayinfo != 0 {
+					datatype = s__ArrayDeclType(tls, cc, (*_AST)(unsafe.Pointer(arrayinfo)).Fright, datatype, *(*uintptr)(unsafe.Pointer(arrayinfo + 8)), ident)
+				}
+				if datatype != 0 && (*_AST)(unsafe.Pointer(datatype)).Fkind == int32(_AST_TYPEDEF) {
+					datatype = (*_AST)(unsafe.Pointer(datatype)).Fleft
+					s__EnterVariable(tls, cc, int32(_SYM_TYPEDEF), func1+160, name, datatype, uint32(0))
+				} else {
+					x__AddLocalVariable(tls, cc, func1, name, datatype, int32(_SYM_LOCALVAR))
+				}
+			}
+		}
+		// now we can overwrite the original variable declaration
+		if seq != 0 {
+			**(**_AST)(__ccgo_up(ast)) = **(**_AST)(__ccgo_up(seq))
+		} else {
+			x__AstNullify(tls, cc, ast)
+		}
+		return
+	case int32(_AST_LAMBDA):
+		// we will need a closure for this function
+		if !((*_Function)(unsafe.Pointer(func1)).Fclosure != 0) {
+			Parent = (*_Function)(unsafe.Pointer(func1)).Fmodule
+			closure_name = x__NewTemporaryVariable(tls, cc, __ccgo_ts+29096, libc.UintptrFromInt32(0))
+			v1 = x__NewModule(tls, cc, closure_name, (*_Module)(unsafe.Pointer(cc.x__current)).FcurLanguage)
+			(*_Function)(unsafe.Pointer(func1)).Fclosure = v1
+			C = v1
+			(*_Module)(unsafe.Pointer(C)).FLptr = (*_Module)(unsafe.Pointer(cc.x__current)).FLptr
+			closure_type = x__NewAbstractObject(tls, cc, x__AstIdentifier(tls, cc, closure_name), libc.UintptrFromInt32(0), 0)
+			*(*uintptr)(unsafe.Pointer(closure_type + 8)) = (*_Function)(unsafe.Pointer(func1)).Fclosure
+			x__AddSymbol(tls, cc, func1+160, closure_name, int32(_SYM_CLOSURE), closure_type, libc.UintptrFromInt32(0))
+			(*_Module)(unsafe.Pointer(C)).Fsubclasses = (*_Module)(unsafe.Pointer(Parent)).Fsubclasses
+			(*_Module)(unsafe.Pointer(C)).Fobjsyms.Fnext = Parent + 144
+			(*_Module)(unsafe.Pointer(Parent)).Fsubclasses = C
+			(*_Module)(unsafe.Pointer(C)).Fsuperclass = Parent
+			// we have to mark the global bytemove and _gc_alloc_managed functions
+			// as in used
+			x__MarkSystemFuncUsed(tls, cc, __ccgo_ts+29108)
+			if !(cc.x__gl_output == int32(m_OUTPUT_BYTECODE) && cc.x__gl_interp_kind != int32(m_INTERP_KIND_NUCODE)) {
+				x__MarkSystemFuncUsed(tls, cc, __ccgo_ts+20680)
+			}
+		}
+		ftype = (*_AST)(unsafe.Pointer(ast)).Fleft
+		fbody = (*_AST)(unsafe.Pointer(ast)).Fright
+		name1 = x__AstIdentifier(tls, cc, x__NewTemporaryVariable(tls, cc, __ccgo_ts+29126, libc.UintptrFromInt32(0)))
+		// check for the return type; we may have to infer this
+		if !((*_AST)(unsafe.Pointer(ftype)).Fleft != 0) {
+			(*_AST)(unsafe.Pointer(ftype)).Fleft = s__GuessLambdaReturnType(tls, cc, (*_AST)(unsafe.Pointer(ftype)).Fright, fbody)
+		}
+		// declare the lambda function
+		x__DeclareTypedFunction(tls, cc, (*_Function)(unsafe.Pointer(func1)).Fclosure, ftype, name1, int32(1), fbody, libc.UintptrFromInt32(0), libc.UintptrFromInt32(0))
+		// now turn the lambda into a pointer deref
+		ptrref = x__NewAST(tls, cc, int32(_AST_METHODREF), x__AstIdentifier(tls, cc, (*_Module)(unsafe.Pointer((*_Function)(unsafe.Pointer(func1)).Fclosure)).Fclassname), name1)
+		// AST_ADDROF can allow a type on the right, which will help
+		// ExprType() to avoid having to evaluate the ADDROF on an as
+		// yet partially defined function
+		ptrref = x__NewAST(tls, cc, int32(_AST_ADDROF), ptrref, ftype)
+		**(**_AST)(__ccgo_up(ast)) = **(**_AST)(__ccgo_up(ptrref))
+		// do *not* recurse into sub-parts of the lambda!
+		return
+	default:
+		break
+	}
+	s__findLocalsAndDeclare(tls, cc, func1, (*_AST)(unsafe.Pointer(ast)).Fleft)
+	s__findLocalsAndDeclare(tls, cc, func1, (*_AST)(unsafe.Pointer(ast)).Fright)
 }
 
 func s__fixReferences(tls *libc.TLS, cc *CC, astptr uintptr, incdecop int32, memtype uintptr) {
@@ -20683,6 +22234,124 @@ func x__CompileStub(tls *libc.TLS, cc *CC, f uintptr, moduleName uintptr, srcPtr
 	return x__flexbuf_curlen(tls, cc, f) - prevlen
 }
 
+func x__CompileSymbolForFunc(tls *libc.TLS, cc *CC, irl uintptr, sym uintptr, func1 uintptr, ast uintptr) (r uintptr) {
+	bp := tls.Alloc(16)
+	defer tls.Free(16)
+	var P, addr, calledf, expr, exprtype, hw, op, ref, typ uintptr
+	var off, offset, size, stype int32
+	_, _, _, _, _, _, _, _, _, _, _, _, _ = P, addr, calledf, expr, exprtype, hw, off, offset, op, ref, size, stype, typ
+	P = (*_Function)(unsafe.Pointer(func1)).Fmodule
+	if sym != 0 {
+		stype = (*_Symbol)(unsafe.Pointer(sym)).Fkind
+		switch stype {
+		case int32(_SYM_VARIABLE):
+			if (*_Symbol)(unsafe.Pointer(sym)).Fflags&int32(m_SYMF_GLOBAL7) != 0 {
+				off = (*_Symbol)(unsafe.Pointer(sym)).Foffset
+				if off == -int32(1) {
+					// this is a special internal COG variable
+					if !(cc.s__sendreg != 0) {
+						cc.s__sendreg = x__GetOneGlobal(tls, cc, int32(_REG_REG), __ccgo_ts+45818, 0)
+					}
+					return cc.s__sendreg
+				} else {
+					if off == -int32(2) {
+						// this is a special internal COG variable
+						if !(cc.s__recvreg != 0) {
+							cc.s__recvreg = x__GetOneGlobal(tls, cc, int32(_REG_REG), __ccgo_ts+45828, 0)
+						}
+						return cc.s__recvreg
+					} else {
+						if off == -int32(3) {
+							// this is a special internal COG variable
+							if !(cc.x__lockreg != 0) {
+								cc.x__lockreg = x__GetOneGlobal(tls, cc, int32(_REG_REG), __ccgo_ts+10374, 0)
+							}
+							return cc.x__lockreg
+						} else {
+							if off == -int32(9999) {
+								// internal register
+								return x__GetOneGlobal(tls, cc, int32(_REG_REG), (*_Symbol)(unsafe.Pointer(sym)).Four_name, 0)
+							} else {
+								if off < 0 {
+									x__ERROR(tls, cc, ast, __ccgo_ts+45838, 0)
+								}
+							}
+						}
+					}
+				}
+				addr = x__NewImmediate(tls, cc, off)
+				ref = x__NewOperand(tls, cc, int32(_HUBMEM_REF), addr, 0)
+				(*_Operand)(unsafe.Pointer(ref)).Fsize = int32(m_LONG_SIZE)
+				return ref
+			}
+			x__ValidateObjbase(tls, cc)
+			exprtype = *(*uintptr)(unsafe.Pointer(sym + 32))
+			if cc.x__gl_outputflags&int32(m_OUTFLAG_COG_DATA2) != 0 {
+				// COG memory
+				size = x__TypeSize(tls, cc, exprtype)
+				op = x__GetSizedGlobal(tls, cc, int32(_REG_REG), x__IdentifierModuleName(tls, cc, P, (*_Symbol)(unsafe.Pointer(sym)).Four_name), 0, size)
+			} else {
+				// HUB memory
+				op = s__TypedHubMemRef(tls, cc, exprtype, cc.x__objbase, (*_Symbol)(unsafe.Pointer(sym)).Foffset)
+			}
+			(*_Operand)(unsafe.Pointer(op)).Forigsym = sym
+			return op
+		case int32(_SYM_FUNCTION):
+			calledf = *(*uintptr)(unsafe.Pointer(sym + 32))
+			return (*_IRFuncData)(unsafe.Pointer((*_Function)(unsafe.Pointer(calledf)).Fbedata)).Fasmname
+		case int32(_SYM_HWREG):
+			hw = *(*uintptr)(unsafe.Pointer(sym + 32))
+			return x__GetOneGlobal(tls, cc, int32(_REG_HW), (*_HwReg)(unsafe.Pointer(hw)).Fname, 0)
+		case int32(_SYM_CLOSURE):
+			return s__FrameRef(tls, cc, 0, int32(m_LONG_SIZE))
+		default:
+			if (*_Symbol)(unsafe.Pointer(sym)).Fkind == int32(_SYM_RESERVED) && !(libc.Xstrcmp(tls, (*_Symbol)(unsafe.Pointer(sym)).Four_name, __ccgo_ts+20315) != 0) {
+				/* do nothing, this is OK */
+				stype = int32(_SYM_RESULT)
+			} else {
+				x__ERROR(tls, cc, ast, __ccgo_ts+45878, libc.VaList(bp+8, (*_Symbol)(unsafe.Pointer(sym)).Fuser_name))
+				return s__EmptyOperand(tls, cc)
+			}
+			/* fall through */
+			fallthrough
+		case int32(_SYM_LOCALVAR):
+			fallthrough
+		case int32(_SYM_PARAMETER):
+			fallthrough
+		case int32(_SYM_RESULT):
+			if stype == int32(_SYM_RESULT) {
+				size = int32(m_LONG_SIZE)
+			} else {
+				size = x__TypeSize(tls, cc, *(*uintptr)(unsafe.Pointer(sym + 32)))
+			}
+			if s__PutVarOnStack(tls, cc, func1, sym, size) != 0 {
+				offset = s__sym_offset(tls, cc, func1, sym)
+				if offset >= 0 {
+					typ = *(*uintptr)(unsafe.Pointer(sym + 32))
+					if x__IsArrayType(tls, cc, typ) != 0 {
+						size = x__TypeSize(tls, cc, x__BaseType(tls, cc, typ))
+					}
+					return s__FrameRef(tls, cc, offset, size)
+				}
+			}
+			op = x__GetSizedGlobal(tls, cc, int32(_REG_LOCAL), x__IdentifierLocalName(tls, cc, func1, (*_Symbol)(unsafe.Pointer(sym)).Four_name), 0, size)
+			(*_Operand)(unsafe.Pointer(op)).Forigsym = sym
+			return op
+		case int32(_SYM_TEMPVAR):
+			size = x__TypeSize(tls, cc, *(*uintptr)(unsafe.Pointer(sym + 32)))
+			op = x__GetSizedGlobal(tls, cc, int32(_REG_TEMP), x__IdentifierLocalName(tls, cc, func1, (*_Symbol)(unsafe.Pointer(sym)).Four_name), 0, size)
+			(*_Operand)(unsafe.Pointer(op)).Forigsym = sym
+			return op
+		case int32(_SYM_LABEL):
+			return x__LabelRef(tls, cc, irl, sym)
+		case int32(_SYM_ALIAS):
+			expr = *(*uintptr)(unsafe.Pointer(sym + 32))
+			return s__CompileExpression(tls, cc, irl, expr, libc.UintptrFromInt32(0))
+		}
+	}
+	return libc.UintptrFromInt32(0)
+}
+
 func x__CompileToIR_cog(tls *libc.TLS, cc *CC, irl uintptr, P uintptr) (r uint8) {
 	// and generate real output
 	x__VisitRecursive(tls, cc, irl, P, __ccgo_fp(s__CompileToIR_internal), uint32(m_VISITFLAG_COMPILEIR_COG1))
@@ -24610,6 +26279,24 @@ func x__IsArrayType(tls *libc.TLS, cc *CC, ast uintptr) (r int32) {
 		x__ERROR(tls, cc, ast, __ccgo_ts+26411, libc.VaList(bp+8, (*_AST)(unsafe.Pointer(ast)).Fkind))
 	}
 	return 0
+}
+
+// C documentation
+//
+//	/*
+//	 * check for default result
+//	 */
+func x__IsDefaultResult(tls *libc.TLS, cc *CC, pf uintptr) (r uint8) {
+	var resultexpr uintptr
+	_ = resultexpr
+	resultexpr = (*_Function)(unsafe.Pointer(pf)).Fresultexpr
+	if (*_AST)(unsafe.Pointer(resultexpr)).Fkind != int32(_AST_IDENTIFIER) {
+		return libc.BoolUint8(m_false != 0)
+	}
+	if (*_Function)(unsafe.Pointer(pf)).Flanguage == m_LANG_SPIN_SPIN15 {
+		return libc.BoolUint8(libc.Xstrcmp(tls, *(*uintptr)(unsafe.Pointer(resultexpr + 8)), __ccgo_ts+20315) == 0)
+	}
+	return libc.BoolUint8(libc.Xstrcmp(tls, *(*uintptr)(unsafe.Pointer(resultexpr + 8)), __ccgo_ts+29740) == 0)
 }
 
 func x__IsRelativeHubAddress(tls *libc.TLS, cc *CC, ast uintptr) (r uint8) {
@@ -30647,6 +32334,38 @@ func x__interp_can_unsigned(tls *libc.TLS, cc *CC) (r uint8) {
 		return libc.BoolUint8(m_false != 0)
 	}
 	return r
+}
+
+// C documentation
+//
+//	/* code to do memory copies; also does 1 byte fills */
+func x__memBuiltin(tls *libc.TLS, cc *CC, f uintptr, b uintptr, params uintptr) {
+	bp := tls.Alloc(16)
+	defer tls.Free(16)
+	var count, dst, src uintptr
+	var ismemcpy int32
+	_, _, _, _ = count, dst, ismemcpy, src
+	ismemcpy = libc.BoolInt32(!(libc.Xstrcmp(tls, (*_Builtin)(unsafe.Pointer(b)).Fp1_cname, __ccgo_ts+20706) != 0) || !(libc.Xstrcmp(tls, (*_Builtin)(unsafe.Pointer(b)).Fp1_cname, __ccgo_ts+20645) != 0))
+	dst = (*_AST)(unsafe.Pointer(params)).Fleft
+	params = (*_AST)(unsafe.Pointer(params)).Fright
+	src = (*_AST)(unsafe.Pointer(params)).Fleft
+	params = (*_AST)(unsafe.Pointer(params)).Fright
+	count = (*_AST)(unsafe.Pointer(params)).Fleft
+	x__flexbuf_printf(tls, cc, f, __ccgo_ts+101812, libc.VaList(bp+8, (*_Builtin)(unsafe.Pointer(b)).Fp1_cname))
+	x__PrintAsAddr(tls, cc, f, dst, m_PRINTEXPR_DEFAULT1)
+	x__flexbuf_printf(tls, cc, f, __ccgo_ts+60209, 0)
+	if ismemcpy != 0 {
+		x__flexbuf_printf(tls, cc, f, __ccgo_ts+101825, 0)
+		x__PrintAsAddr(tls, cc, f, src, m_PRINTEXPR_DEFAULT1)
+	} else {
+		x__PrintExpr(tls, cc, f, src, m_PRINTEXPR_DEFAULT1)
+	}
+	/* b->extradata is the size of memory we
+	   are working with
+	*/
+	x__flexbuf_printf(tls, cc, f, __ccgo_ts+101834, libc.VaList(bp+8, (*_Builtin)(unsafe.Pointer(b)).Fextradata))
+	x__PrintExpr(tls, cc, f, count, m_PRINTEXPR_DEFAULT1)
+	x__flexbuf_printf(tls, cc, f, __ccgo_ts+101739, 0)
 }
 
 // C documentation

@@ -1,5 +1,5 @@
 diff --git a/backends/asm/outasm.c b/backends/asm/outasm.c
-index 36fcbbb7..1441f492 100644
+index 36fcbbb7..556881b9 100644
 --- a/backends/asm/outasm.c
 +++ b/backends/asm/outasm.c
 @@ -1703,6 +1703,116 @@ static void EmitFunctionEpilog(IRList *irl, Function *func)
@@ -119,7 +119,52 @@ index 36fcbbb7..1441f492 100644
  /*
   * rename one operand locally
   */
-@@ -4663,6 +4773,24 @@ CompileExpression(IRList *irl, AST *expr, Operand *dest)
+@@ -3569,8 +3679,10 @@ OffsetMemory(IRList *irl, Operand *base, Operand *offset, AST *type, AST *linenu
+     if (!IsMemRef(base) && IsCogMem(base)) {
+         Operand *addr;
+         long offval = offset->val;
++        int subreg = 0;
+ 
+         if (base->kind == REG_SUBREG) {
++            subreg = base->val;
+             offval += base->val * LONG_SIZE;
+             base = (Operand *)base->name;
+         }
+@@ -3595,6 +3707,11 @@ OffsetMemory(IRList *irl, Operand *base, Operand *offset, AST *type, AST *linenu
+             addr = NewOperand(IMM_COG_LABEL, base->name, 0);
+             temp = NewFunctionTempRegister();
+             EmitMove(irl, temp, addr, linenum);
++            if (subreg) {
++                // a member of a struct held in registers: its own longs
++                // come after the struct's first
++                EmitOp2(irl, OPC_ADD, temp, NewImmediate(subreg));
++            }
+             base = CogMemRef(temp, 0);
+             // this will interfere with inlining the function
+             //printf("prevent inlining of %s\n", curfunc->name);
+@@ -3650,7 +3767,9 @@ ApplyArrayIndex(IRList *irl, Operand *base, Operand *offset, int siz)
+     if (!IsMemRef(base) && IsCogMem(base)) {
+         Operand *addr;
+         long offval = offset->val * siz;
++        int subreg = 0;
+         if (base->kind == REG_SUBREG) {
++            subreg = base->val;
+             offval += base->val * LONG_SIZE;
+             base = (Operand *)base->name;
+         }
+@@ -3675,6 +3794,11 @@ ApplyArrayIndex(IRList *irl, Operand *base, Operand *offset, int siz)
+             addr = NewOperand(IMM_COG_LABEL, base->name, 0);
+             temp = NewFunctionTempRegister();
+             EmitMove(irl, temp, addr, linenum);
++            if (subreg) {
++                // a member of a struct held in registers: its own longs
++                // come after the struct's first
++                EmitOp2(irl, OPC_ADD, temp, NewImmediate(subreg));
++            }
+             base = CogMemRef(temp, 0);
+             // this will interfere with inlining the function
+             //printf("prevent inlining of %s\n", curfunc->name);
+@@ -4663,6 +4787,24 @@ CompileExpression(IRList *irl, AST *expr, Operand *dest)
              if (!name) name = sym->user_name;
              switch (sym->kind) {
              case SYM_VARIABLE:
@@ -144,7 +189,7 @@ index 36fcbbb7..1441f492 100644
                  base = CompileExpression(irl, expr->left, NULL);
                  off = sym->offset;
                  break;
-@@ -5647,6 +5775,7 @@ CompileFunctionBody(Function *f)
+@@ -5647,6 +5789,7 @@ CompileFunctionBody(Function *f)
          EmitLabel(irl,jumpover);
      }
      EmitFunctionEpilog(irl, f);

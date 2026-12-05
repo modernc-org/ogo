@@ -1,8 +1,23 @@
 diff --git a/functions.c b/functions.c
-index 72cc59b0..72771ff1 100644
+index 72cc59b0..24c10de8 100644
 --- a/functions.c
 +++ b/functions.c
-@@ -2078,6 +2078,45 @@ CountParameters(AST *list, int *is_varargs)
+@@ -509,6 +509,14 @@ AddInitializers(AST *seq, AST *ident, AST *expr, AST *basetype)
+     if (!expr) return seq;
+     AstReportAs(expr, &saveinfo);
+ 
++    if (IsArrayType(basetype) && expr->kind != AST_EXPRLIST && expr->kind != AST_STRINGPTR) {
++        // a single value for an array, its braces elided ({0} for a struct
++        // leading with an array) or the 0 given a member past the end of the
++        // list, initializes the first element and zeroes the rest; assigned
++        // to the whole array it would set only the first element
++        expr = NewAST(AST_EXPRLIST, expr, NULL);
++    }
++
+     if (TypeGoesOnStack(basetype)) {
+         if (AllZeros(expr)) {
+             params = NewAST(AST_EXPRLIST,
+@@ -2078,6 +2086,45 @@ CountParameters(AST *list, int *is_varargs)
      return n;
  }
  
@@ -48,7 +63,7 @@ index 72cc59b0..72771ff1 100644
  /*
   * check function calls for correct number of arguments
   * also does expansion for multiple returns used as parameters
-@@ -2203,6 +2242,15 @@ CheckFunctionCalls(AST *ast)
+@@ -2203,6 +2250,15 @@ CheckFunctionCalls(AST *ast)
                  exprlist = a->left;
                  typ = ExprType(a->left);
  
@@ -64,7 +79,7 @@ index 72cc59b0..72771ff1 100644
                  if (IsIdentifier(exprlist)) {
                      AST *temp;
                      AST *id = exprlist;
-@@ -2221,9 +2269,9 @@ CheckFunctionCalls(AST *ast)
+@@ -2221,9 +2277,9 @@ CheckFunctionCalls(AST *ast)
                              exprlist = AddToList(exprlist, temp);
                          }
                      } else if (typ && IsScalar64Type(typ)) {
@@ -76,7 +91,7 @@ index 72cc59b0..72771ff1 100644
                          temp = NewAST(AST_EXPRLIST, temp, NULL);
                          exprlist = AddToList(exprlist, temp);
                      } else {
-@@ -3570,6 +3618,9 @@ AstFuncTempMemory(unsigned siz)
+@@ -3570,6 +3626,9 @@ AstFuncTempMemory(unsigned siz)
          return NULL;
      }
      val = NewAST(AST_ALLOCA, ast_type_ptr_void, AstInteger(siz));

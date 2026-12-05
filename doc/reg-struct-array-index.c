@@ -36,6 +36,11 @@
 // such a field is selected off (*&s), the struct itself to C, whose address taken
 // keeps it in memory. dom133 found it, go-gl/mathgl's TestQuatMulIdentity on the
 // board.
+//
+// The variable index's path adds the subregister's offset since 2026-12-05
+// (carried as internal/outasm.c.diff's third change; spin2cpp PR #527), and
+// the reproducer prints gcc's lines with the backend regenerated then. The
+// emitter's workaround stays.
 #include <stdio.h>
 
 typedef struct { int w; int v[3]; } S;
