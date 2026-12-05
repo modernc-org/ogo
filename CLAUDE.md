@@ -626,6 +626,18 @@ silent fault puts the count back to 0. Each round's account is in
   take more than 32 words crashes the backend), one false refusal listed (a
   call through a function value held in a field, handed a local's address),
   a formatter shape listed -- 2
+- dom133 (2026-12-05), a quadcopter's flight controller
+  (github.com/chewxy/math32 and go-gl/mathgl's mgl32 ported with their
+  tests, the airframe and the radio's SBUS frames on cogs, Mahony's filter,
+  PID loops and a failsafe landing), the third round against master on
+  dom132's records, 34675bf: silent (an untyped constant level dividing by a
+  float constant, where a float32 takes it, left to C under an int divisor's
+  guard, `4.0 / 5.477` 0.8 and `2.5 / 0.5` a divide by zero; cbcdc62; an
+  array field of a small local struct the backend holds in registers,
+  indexed by a variable, read at the struct's first register, on the board,
+  the backend's, routed around through the struct's address; 8af0d86), one
+  loud fault fixed (a negated untyped float constant in an initializer
+  written `--2.5`; cbcdc62) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1477,7 +1489,9 @@ section. A new finding goes there; the rule it leaves goes here too.
   is run again past its time before it is called slow: a program that stops
   printing where Go and the host finish in a fraction of a second has died**
   (dom78). **A domain program's time on the board is every mutant's: it is
-  measured before the mutants are drawn** (dom99). **A domain program's twin is
+  measured before the mutants are drawn** (dom99). **A domain program's build
+  time is every mutant's prebuild: one build is timed before the slot is asked
+  for.** (dom133, its prebuild six hours). **A domain program's twin is
   run as run.py runs it, at GOMAXPROCS=1, before the mutants are drawn: a race
   of the program's own shows there first** (dom107). **A domain program's twin
   is run under Go's race detector before the mutants are drawn: a race no
@@ -1542,9 +1556,13 @@ section. A new finding goes there; the rule it leaves goes here too.
   runs is a switch that is off.** (dom102, doc/dead-block-store-crash.c).
   **A value Go leaves to the implementation is asked of gc's other ports before
   its DIFF is called a fault: an int of a NaN is -2147483648 on 386 and 0 on
-  arm64.** (dom109). **A difference a mutant shows is stated in DIFFERENCES.md
-  before it is called by design: the prints of two cogs mixing was noise to the
-  rounds of October, and no page said so.** (dom110). **A mutator's comment is
+  arm64.** (dom109). **A DIFF where gc's ports differ too is asked again with
+  the implementation's choice taken away: the board differed from both ports,
+  and only the conversions made defined, ports and board agreeing, showed
+  nothing else was wrong.** (dom133, tools/round/guard.py). **A difference a
+  mutant shows is stated in DIFFERENCES.md before it is called by design: the
+  prints of two cogs mixing was noise to the rounds of October, and no page
+  said so.** (dom110). **A mutator's comment is
   the language's: a library translated from C writes /* */, and an apostrophe
   in one hid 943 lines of its code from every mutant while 49 of 400 changed
   nothing but a comment.** (dom132, mutate/mutate.py).
@@ -2054,6 +2072,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   the shapes each hit gates, not by the hits it changed: a month after
   binary64, constTmpCType's "double" stood without cF64, and `a, b = 0, 1` of
   two float64s built nowhere.** (dom132, found/f1-f64-multiassign-const)
+  **A sweep of the places a spelling gates asks each place of every value
+  that reaches it under that spelling: dom132 asked emit.go's "double" sites
+  of float64 values, and an untyped float constant meeting a float32,
+  inferred cF64, went through two of them unasked.** (dom133,
+  found/f1-f32-untyped-const-level)
 - **A TEMPORARY IS A COG REGISTER**: every C local takes one of a pool of 480
   (`grep -c '\tres\t1' prog.p2asm` counts them), so a new lowering is asked what it
   hands a call BY VALUE. **A program written as Go that fails the cog's registers is
@@ -2138,6 +2161,11 @@ section. A new finding goes there; the rule it leaves goes here too.
 - **A backend fault measured for one type is asked of every type of its size: the
   target's compiler lays out bytes, not Go's types** (wideRowC; A VALUE OF SEVERAL
   WORDS IS A ROW OF EVERY POSITION, ON THE BOARD).
+- **Where the target's compiler keeps a value is a row of every access to it: a
+  local struct of four longs or fewer, its address never taken, lives in the
+  cog's registers, and an array member indexed by a variable was read at the
+  struct's first register.** (dom133, regHeldArrayField;
+  doc/reg-struct-array-index.c)
 - **A STATIC INITIALIZER IS LAID OUT BY ANOTHER RULE THAN ITS TYPE**: **A rule about
   the target's layout is measured on the board in C first**; **The host's compiler
   is no witness for an initializer's layout**. **A field of no bytes is asked of
