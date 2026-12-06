@@ -10965,6 +10965,13 @@ func (e *emitter) structFieldsOf(structAST []int32) []structField {
 				out = append(out, structField{name: "error", ctype: e.errorIfaceCType(), embedded: true})
 				continue
 			}
+			// And `any`, the empty interface the universe holds under a name: the
+			// member is named any, and nothing promotes. Taken for no type, it was
+			// refused with no position (dom134's E2 row).
+			if names[0] == "any" && !e.typeNames[mn] {
+				out = append(out, structField{name: "any", ctype: e.anonInterfaceOf(nil), embedded: true})
+				continue
+			}
 		}
 		// ANOTHER PACKAGE's struct embedded, `lib.Leaf`. The field is named after the
 		// type UNQUALIFIED -- Go names it `V.Leaf` whichever package declared it --

@@ -1,0 +1,44 @@
+// A struct type written out is asked its embedded fields wherever it is
+// written, as a declared one is: a predeclared type embedded in one is
+// reported where it is written, not refused by the emitter with no position
+// (dom134's E2, bitutils' test table `[]struct{ string; int32 }`). An
+// embedded unsafe.Pointer is refused in Go's words, and an embedded any, the
+// empty interface the universe names, is a field.
+
+import "unsafe"
+
+// ERROR "embedded field type cannot be unsafe.Pointer"
+type U struct{ unsafe.Pointer }
+
+type Y struct{ any }
+
+func f(
+	// ERROR "an embedded field of the predeclared type int is not supported yet"
+	t struct{ int },
+) {
+}
+
+func main() {
+	// ERROR "an embedded field of the predeclared type string is not supported yet"
+	var a struct{ string }
+	_ = a
+	// ERROR "an embedded field of the predeclared type int32 is not supported yet"
+	b := []struct{ int32 }{}
+	_ = b
+	// ERROR "an embedded field of the predeclared type bool is not supported yet"
+	var c [2]struct{ *bool }
+	_ = c
+	// ERROR "undefined: Undef"
+	var d struct{ Undef }
+	_ = d
+	// ERROR "undefined: lib"
+	var e []struct{ lib.X }
+	_ = e
+	var g struct{ error }
+	_ = g
+	var h struct{ any }
+	_ = h
+	// ERROR "embedded field type cannot be unsafe.Pointer"
+	var k struct{ *unsafe.Pointer }
+	_ = k
+}

@@ -938,7 +938,9 @@
 // selector, as any read through a nil pointer does. What Go refuses, this
 // refuses: a pointer to a pointer, and a pointer to an interface.
 //
-// (OctoGo Specific): a predeclared type, "struct{ int }", is not supported yet.
+// (OctoGo Specific): a predeclared type, "struct{ int }", is not supported yet,
+// wherever the struct type is written; the predeclared interfaces, error and any,
+// embed as any interface does.
 //
 // # Pointer types
 //

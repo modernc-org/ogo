@@ -28928,6 +28928,36 @@ func main() {
 		want: "true 1\ntrue 2\n9\ntrue\n9\n5 1 true\n",
 	},
 	{
+		// `any` embedded, the empty interface the universe holds under a name, as
+		// `error` is: taken for no type, it was refused with no position, declared
+		// or written out (dom134's E2 row).
+		name: "an embedded any",
+		src: `type sq struct{ s int }
+
+var box = sq{3}
+
+type S struct {
+	any
+	n int
+}
+
+func main() {
+	var s S
+	println(s.any == nil, s.n)
+	s.any = &box
+	println(s.any == nil)
+	t := struct {
+		any
+		n int
+	}{&box, 4}
+	println(t.any != nil, t.n)
+	u := []struct{ any }{{nil}, {&box}}
+	println(len(u), u[0].any == nil, u[1].any == nil)
+}
+`,
+		want: "true 0\nfalse\ntrue 4\n2 true false\n",
+	},
+	{
 		// A Builder held in a field and in an array's element: its String is a view
 		// of what the holder holds, and an array of Builders was C of types nothing
 		// declared, the Builder's needs minted first by a question that forgets

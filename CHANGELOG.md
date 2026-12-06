@@ -52,6 +52,16 @@ shipped section tells a reader on that version that they have behaviour they do 
   after it wrote none. In every release since v0.58.0 (v1.0.0-rc.4 and rc.5
   checked; v0.57.0 builds it). Found by dom134's sweep of the positions a struct
   with an embedded field is written in.
+- **A struct type written out with an embedded field that names no type it
+  can**, `[]struct{ string; int32 }` or `var t struct{ Undef }`, in a variable's
+  declaration, a literal, a signature, an element type or a field, was refused
+  with no position ("an embedded field must be a struct type of this package");
+  it is reported where it is written, as in a declared struct: a predeclared
+  type embedded is not supported yet (specs.go), an undefined name is undefined,
+  and an embedded `unsafe.Pointer` is refused in Go's words. And `any` embedded,
+  declared or written out, valid Go, was refused with no position: it is a field
+  now, as `error` is. In every release (v0.50.0 and v1.0.0-rc.5 checked). Found
+  by dom134, the tests of twuillemin/modes's bitutils.
 - **A wrong answer, silent: an untyped constant expression dividing by a float
   constant, where a float32 takes it**, `var a float32 = 4.0 / 5.477`, was 0.8
   where Go's is 0.73032683, `7 / 2.0` was 3 and `2.5 / 0.5` panicked "integer

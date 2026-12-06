@@ -31288,20 +31288,11 @@ func (f *File) checkStructEmbedNames(s *Scope, ts *TypeSpecNode) {
 		}
 		name, _ := embeddedTypeName(fld)
 		if fld.EmbeddedPkg.IsValid() && !f.isImportQualifier(s, fld.EmbeddedPkg.Src()) {
-			f.err(fld.EmbeddedPkg.Position(), "undefined: %s", fld.EmbeddedPkg.Src())
-			continue
+			continue // structEmbedNamesResolve said so
 		}
 		td, _, resolved := f.typeDeclNamed(s, name)
 		if !resolved || td.TypeSpec == nil {
-			// `struct{ int }`: a predeclared type is a legal embedded field in Go,
-			// and not one here yet (specs.go) -- not an undefined name, which is
-			// what this said.
-			if _, isPre := s.find(name).(*PredeclaredType); isPre && !fld.EmbeddedPkg.IsValid() {
-				f.err(tok.Position(), "an embedded field of the predeclared type %s is not supported yet; give the field a name", name)
-				continue
-			}
-			f.errUndefined(tok.Position(), name)
-			continue
+			continue // structEmbedNamesResolve said so
 		}
 		switch td.TypeSpec.TypeNode.(type) {
 		case *TypeNodeStruct:
@@ -32221,6 +32212,8 @@ func (f *File) structType(s *Scope, n Node) (r *TypeNodeStruct) {
 		}
 	}
 
+	f.structEmbedNamesResolve(s, r)
+
 	// A struct's field names must be unique; the blank identifier may repeat.
 	seen := map[string]bool{}
 	for _, fld := range r.Fields {
@@ -32237,6 +32230,47 @@ func (f *File) structType(s *Scope, n Node) (r *TypeNodeStruct) {
 		}
 	}
 	return r
+}
+
+// structEmbedNamesResolve reports a struct's embedded field that names no type:
+// a qualifier that is no import, a name that is undefined, and a predeclared
+// type, which Go embeds and this compiler does not yet (specs.go). It is asked
+// of every struct type wherever it is written, as each named field's type is:
+// asked by checkStructEmbedNames of a type declaration's struct alone, a struct
+// written out in a variable's declaration, a literal, a signature, a slice's or
+// an array's element or another struct's field was asked nothing, and the
+// emitter refused it with no position (dom134's E2: bitutils' test table,
+// `[]struct{ string; int32 }`).
+func (f *File) structEmbedNamesResolve(s *Scope, st *TypeNodeStruct) {
+	for _, fld := range st.Fields {
+		tok, isEmb := embeddedFieldName(fld)
+		if !isEmb {
+			continue
+		}
+		name, _ := embeddedTypeName(fld)
+		if fld.EmbeddedPkg.IsValid() && !f.isImportQualifier(s, fld.EmbeddedPkg.Src()) {
+			f.err(fld.EmbeddedPkg.Position(), "undefined: %s", fld.EmbeddedPkg.Src())
+			continue
+		}
+		// Go's words, for the bare form and the pointer's: it resolves to no
+		// declaration, and "undefined" was what this said of it.
+		if fld.EmbeddedPkg.IsValid() && tok.Src() == "Pointer" && f.unsafeQualifier(fld.EmbeddedPkg) {
+			f.err(fld.EmbeddedPkg.Position(), "embedded field type cannot be unsafe.Pointer")
+			continue
+		}
+		td, _, resolved := f.typeDeclNamed(s, name)
+		if resolved && td.TypeSpec != nil {
+			continue
+		}
+		// `struct{ int }`: a predeclared type is a legal embedded field in Go,
+		// and not one here yet (specs.go) -- not an undefined name, which is
+		// what this said.
+		if _, isPre := s.find(name).(*PredeclaredType); isPre && !fld.EmbeddedPkg.IsValid() {
+			f.err(tok.Position(), "an embedded field of the predeclared type %s is not supported yet; give the field a name", name)
+			continue
+		}
+		f.errUndefined(tok.Position(), name)
+	}
 }
 
 // FieldDecl = "*" [ identifier "." ] identifier
