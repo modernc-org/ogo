@@ -26447,7 +26447,7 @@ func (e *emitter) litMethodHead(rhs []int32) (string, []Node, bool) {
 		return "", nil, false
 	}
 	if ctype, lit, steps, ok := e.factorStructLitChain(kids); ok && endsInCall(steps) {
-		if steps[1].sym == CallSuffix && e.methodPtr[e.methodCName(ctype, e.soleIdent(steps[0].ast))] {
+		if _, needsAddr, _ := e.litMethod(ctype, e.soleIdent(steps[0].ast)); steps[1].sym == CallSuffix && needsAddr {
 			return "", nil, false
 		}
 		tmp, ok := memo(lit, func() (string, bool) { return e.hoistStructLit(ctype, lit) })
@@ -26547,7 +26547,8 @@ func (e *emitter) litMethodMulti(ast []int32) bool {
 		}
 		ctype = rt
 	}
-	return len(e.funcRet[e.methodCName(methodBaseType(ctype), e.soleIdent(steps[n-2].ast))]) > 1
+	rts, _, _ := e.litMethod(ctype, e.soleIdent(steps[n-2].ast))
+	return len(rts) > 1
 }
 
 // hoistStructLit binds a struct literal to a temporary declared ahead of the
@@ -26572,6 +26573,29 @@ func (e *emitter) hoistStructLit(ctype string, lit Node) (string, bool) {
 	return name, true
 }
 
+// litMethod is the method a struct literal of type ctype calls by name where it
+// stands: its own, or one promoted through an embedded field, a struct's
+// (promotedMethod) or an interface's (promotedIfaceMethodPath). It answers the
+// method's result types, and whether the call needs the literal's address: a
+// pointer method no embedded pointer on the way holds the address for, which Go
+// refuses. Asked of the type's own methods alone, a promoted one was refused with
+// no position, typed by nothing where a declaration or printf asked, and not
+// bound where its several results were forwarded, C no compiler builds (dom134's
+// P1).
+func (e *emitter) litMethod(ctype, name string) (rts []string, needsAddr, ok bool) {
+	if cname, path, _, found := e.promotedMethod(ctype, name); found {
+		return e.funcRet[cname], e.methodPtr[cname] && !e.pathThroughPointer(ctype, path), true
+	}
+	if ifaceCt, _, found := e.promotedIfaceMethodPath(ctype, name); found {
+		for _, m := range e.ifaceMethods[ifaceCt] {
+			if m.name == name {
+				return m.resList, false, true
+			}
+		}
+	}
+	return nil, false, false
+}
+
 // emitStructLitChain emits a struct literal read through a suffix: the literal is
 // bound to a temporary of its type, declared ahead of the statement, and the steps
 // -- fields, indexes, a method call -- apply to that. The temporary is this frame's,
@@ -26587,18 +26611,21 @@ func (e *emitter) emitStructLitChain(n Node, ctype string, lit Node, steps []Nod
 			}
 		}
 	}
-	// The first step names a field or a method of the literal's type, or nothing:
-	// Go's words for the last, and for a pointer method, which a literal cannot
-	// take the address for ("cannot call pointer method Inc on P").
+	// The first step names a field or a method of the literal's type, its own or
+	// promoted through an embedded field (litMethod), or nothing: Go's words for
+	// the last, and for a pointer method, which a literal cannot take the address
+	// for ("cannot call pointer method Inc on P") unless an embedded pointer it is
+	// promoted through holds the address. Asked of the type's own members alone,
+	// a promoted one, `T{B{7}}.x`, was refused with no position (dom134's P1).
 	if steps[0].sym == Selector {
 		member := e.soleIdent(steps[0].ast)
-		isField := slices.ContainsFunc(e.structs[ctype], func(f structField) bool { return f.name == member })
-		_, isMethod := e.funcRet[e.methodCName(ctype, member)]
+		_, isField := e.fieldPath(ctype, member)
+		_, needsAddr, isMethod := e.litMethod(ctype, member)
 		switch {
 		case !isField && !isMethod:
 			e.fail("%s undefined (type %s has no field or method %s)", e.f.exprSource(n), e.goTypeName(ctype), member)
 			return
-		case isMethod && e.methodPtr[e.methodCName(ctype, member)]:
+		case isMethod && needsAddr:
 			e.fail("cannot call pointer method %s on %s", member, e.goTypeName(ctype))
 			return
 		}
@@ -57252,13 +57279,14 @@ func (e *emitter) litChainCType(ctype string, steps []Node) (string, bool) {
 			}
 			cur = c
 		}
-		// A method of the type reached, a defined slice type's by its name; an
-		// interface's method and a field holding a function are the chain typer's.
+		// A method of the type reached, its own or promoted (litMethod), a defined
+		// slice type's by its name; an interface's method and a field holding a
+		// function are the chain typer's.
 		base := cur.ctype
 		if cur.slice {
 			base = cur.name
 		}
-		if rts, has := e.funcRet[e.methodCName(methodBaseType(base), e.soleIdent(steps[i-1].ast))]; has && base != "" && len(cur.dims) == 0 {
+		if rts, _, has := e.litMethod(base, e.soleIdent(steps[i-1].ast)); has && base != "" && len(cur.dims) == 0 {
 			if len(rts) != 1 {
 				return "", false
 			}
@@ -57611,7 +57639,7 @@ func (e *emitter) inferNode(n Node) (string, bool) {
 				}
 				if steps[len(steps)-1].sym == CallSuffix {
 					if sels, okSel := e.selectorFields(steps[:len(steps)-1]); okSel && len(sels) == 1 {
-						if rts, has := e.funcRet[e.methodCName(ctype, sels[0])]; has && len(rts) == 1 {
+						if rts, _, has := e.litMethod(ctype, sels[0]); has && len(rts) == 1 {
 							return rts[0], true
 						}
 					}

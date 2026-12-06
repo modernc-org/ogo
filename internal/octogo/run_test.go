@@ -28958,6 +28958,78 @@ func main() {
 		want: "true 0\nfalse\ntrue 4\n2 true false\n",
 	},
 	{
+		// A field or a method promoted through an embedded field, read or called
+		// on a struct literal where it stands: asked of the type's own members
+		// alone, it was refused with no position, typed by nothing in a
+		// declaration and printf, and its several results, forwarded, were not
+		// bound (litMethod, dom134's P1).
+		name: "a member promoted through an embedded field, on a struct literal where it stands",
+		src: `type B struct {
+	x int
+	a [3]int
+}
+
+func (b B) get() int { return b.x }
+
+func (b *B) inc() int { b.x++; return b.x }
+
+func (b *B) view() []int { return b.a[:] }
+
+func (b B) two() (int, int) { return b.x, b.x * 2 }
+
+type Count int
+
+func (c Count) Get() int { return int(c) * 10 }
+
+type Shape interface{ Area() int }
+
+type sq struct{ s int }
+
+func (q *sq) Area() int { return q.s * q.s }
+
+var box = sq{3}
+
+type TV struct{ B }
+
+type TP struct{ *B }
+
+type M struct{ B }
+
+type T2 struct{ M }
+
+type TC struct{ Count }
+
+type TI struct{ Shape }
+
+type TA struct {
+	n int
+	B
+}
+
+func take(a, b int) int { return a + b }
+
+func run() int {
+	s := TP{&B{a: [3]int{1, 2, 3}}}.view()
+	return s[1] + len(s)
+}
+
+func main() {
+	println(TV{B{x: 7}}.x, TV{B{x: 7}}.get(), TP{&B{x: 7}}.inc(), T2{M{B{x: 7}}}.get())
+	v := TC{Count(4)}.Get()
+	w := TI{&box}.Area()
+	u := TA{B: B{x: 7}}.get()
+	println(v, w, u, TV{}.x, struct{ B }{B{x: 6}}.x)
+	printf("%d %v %d\n", TV{B{a: [3]int{1, 2, 3}}}.a[1], TP{&B{x: 8}}.get(), TA{1, B{x: 9}}.x)
+	a, b := TV{B{x: 7}}.two()
+	println(a, b, take(TP{&B{x: 7}}.two()), take(T2{M{B{x: 5}}}.two()))
+	if (TV{B{x: 7}}.x) > 5 {
+		println("big", run())
+	}
+}
+`,
+		want: "7 7 8 7\n40 9 7 0 6\n2 8 9\n7 14 21 15\nbig 5\n",
+	},
+	{
 		// A Builder held in a field and in an array's element: its String is a view
 		// of what the holder holds, and an array of Builders was C of types nothing
 		// declared, the Builder's needs minted first by a question that forgets

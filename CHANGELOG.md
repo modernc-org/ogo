@@ -52,6 +52,16 @@ shipped section tells a reader on that version that they have behaviour they do 
   after it wrote none. In every release since v0.58.0 (v1.0.0-rc.4 and rc.5
   checked; v0.57.0 builds it). Found by dom134's sweep of the positions a struct
   with an embedded field is written in.
+- **A field or a method promoted through an embedded field, read or called on
+  a struct literal where it stands**, `T{B{7}}.x` or `T{&B{7}}.inc()` of a `type
+  T struct{ B }` or `struct{ *B }`, was refused with no position ("undefined
+  (type T has no field or method x)"), and so was a method of an embedded
+  interface: the type's own members were asked and not what its embedded fields
+  promote. Such a member reads as it does on a variable now, in a declaration,
+  printf and a call forwarding its several results among the rest, and a view a
+  promoted method hands back of what the literal holds is refused past the frame,
+  as Go's would be a heap allocation. In every release (v0.50.0 and v1.0.0-rc.5
+  checked). Found by dom134's sweep of embedded fields.
 - **A struct type written out with an embedded field that names no type it
   can**, `[]struct{ string; int32 }` or `var t struct{ Undef }`, in a variable's
   declaration, a literal, a signature, an element type or a field, was refused
