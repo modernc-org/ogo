@@ -310,6 +310,47 @@ deferred
 panic: boom
 ```
 
+### An operand beside a call is read in its turn
+
+Go runs the calls of an expression, an assignment or a return left to right, and
+leaves to the implementation when a plain operand beside them is read: a variable,
+a field, an element. gc reads it after the calls. OctoGo evaluates a call's
+arguments and an assignment's values left to right, each in its turn, so an operand
+written before a call that changes it is read before the change. A program that
+depends on the order writes its steps as statements of their own.
+
+```go
+type Counter struct{ n int }
+
+func (c *Counter) get() int { return c.n }
+
+func (c *Counter) inc() int {
+	c.n++
+	return c.n
+}
+
+func main() {
+	c := Counter{7}
+	println(c.n, c.get(), c.inc())
+	a, b := c.n, c.inc()
+	println(a, b)
+}
+```
+
+OctoGo prints:
+
+```
+7 7 8
+8 9
+```
+
+Go prints:
+
+```
+8 7 8
+9 9
+```
+
 ### `printf` writes the line as it formats it
 
 Go's `fmt.Printf` formats the whole line before it writes any of it. Here a `String`

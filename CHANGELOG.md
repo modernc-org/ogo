@@ -20,6 +20,12 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Language
 
+- **[DIFFERENCES.md](DIFFERENCES.md) says that an operand beside a call is read in
+  its turn**: OctoGo evaluates a call's arguments and an assignment's values left to
+  right, so `println(c.n, c.get(), c.inc())` prints `7 7 8`, where gc runs the calls
+  first and reads `c.n` after them, `8 7 8`. Go leaves that order to the
+  implementation, and specs.go said OctoGo's; the page a Go programmer reads first
+  did not. Its example is a test, run on the host and on the board. Found by dom134.
 - **[DIFFERENCES.md](DIFFERENCES.md) says that `unsafe.Sizeof`, `Alignof` and
   `Offsetof` answer the target's layout**, which aligns a field of four bytes or
   more on four, an array of bytes among them, where gc aligns an array as its
