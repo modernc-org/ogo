@@ -638,6 +638,20 @@ silent fault puts the count back to 0. Each round's account is in
   the backend's, routed around through the struct's address; 8af0d86), one
   loud fault fixed (a negated untyped float constant in an initializer
   written `--2.5`; cbcdc62) -- 0
+- dom134 (2026-12-06), an ADS-B ground station
+  (github.com/twuillemin/modes's Mode S and ADS-B decoding, its BDS registers,
+  CPR and Gillham altitudes ported with their tests, Go 1.27's fmt carried,
+  the air of five aircraft squittering at 2 MHz on a cog, a demodulator cog,
+  main's parity checks, single-bit fixes, tracks and alerts), the first round
+  after dom133's silent one, on master a03addf, its regeneration: clean, a
+  loud fault fixed (a pointer to a literal of a struct written out holding an
+  interface or a function, C naming a type nothing declared; 7497d0f), three
+  refusals with no position fixed (an embedded field of a struct written out
+  asked nothing, the bitutils tests' `[]struct{ string; int32 }`, and `any`
+  embedded refused; c2417ec; a member promoted through an embedded field on a
+  struct literal where it stands; 3eca660), two listed (a method on an element
+  of an array or slice literal; a promoted method on a literal's address in
+  parentheses, dom130's), with no position -- 1
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1661,7 +1675,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   slice type is a slice level** (dom91). **A struct's questions are asked of a
   type defined over it: `type D T` embeds what T embeds, and what its embedded
   fields promote was asked of nothing.** (dom121, definedStruct;
-  sweeps/defined-promoted). **A PACKAGE BOUNDARY IS A ROW**: **A
+  sweeps/defined-promoted). **A member asked of a literal is asked as a
+  selector finds it: what its embedded fields promote, an interface's methods
+  among them, was no member of `T{B{7}}`, and five sites asked the type's
+  own.** (dom134, litMethod; sweeps/lit-promoted). **A PACKAGE BOUNDARY IS A
+  ROW**: **A
   boundary sweep crosses two packages and three**; **Every row swept in one package
   is swept across the boundary too, with the qualified spelling in every
   position**; **A row swept in one package is swept with the qualified spelling**.
@@ -1820,7 +1838,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   where one struct had a defined twin's C type, to build it.** **A declaration
   form records its type in every shape a type is written: a local
   `*struct{...}` recorded none, and every rule asking a variable's type skipped
-  it.** (dom127, sweeps/anon-ref-identity)
+  it.** (dom127, sweeps/anon-ref-identity). **A check asked of a type where it
+  is declared is asked wherever the type is written: a struct written out in a
+  variable's declaration, a literal, a signature or an element type asked
+  nothing of its embedded fields, and the emitter refused it with no
+  position.** (dom134, structEmbedNamesResolve; sweeps/embed-anon)
 - **A CALL'S RESULT HAD NO STEPS**: **A walk that types a value hands its type back
   to every rule, and a rule asked of a value asks the walk**. **A walk that passes a
   call hands the call to the argument check.** **A lowering that makes a shape
@@ -2005,7 +2027,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   minted, the file's static objects among them: unminted forgot the typedefs and
   kept the object, and a conversion's operand rendered to type it went into the
   program twice and four times.** (dom127, sweeps/len-call-chain, conv-paren,
-  blank-lit)
+  blank-lit). **A forgetting written for one cache is asked of every cache
+  that mints: dom94 taught unminted the anonymous structs' and left the
+  interfaces' and the function types', and `&struct{ e error }{}` named a
+  typedef nothing declared.** (dom134, unminted; sweeps/embed-anon)
 - **Where a statement renders a part of itself that Go evaluates conditionally,
   later, or repeatedly, that part is rendered inside emitOwnPrologue**; **a
   statement that renders parts of itself asks where each part's hoisted statements
