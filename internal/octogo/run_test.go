@@ -28883,6 +28883,51 @@ func main() {
 		want: "0 0 0 1\n0 0 1 0 0 0\n0 0 true true\n0 0 true true\n",
 	},
 	{
+		// An interface written out, error and any among them, or a function
+		// type, minted while a question about a literal's type was asked by a
+		// pass that forgets what it mints (unminted): its typedefs were forgotten
+		// and its name kept, so the use after it wrote none, and `&struct{ e error
+		// }{}` was C naming an ogo_anonface0 nothing declared, which both
+		// compilers refuse (dom134's E3).
+		name: "a pointer to a literal of a struct written out holding an interface",
+		src: `type Shape interface{ Area() int }
+
+type sq struct{ s int }
+
+func (q *sq) Area() int { return q.s * q.s }
+
+var box = sq{3}
+
+func add(a, b int) int { return a + b }
+
+func two() (int, error) { return 1, nil }
+
+func main() {
+	t := &struct {
+		e error
+		n int
+	}{nil, 1}
+	println(t.e == nil, t.n)
+	u := &struct {
+		error
+		n int
+	}{nil, 2}
+	println(u.error == nil, u.n)
+	v := &struct{ s interface{ Area() int } }{&box}
+	println(v.s.Area())
+	w := &struct{ a any }{}
+	println(w.a == nil)
+	x := &struct{ sh Shape }{&box}
+	println(x.sh.Area())
+	f := &struct{ f func(int, int) int }{add}
+	g := &struct{ g func() (int, error) }{two}
+	n, err := g.g()
+	println(f.f(2, 3), n, err == nil)
+}
+`,
+		want: "true 1\ntrue 2\n9\ntrue\n9\n5 1 true\n",
+	},
+	{
 		// A Builder held in a field and in an array's element: its String is a view
 		// of what the holder holds, and an array of Builders was C of types nothing
 		// declared, the Builder's needs minted first by a question that forgets

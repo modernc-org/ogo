@@ -4926,6 +4926,36 @@ func (e *emitter) unminted(fn func()) {
 				delete(e.structs, name)
 			}
 		}
+		// And every other cache a typedef is minted by, the same way: its
+		// typedef forgotten and its name kept, a later use wrote none, and
+		// `&struct{ e error }{}` named an ogo_anonface0 nothing declared,
+		// `&struct{ f func(int) int }{add}` an ogo_functype0, the literal's type
+		// asked first (dom134's E3). An interface written out, `error` and `any`
+		// among them; a function type; the struct of a function's several
+		// results. Each counter is its cache's length, and what the asking
+		// minted is the last of each, so the numbers stay unique.
+		for key, name := range e.anonIfaceNames {
+			if name == u.name {
+				delete(e.anonIfaceNames, key)
+				delete(e.anonIfaceMinted, name)
+				delete(e.anonIfacePkg, name)
+				delete(e.interfaceTypes, name)
+				delete(e.ifaceMethods, name)
+			}
+		}
+		for key, name := range e.funcTypeNames {
+			if name == u.name {
+				delete(e.funcTypeNames, key)
+				delete(e.funcTypeRet, name)
+				delete(e.funcTypeParams, name)
+				delete(e.funcTypeVariadic, name)
+				delete(e.funcTypeLeanDeps, name)
+			}
+		}
+		if key, ok := e.retStructs[u.name]; ok {
+			delete(e.retStructs, u.name)
+			delete(e.retStructByKey, key)
+		}
 	}
 	e.typedefUnits = e.typedefUnits[:units]
 	if len(e.sliceElems) != len(elems) {

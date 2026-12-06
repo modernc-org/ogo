@@ -43,6 +43,15 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A loud fault: a pointer to a literal of a struct written out holding an
+  interface or a function**, `&struct{ e error }{}`, or `any`, or an interface
+  written out, or `&struct{ f func(int) int }{add}`, was C naming a type nothing
+  declared, which both C compilers refuse ("the C compiler refused the C ogo
+  wrote for this program"). A pass asking the literal's type forgets what the
+  asking minted, and it forgot the type's typedefs and kept its name, so the use
+  after it wrote none. In every release since v0.58.0 (v1.0.0-rc.4 and rc.5
+  checked; v0.57.0 builds it). Found by dom134's sweep of the positions a struct
+  with an embedded field is written in.
 - **A wrong answer, silent: an untyped constant expression dividing by a float
   constant, where a float32 takes it**, `var a float32 = 4.0 / 5.477`, was 0.8
   where Go's is 0.73032683, `7 / 2.0` was 3 and `2.5 / 0.5` panicked "integer
