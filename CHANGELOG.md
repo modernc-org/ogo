@@ -34,6 +34,13 @@ shipped section tells a reader on that version that they have behaviour they do 
   reads first did not. Its example is a test, run on the host and on the board.
   Found by dom127, can-go's TestFrame_Size.
 
+### Behaviour changes
+
+- **nil in parentheses is refused where Go refuses nil**: `var a [2]int =
+  (nil)`, `var s S = (nil)` of a struct type and `(nil) == (nil)` built, three
+  programs Go rejects; they are refused in Go's words, as a bare nil is. Found
+  by dom135.
+
 ### Toolchain
 
 - **The C backend carries two more fixes of its own**, regenerated on all five
@@ -49,6 +56,15 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A silent fault: nil in parentheses**, `(nil)`, was no nil to the compiler,
+  so a slice, an interface or an error given one was written the integer 0. On
+  the board `return (nil)` of a slice handed back a slice of length 1, of an
+  interface or an error one that was not nil, and `S{(nil), 1}` of a slice field
+  read the next field as 0, where the host's C compiler refused the C. In an
+  assignment, an argument, a comparison, a send, an append or a declaration it
+  was refused. It is nil now wherever nil is, through any number of
+  parentheses. In every release (v0.50.0 and v1.0.0-rc.5 checked). Found by
+  dom135's sweep of a declaration's nil.
 - **A loud fault: a pointer to a literal of a struct written out holding an
   interface or a function**, `&struct{ e error }{}`, or `any`, or an interface
   written out, or `&struct{ f func(int) int }{add}`, was C naming a type nothing

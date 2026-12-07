@@ -58597,7 +58597,12 @@ func (e *emitter) ifaceWidens(from, to string) bool {
 
 // isNilExpr reports whether an expression is exactly the predeclared nil.
 func (e *emitter) isNilExpr(ast []int32) bool {
-	tok, ok := e.soleToken(ast)
+	// Through its parentheses: `(nil)` is nil to Go, and to every rule asking
+	// this. As three tokens it was no nil, and a slice or an interface was
+	// written the integer 0 -- `return (nil)` of a slice handed back a header
+	// of length 1 on the board, `S{f: (nil), n: 1}` gave the field n's 1
+	// (dom135, sweeps/paren-nil).
+	tok, ok := e.soleToken(e.unparenExpr(ast))
 	return ok && e.f.ch(tok) == IDENT && e.src(tok) == "nil"
 }
 

@@ -1,0 +1,31 @@
+// nil in parentheses is nil, `(nil)` and `((nil))` alike: every rule asking
+// for nil asks through them (dom135's F3). As three tokens it was no nil to
+// any of them, so these built, and a slice or an interface given `(nil)` was
+// written the integer 0.
+
+type S struct{ n int }
+
+// ERROR "cannot use nil as int value in variable declaration"
+var pkgInt int = (nil)
+
+func declarations() {
+	// ERROR "cannot use nil as \[2\]int value in variable declaration"
+	var a [2]int = (nil)
+	// ERROR "cannot use nil as S value in variable declaration"
+	var s S = ((nil))
+	// ERROR "operator == not defined on nil"
+	println((nil) == (nil))
+	// ERROR "cannot use nil as string value in variable declaration"
+	var t string = (nil)
+
+	// nil in parentheses is the zero value where nil is.
+	var p *int = (nil)
+	var xs []int = (nil)
+	var e error = ((nil))
+
+	_, _, _, _, _, _ = a, s, t, p, xs, e
+}
+
+func main() {
+	declarations()
+}

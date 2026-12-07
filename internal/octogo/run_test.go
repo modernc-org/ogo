@@ -29030,6 +29030,54 @@ func main() {
 		want: "7 7 8 7\n40 9 7 0 6\n2 8 9\n7 14 21 15\nbig 5\n",
 	},
 	{
+		// nil in parentheses, `(nil)` and `((nil))`: no nil to the checker's
+		// tests or the emitter's, which asked for nil as a sole token, so a
+		// slice, an interface or an error was written the integer 0 -- on the
+		// board `return (nil)` of a slice handed back a length of 1, of an
+		// interface one that was not nil, and `S{(nil), 1}` read n as 0
+		// (dom135's F3, sweeps/paren-nil).
+		name: "nil in parentheses",
+		src: `type L []int
+
+type I interface{ M() }
+
+type S struct {
+	f L
+	n int
+}
+
+func ret() []int { return (nil) }
+
+func reti() I { return ((nil)) }
+
+func rete() error { return (nil) }
+
+func take(x []int, e error) int {
+	if x == nil && e == nil {
+		return 1
+	}
+	return 0
+}
+
+func main() {
+	x := ret()
+	println(len(x), cap(x), x == nil, reti() == nil, rete() == nil)
+	s := S{(nil), 1}
+	t := S{f: (nil), n: 2}
+	println(len(s.f), s.n, len(t.f), t.n)
+	var a L
+	a = (nil)
+	var p *int = (nil)
+	println(a == (nil), p == (nil), take((nil), (nil)))
+	ch := make(chan L, 1)
+	ch <- (nil)
+	v := <-ch
+	println(len(v), v == nil)
+}
+`,
+		want: "0 0 true true true\n0 1 0 2\ntrue true 1\n0 true\n",
+	},
+	{
 		// A Builder held in a field and in an array's element: its String is a view
 		// of what the holder holds, and an array of Builders was C of types nothing
 		// declared, the Builder's needs minted first by a question that forgets

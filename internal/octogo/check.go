@@ -3216,7 +3216,7 @@ func (f *File) bareName(n Node) (Token, bool) {
 // makes it an ordinary value, not the untyped nil, so the name must still resolve
 // to the universe declaration.
 func (f *File) nilOperand(s *Scope, n Node) (Token, bool) {
-	tok, ok := f.bareName(n)
+	tok, ok := f.bareName(f.unparenOperand(n))
 	if !ok || tok.Src() != "nil" {
 		return Token{}, false
 	}
@@ -19711,8 +19711,33 @@ func (f *File) checkPointerRelOp(s *Scope, opNode, lNode, rNode Node) bool {
 
 // isNilOperand reports an operand that is the predeclared nil.
 func (f *File) isNilOperand(n Node) bool {
-	id, ok := f.exprIdent(n)
+	id, ok := f.exprIdent(f.unparenOperand(n))
 	return ok && id.Src() == "nil"
+}
+
+// unparenOperand is the operand a run of parentheses encloses, `nil` in
+// `((nil))`, or n itself where there are none. A parenthesis followed by a
+// suffix, `(f)(x)` or `(p).x`, is no run of them. The nil tests read through
+// it: `(nil)` is nil to Go, and as three tokens it was no nil to any rule
+// here, so `var a [2]int = (nil)` and `(nil) == (nil)` built, and a slice or
+// an interface was written the integer 0 (dom135, sweeps/paren-nil).
+func (f *File) unparenOperand(n Node) Node {
+	for {
+		c := n
+		for {
+			kids := slices.Collect(it(c.ast))
+			if len(kids) == 1 && kids[0].sym != 0 {
+				c = kids[0]
+				continue
+			}
+			if len(kids) != 3 || kids[0].sym != 0 || f.ch(kids[0].tok) != LPAREN || kids[1].sym != Expression ||
+				kids[2].sym != 0 || f.ch(kids[2].tok) != RPAREN {
+				return n
+			}
+			n = kids[1]
+			break
+		}
+	}
 }
 
 // pointerOperandName names an operand of checkPointerRelOp's for its diagnostic: a
