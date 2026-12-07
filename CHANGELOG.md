@@ -38,8 +38,9 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 - **nil in parentheses is refused where Go refuses nil**: `var a [2]int =
   (nil)`, `var s S = (nil)` of a struct type and `(nil) == (nil)` built, three
-  programs Go rejects; they are refused in Go's words, as a bare nil is. Found
-  by dom135.
+  programs Go rejects; they are refused in Go's words, as a bare nil is. And
+  `(nil)()` was C no C compiler builds; it is refused as `nil()` is. Found by
+  dom135.
 
 ### Toolchain
 

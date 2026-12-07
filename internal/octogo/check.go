@@ -26223,6 +26223,15 @@ func (f *File) checkStepsOn(s *Scope, d *VarDeclaration, base string, steps []No
 // name -- `(&v).m(x)`, `(*p).f`, `(mk()).m()` -- through checkStepsOn. A bare name
 // in the parentheses is checked as the name itself is, elsewhere.
 func (f *File) checkParenChain(s *Scope, inner Node, steps []Node) {
+	// `(nil)()`: nil in parentheses called, refused as `nil()` is. It was
+	// asked nothing, and written `nil();`, which no C compiler builds
+	// (dom135's F3 row, sweeps/paren-nil/rejects).
+	if len(steps) != 0 && steps[0].sym == CallSuffix {
+		if _, isNil := f.nilOperand(s, inner); isNil {
+			f.err(f.tok(inner.Pos()-1).Position(), "cannot call non-function nil")
+			return
+		}
+	}
 	// `(q)(1)` and `defer (q)(1)`: a name in parentheses called, asked what a
 	// call of the name is (checkCallee) -- a struct called was taken.
 	if len(steps) != 0 && steps[0].sym == CallSuffix {

@@ -17,6 +17,8 @@ func declarations() {
 	println((nil) == (nil))
 	// ERROR "cannot use nil as string value in variable declaration"
 	var t string = (nil)
+	// ERROR "cannot call non-function nil"
+	(nil)()
 
 	// nil in parentheses is the zero value where nil is.
 	var p *int = (nil)
