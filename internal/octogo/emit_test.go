@@ -24431,6 +24431,12 @@ type Q struct{ n int }
 
 func (q *Q) M() int { return q.n }
 
+type QS []*Q
+
+var gq = &Q{n: 3}
+
+var gp *Q
+
 var gv []int
 
 var gb []byte
@@ -24480,6 +24486,18 @@ func main() { run() }
 		// conversion's own reference: no operand handed on (constBytesConv).
 		{"gb = []byte(\"xy\")", "cannot store"},
 		{"gb = ([]byte)(\"xy\")", "cannot store"},
+		// A range over a conversion: its value holds what the operand's
+		// elements hold, a package variable's address or a local's; taken for
+		// the conversion's whole answer, the frame's backing, the first was
+		// refused (dom135's P3, sweeps/range-conv-elem).
+		{"qs := []*Q{gq}\n\tfor _, p := range ([]*Q)(qs) {\n\t\tgp = p\n\t}", ""},
+		{"qs := []*Q{&q}\n\tfor _, p := range ([]*Q)(qs) {\n\t\tgp = p\n\t}", "cannot store"},
+		{"qs := []*Q{gq}\n\tfor _, p := range []*Q(qs) {\n\t\tgp = p\n\t}", ""},
+		{"qs := []*Q{&q}\n\tfor _, p := range []*Q(qs) {\n\t\tgp = p\n\t}", "cannot store"},
+		{"qs := []*Q{gq}\n\tfor _, p := range (QS)(qs) {\n\t\tgp = p\n\t}", ""},
+		{"qs := []*Q{&q}\n\tfor _, p := range (QS)(qs) {\n\t\tgp = p\n\t}", "cannot store"},
+		{"qs := []*Q{gq}\n\tfor _, p := range QS(qs) {\n\t\tgp = p\n\t}", ""},
+		{"qs := []*Q{&q}\n\tfor _, p := range QS(qs) {\n\t\tgp = p\n\t}", "cannot store"},
 	} {
 		t.Run(test.stmt, func(t *testing.T) {
 			src := head + "\t" + test.stmt + "\n" + tail

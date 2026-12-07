@@ -29167,6 +29167,42 @@ func main() {
 		want: "336\n",
 	},
 	{
+		// The value a range clause declares over a conversion of a local slice
+		// holds what the slice's elements hold, as over the slice itself: taken
+		// for the conversion's whole answer, a view of the frame, `r = s;
+		// return r` was refused (dom135's P3, sweeps/range-conv-elem).
+		name: "the value of a range over a conversion of a local slice, kept",
+		src: `type S struct{ n int }
+
+type SS []*S
+
+var init0 = &S{1}
+
+var init1 = &S{2}
+
+var gr *S
+
+func enc() *S {
+	var r *S
+	states := []*S{init0, init1}
+	for _, s := range ([]*S)(states) {
+		r = s
+	}
+	for _, s := range SS(states) {
+		if s.n == 1 {
+			gr = s
+		}
+	}
+	return r
+}
+
+func main() {
+	println(enc().n, gr.n)
+}
+`,
+		want: "2 1\n",
+	},
+	{
 		// A Builder held in a field and in an array's element: its String is a view
 		// of what the holder holds, and an array of Builders was C of types nothing
 		// declared, the Builder's needs minted first by a question that forgets

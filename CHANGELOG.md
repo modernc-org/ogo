@@ -79,6 +79,14 @@ shipped section tells a reader on that version that they have behaviour they do 
   ("cannot use s (a value) as *S value in argument to f"); it is the pointer it
   is. In every release (v0.50.0 and v1.0.0-rc.5 checked). Found by dom135,
   boombuler/barcode's aztec stateSlice.
+- **The value a range clause declares over a conversion of a local slice**,
+  `for _, s := range ([]*S)(states)` or `SS(states)`, was taken to hold a
+  pointer into the slice's own storage, and handing it back or storing it in a
+  package variable was refused ("holds a pointer into local states"); it holds
+  what the slice's elements hold, as over `states` itself. Not in a release:
+  v1.0.0-rc.5 builds these programs, and the fix after it that refuses a
+  local's address kept through a conversion (dom127's) refused them too. Found
+  by dom135.
 - **A loud fault: a pointer to a literal of a struct written out holding an
   interface or a function**, `&struct{ e error }{}`, or `any`, or an interface
   written out, or `&struct{ f func(int) int }{add}`, was C naming a type nothing

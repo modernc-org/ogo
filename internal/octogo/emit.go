@@ -63748,6 +63748,25 @@ func (e *emitter) sliceElemOrigin(value []int32) (origin string, has, decided bo
 		origin = e.viewedHolder(name)
 		return origin, origin != "", true
 	}
+	// A conversion to a slice type is the same header over the same elements,
+	// in each spelling: `([]*S)(xs)`, `[]*S(xs)`, `(SS)(xs)` and `SS(xs)`.
+	// Undecided, a range over one took its value for the conversion's whole
+	// answer, a view of the frame's backing, and `r = s; return r` was refused
+	// as holding the local xs (dom135's P3, sweeps/range-conv-elem). Typed only
+	// once its shape is a conversion's, sliceConvOperand answering an
+	// interface's too: typing renders, and asked of every value the walk is
+	// asked, the renderings' temporaries and backings numbered the C of
+	// programs with no conversion otherwise.
+	if arg, ok := e.sliceConvOperand(ast); ok {
+		if ct, typed := e.inferCType(ast); typed && e.isSliceCType(e.underlyingCType(ct)) {
+			return e.sliceElemOrigin(arg)
+		}
+	} else if recv, suffix, ok := e.directCall(ast); ok && len(suffix) != 0 &&
+		suffix[len(suffix)-1].sym == CallSuffix && e.convToSliceType(recv, suffix) {
+		if args := e.callArgExprs(suffix[len(suffix)-1].ast); len(args) == 1 {
+			return e.sliceElemOrigin(args[0].ast)
+		}
+	}
 	// `append(s, v...)`: s's elements and each value appended; of a spread, the
 	// elements of the slice spread.
 	if args, spread, isAppend := e.appendCallArgs(ast); isAppend {
