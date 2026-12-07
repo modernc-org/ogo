@@ -4880,6 +4880,19 @@ func (f *File) rangeValueFunc(s *Scope, v, expr Node) {
 // elemIsPointer reports whether a slice or array variable's element is a pointer,
 // `*T` in `[]*T`, as the declaration wrote it.
 func (f *File) elemIsPointer(s *Scope, d *VarDeclaration) bool {
+	if d.elemTypeNode == nil {
+		// A variable of a DEFINED slice or array type, `type SS []*S`: the
+		// element is the definition's. Read off the written type alone it was
+		// no pointer, and `for _, s := range ss` handed on as a *S said "cannot
+		// use s (a value) as *S value" (dom135's P1).
+		if t, ok := f.varTypeAt(d); ok {
+			if e, ok := f.elemTypeOf(t); ok {
+				_, isPtr := e.tn.(*TypeNodePointer)
+				return isPtr
+			}
+		}
+		return false
+	}
 	_, isPtr := d.elemTypeNode.(*TypeNodePointer)
 	return isPtr
 }

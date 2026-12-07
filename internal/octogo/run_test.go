@@ -29122,6 +29122,51 @@ func main() {
 		want: "2008\n0 0 true 0 true 0 0 true 3 0\n0 true 0 true\n",
 	},
 	{
+		// The value a range clause declares over a defined slice or array type
+		// of pointers, handed on as a pointer: its element was read off the
+		// written type alone, which a defined type's is not, and `f(s)` said
+		// "cannot use s (a value) as *S value" (dom135's P1, aztec's
+		// stateSlice; sweeps/range-defined-elem).
+		name: "the value of a range over a defined slice of pointers, handed on",
+		src: `type S struct{ n int }
+
+type SS []*S
+
+type SA [2]*S
+
+type TT SS
+
+func f(p *S) int { return p.n }
+
+func (p *S) better(q *S) bool { return p.n >= q.n }
+
+func g(ss SS, sa SA, tt TT) int {
+	t := 0
+	for _, s := range ss {
+		t += f(s)
+		if s.better(s) {
+			t++
+		}
+	}
+	for _, s := range sa {
+		var p *S = s
+		t += p.n * 10
+	}
+	for i, s := range tt {
+		t += f(s)*100 + i
+	}
+	return t
+}
+
+func main() {
+	a := S{1}
+	b := S{2}
+	println(g(SS{&a, &b}, SA{&a, &b}, TT{&a, &b}))
+}
+`,
+		want: "336\n",
+	},
+	{
 		// A Builder held in a field and in an array's element: its String is a view
 		// of what the holder holds, and an array of Builders was C of types nothing
 		// declared, the Builder's needs minted first by a question that forgets

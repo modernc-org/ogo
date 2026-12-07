@@ -73,6 +73,12 @@ shipped section tells a reader on that version that they have behaviour they do 
   where the slice's header goes. It is the nil slice, as `var r []int = nil`
   alone is. In every release (v0.50.0 and v1.0.0-rc.5 checked). Found by
   dom135, boombuler/barcode's aztec simplifyStates.
+- **The value a range clause declares over a defined slice or array type of
+  pointers, or an alias of one**, `for _, s := range ss` of a `type SS []*S`,
+  handed on as a pointer, `f(s)`, `s.better(s)` or `var p *S = s`, was refused
+  ("cannot use s (a value) as *S value in argument to f"); it is the pointer it
+  is. In every release (v0.50.0 and v1.0.0-rc.5 checked). Found by dom135,
+  boombuler/barcode's aztec stateSlice.
 - **A loud fault: a pointer to a literal of a struct written out holding an
   interface or a function**, `&struct{ e error }{}`, or `any`, or an interface
   written out, or `&struct{ f func(int) int }{add}`, was C naming a type nothing
