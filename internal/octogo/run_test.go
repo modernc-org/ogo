@@ -29203,6 +29203,59 @@ func main() {
 		want: "2 1\n",
 	},
 	{
+		// A call of the function value a method returns, of several results,
+		// `a, b, c := e.get3()(5)`: the checker counted the method's results
+		// for the call's, and the emitter took apart no such call; the value
+		// is bound first, the arguments after it, as Go evaluates them
+		// (dom135's P2, qr's getEncoder; sweeps/method-fv-call).
+		name: "a call of the function value a method returns, of several results",
+		src: `type fn2 func(x int) (int, bool)
+
+type fn3 func(x int) (int, int, error)
+
+func two(x int) (int, bool) { return x + 1, x > 3 }
+
+func three(x int) (int, int, error) { return x, x + 1, nil }
+
+var calls int
+
+func arg(n int) int {
+	calls = calls*10 + 2
+	return n
+}
+
+type E byte
+
+func (e E) get2() fn2 {
+	calls = calls*10 + 1
+	return two
+}
+
+func (e *E) get3() fn3 {
+	calls = calls*10 + 1
+	return three
+}
+
+type P struct{ e E }
+
+func main() {
+	var e E = 1
+	a, b, c := e.get3()(arg(5))
+	println(a, b, c == nil, calls)
+	w := P{1}
+	var x int
+	var ok bool
+	x, ok = w.e.get2()(arg(3))
+	println(x, ok, calls)
+	es := []E{1, 2}
+	if y, ok := es[1].get2()(arg(4)); ok {
+		println(y, calls)
+	}
+}
+`,
+		want: "5 6 true 12\n4 false 1212\n5 121212\n",
+	},
+	{
 		// A Builder held in a field and in an array's element: its String is a view
 		// of what the holder holds, and an array of Builders was C of types nothing
 		// declared, the Builder's needs minted first by a question that forgets

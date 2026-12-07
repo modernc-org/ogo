@@ -87,6 +87,13 @@ shipped section tells a reader on that version that they have behaviour they do 
   v1.0.0-rc.5 builds these programs, and the fix after it that refuses a
   local's address kept through a conversion (dom127's) refused them too. Found
   by dom135.
+- **A call of the function value a method returns, of several results**, `a,
+  b, c := e.get()(5)` (boombuler/barcode's qr, `Numeric.getEncoder()(content,
+  ecl)`), on a value, a pointer, a field or an element, was refused
+  ("assignment mismatch: 3 variables but 1 value"), the method's results
+  counted for the call's. It runs as a call through a variable of the value
+  does: the method first, then the arguments, then the call. In every release
+  (v0.50.0 and v1.0.0-rc.5 checked). Found by dom135.
 - **A loud fault: a pointer to a literal of a struct written out holding an
   interface or a function**, `&struct{ e error }{}`, or `any`, or an interface
   written out, or `&struct{ f func(int) int }{add}`, was C naming a type nothing

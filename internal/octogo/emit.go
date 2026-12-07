@@ -54468,6 +54468,21 @@ func (e *emitter) emitDestructure(targets []assignTarget, declare []bool, rhs []
 		}
 	}
 	if !ok {
+		// `a, b, c := e.get()(5)`: a call of the function value a method, or a
+		// method reached through fields and indexes, hands back. The value is
+		// bound to a temporary of its type, first, as Go evaluates it before the
+		// arguments, and called as a variable of it is (dom135's P2, qr's
+		// `Numeric.getEncoder()(content, ecl)`).
+		if r, sfx, isCall := e.factorCall(e.factorKids(rhs)); isCall && len(sfx) >= 3 &&
+			sfx[len(sfx)-1].sym == CallSuffix && sfx[len(sfx)-2].sym == CallSuffix && isAccessChain(sfx[:len(sfx)-2]) {
+			if text, fct, _, okc := e.chainCText(r, sfx[:len(sfx)-1]); okc && e.isFuncCType(fct) {
+				tmp := e.hoist(fct, func() { e.emit(text) })
+				e.locals[tmp] = fct
+				callee, suffix, ok = tmp, sfx[len(sfx)-1:], true
+			}
+		}
+	}
+	if !ok {
 		// `a, b := (*T).M(p)`: a method expression called, which has no name for
 		// the paths below to take apart.
 		if me, isME := e.methodExprAt(e.factorKids(rhs)); isME && len(me.rest) == 1 && me.rest[0].sym == CallSuffix {

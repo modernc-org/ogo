@@ -11727,6 +11727,11 @@ func (f *File) exprCalleeCalls(n Node) (Token, int, bool) {
 func (f *File) exprMethodCall(n Node) (recv, member Token, ok bool) {
 	var ids []Token
 	sawSelector, sawCall, extra := false, false, false
+	// The one call, and the last step: `e.get()(5)` is a call of what the
+	// method returns, and was counted as the method's results, "assignment
+	// mismatch: 3 variables but 1 value" for a function value of three (dom135's
+	// P2, qr's `Numeric.getEncoder()(content, ecl)`).
+	calls, lastCall := 0, false
 	var walk func(ast []int32)
 	walk = func(ast []int32) {
 		for c := range it(ast) {
@@ -11734,10 +11739,11 @@ func (f *File) exprMethodCall(n Node) (recv, member Token, ok bool) {
 			case Expression, SimpleExpr, Term, UnaryExpr, Factor, FactorSuffix:
 				walk(c.ast)
 			case Selector:
-				sawSelector = true
+				sawSelector, lastCall = true, false
 				walk(c.ast)
 			case CallSuffix:
-				sawCall = true
+				sawCall, lastCall = true, true
+				calls++
 			case 0:
 				switch f.ch(c.tok) {
 				case IDENT:
@@ -11753,7 +11759,7 @@ func (f *File) exprMethodCall(n Node) (recv, member Token, ok bool) {
 		}
 	}
 	walk(n.ast)
-	if extra || !sawSelector || !sawCall || len(ids) != 2 {
+	if extra || !sawSelector || !sawCall || calls != 1 || !lastCall || len(ids) != 2 {
 		return Token{}, Token{}, false
 	}
 	return ids[0], ids[1], true
