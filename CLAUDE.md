@@ -652,6 +652,19 @@ silent fault puts the count back to 0. Each round's account is in
   struct literal where it stands; 3eca660), two listed (a method on an element
   of an array or slice literal; a promoted method on a literal's address in
   parentheses, dom130's), with no position -- 1
+- dom135 (2026-12-07), a parcel hub's labelling line
+  (github.com/boombuler/barcode's Aztec, Codabar, Code 128, Code 39, Code 93,
+  Data Matrix, EAN, PDF417, QR and 2 of 5 encoders ported with their tests, a
+  printer's thermal head and a verifier on cogs), the second round after
+  dom133's silent one, on master d336ea9: silent (nil in parentheses no nil
+  to the checker or the emitter, so `return (nil)` of a slice or an
+  interface was wrong on the board and Go's rejects of it built; 83134bc,
+  1d86c59), a loud fault fixed (a defined slice type declared nil, `L r =
+  0;`; fb3e8ec), three false refusals fixed (a range over a defined slice of
+  pointers; c73f346; a range over a conversion of a local slice, since
+  dom127's fix; 76e8452; a call of a method's function value of several
+  results; 81bf88e), one listed (a package array of slice literals past a
+  cog's registers in the initialization, dom109's row) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1552,7 +1565,12 @@ section. A new finding goes there; the rule it leaves goes here too.
   rows unasked, and asked where it keeps a view, a literal's kept a local
   array's past the frame in every release.** **A split of a change into commits
   is built commit by commit: two alignments of one diff put a row's closing
-  brace in two parts.** (dom125, F5 and the split). A sweep's
+  brace in two parts.** (dom125, F5 and the split).
+  **A false refusal is asked of the last release before it is called old: P3 was
+  refused by master and built by rc.5, a regression of the fix of the silent
+  fault beside it, and its row by rc.5's compiler showed both.** (dom135,
+  bisect-p3.sh).
+  A sweep's
   accessors record ORDER, `calls = calls*10 + k`, not a count ("Process rules
   learned the hard way").
 - **A MUTATED PROGRAM IS A PROBE OF THE FRONT END**; **A MUTATION WITH GO AS THE
@@ -1678,7 +1696,12 @@ section. A new finding goes there; the rule it leaves goes here too.
   sweeps/defined-promoted). **A member asked of a literal is asked as a
   selector finds it: what its embedded fields promote, an interface's methods
   among them, was no member of `T{B{7}}`, and five sites asked the type's
-  own.** (dom134, litMethod; sweeps/lit-promoted). **A PACKAGE BOUNDARY IS A
+  own.** (dom134, litMethod; sweeps/lit-promoted).
+  **An element asked of a variable with no type written is read off the type's
+  definition: a range over a defined slice of pointers declared a value of the
+  element's name, and no pointer.** (dom135, elemIsPointer;
+  sweeps/range-defined-elem).
+  **A PACKAGE BOUNDARY IS A
   ROW**: **A
   boundary sweep crosses two packages and three**; **Every row swept in one package
   is swept across the boundary too, with the qualified spelling in every
@@ -1689,12 +1712,24 @@ section. A new finding goes there; the rule it leaves goes here too.
   element is asked for the type where a value of it is written whole: nil is the
   header's zero** (dom89). **What a library function hands back is asked as Go's
   is asked, `== nil` among the questions: an empty slice is no token to a Scanner,
-  and nil is** (dom91). **A VARIADIC CALL IS A ROW**: **A variadic call is a
+  and nil is** (dom91).
+  **A spelling the emitter asks for by its token is asked through parentheses
+  too: nil in parentheses was no nil, and `return (nil)` of a slice wrote an
+  integer for a header, which the target's compiler takes.** (dom135,
+  unparenExpr; sweeps/paren-nil). **nil is written as the zero of the type it
+  meets, asked by the type's underlying type: a defined slice type declared nil
+  was `L r = 0;`, a pointer's nil, which no C compiler builds.** (dom135,
+  sweeps/nil-decl).
+  **A VARIADIC CALL IS A ROW**: **A variadic call is a
   call: its fixed arguments are asked every question a call's are, and evaluated
   before what it packs** (dom88). **A FUNCTION VALUE'S CALL IS A ROW**: **A check
   a call through a value is given is asked of every path that writes one: the
   statement path of a call of no result wrote its callee bare, and a nil element
-  called address zero.** (dom115, sweeps/nilfv). **AN ARRAY
+  called address zero.** (dom115, sweeps/nilfv).
+  **A method call is one call: a call of what a method's call hands back is a
+  function value's call, and the method's result count was read for it.**
+  (dom135, exprMethodCall; sweeps/method-fv-call).
+  **AN ARRAY
   RESULT IS A ROW**: **A result with no variable is the zero of its type where a
   return hands it back: 0 is a scalar's zero, and an array copied from it read
   the Hub RAM's first bytes.** (dom113, sweeps/blankret). **PRINTING A VALUE IS
@@ -1884,6 +1919,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   name, and a frame's literal went out through `[]int(x)`, `([]int)(x)` and
   `(Nums)(x)`; and `[]byte("xy")` copies into the frame, its own reference, which
   read as its operand went out unasked.** (dom127, sweeps/conv-sink)
+  **A walk taught a shape is asked of its sibling walks: dom127 taught the
+  reference rules that a conversion is its operand, and sliceElemOrigin, the
+  walk of what a slice's elements reach, took a conversion's whole answer for
+  its elements', refusing what rc.5 built.** (dom135, sweeps/range-conv-elem)
 - **KNOWN MEANS MUST**: a rule that PERMITS on what it knows needs what is true on
   every path, one that refuses may believe a mark. **"Nothing here can name it" is an
   answer for a refusal, never for a permission**. **A permission read off a
