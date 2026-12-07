@@ -29632,6 +29632,13 @@ func (e *emitter) emitPackageVarList(names []string, typeAST []int32, inits [][]
 			}
 			continue
 		}
+		if e.isNilExpr(inits[i]) && e.isSliceCType(e.underlyingCType(ctype)) {
+			// `var x, y L = nil, nil`: the zero header, as the single form's.
+			// It was assigned nil's integer 0 at package initialization, `x =
+			// 0;`, which no C compiler takes for a struct (dom135's F1).
+			e.emit("static " + ctype + " " + gn + e.staticZeroC(ctype) + ";\n")
+			continue
+		}
 		if e.staticInitOK(inits[i]) {
 			e.emit("static " + ctype + " " + gn + " = ")
 			e.emitGlobalInit(ctype, inits[i])
@@ -52059,6 +52066,15 @@ func (e *emitter) summarisedCallOf(recv string, suffix []Node) bool {
 // literal is not a copy -- it is the aggregate initialization that does work -- so
 // it stays on the ordinary path.
 func (e *emitter) emitVarDeclInit(ctype, name string, initExpr []int32) {
+	if e.isNilExpr(initExpr) && e.isSliceCType(e.underlyingCType(ctype)) {
+		// `var r L = nil` of a defined slice type or an alias of one, alone or
+		// in a list: the zero header, as `var r []T = nil` alone is. It was
+		// nil's integer 0, `L r = 0;`, which no C compiler takes for a struct
+		// (dom135's F1, sweeps/nil-decl).
+		e.ind()
+		e.emit(ctype + " " + e.localIdent(name) + " = " + e.zeroInitC(ctype) + ";\n")
+		return
+	}
 	e.bindFuncValue(name, initExpr)
 	e.typeUntypedShifts(initExpr, ctype) // the variable's type is the context's
 	// `var v [3]int = <-ch` / `v := <-ch` for a channel of arrays: the receive writes

@@ -29078,6 +29078,50 @@ func main() {
 		want: "0 0 true true true\n0 1 0 2\ntrue true 1\n0 true\n",
 	},
 	{
+		// A variable of a defined slice type or an alias of one declared with
+		// the value nil, alone, in a list or in a group, and the package list:
+		// nil was written as the integer 0 where the header goes, `L r = 0;`,
+		// which neither C compiler builds (dom135's F1, aztec's simplifyStates;
+		// sweeps/nil-decl).
+		name: "a defined slice type declared with the value nil",
+		src: `type L []int
+
+type A = []int
+
+type M L
+
+var g, h L = nil, nil
+
+var ga, gb A = nil, nil
+
+func dirty() int {
+	var a [16]int
+	for i := range a {
+		a[i] = 1000 + i
+	}
+	return a[3] + a[5]
+}
+
+func f() {
+	var x L = nil
+	var y, z M = nil, nil
+	var w A = nil
+	var (
+		n int = 3
+		v L   = nil
+	)
+	println(len(x), cap(x), x == nil, len(y), y == nil, len(z), len(w), w == nil, n, len(v))
+}
+
+func main() {
+	println(dirty())
+	f()
+	println(len(g), h == nil, len(ga), gb == nil)
+}
+`,
+		want: "2008\n0 0 true 0 true 0 0 true 3 0\n0 true 0 true\n",
+	},
+	{
 		// A Builder held in a field and in an array's element: its String is a view
 		// of what the holder holds, and an array of Builders was C of types nothing
 		// declared, the Builder's needs minted first by a question that forgets

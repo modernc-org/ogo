@@ -65,6 +65,14 @@ shipped section tells a reader on that version that they have behaviour they do 
   was refused. It is nil now wherever nil is, through any number of
   parentheses. In every release (v0.50.0 and v1.0.0-rc.5 checked). Found by
   dom135's sweep of a declaration's nil.
+- **A variable of a defined slice type, or of an alias of one, declared with
+  the value nil**, `var r L = nil` for a `type L []int`, alone, in a list or a
+  group, and the package list `var x, y L = nil, nil` (and `var x, y []int =
+  nil, nil` written out), was C neither C compiler builds ("the C compiler
+  refused the C ogo wrote for this program"): nil was written as the integer 0
+  where the slice's header goes. It is the nil slice, as `var r []int = nil`
+  alone is. In every release (v0.50.0 and v1.0.0-rc.5 checked). Found by
+  dom135, boombuler/barcode's aztec simplifyStates.
 - **A loud fault: a pointer to a literal of a struct written out holding an
   interface or a function**, `&struct{ e error }{}`, or `any`, or an interface
   written out, or `&struct{ f func(int) int }{add}`, was C naming a type nothing
