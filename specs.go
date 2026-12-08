@@ -2474,16 +2474,17 @@
 //	%c          the character an integer names, encoded as UTF-8
 //	%v          the value in its default form — what println would print, down to
 //	            "[1 2 3]" for a slice; a struct field by field, "{1 x}", and under
-//	            %+v with its fields' names, "{a:1 b:x}"; a pointer to a struct as
-//	            "&{1 x}", or "<nil>". Not a pointer to anything else, a func value
-//	            or an interface: fmt renders those differently from the built-in
-//	            println, and this does not render them yet. Except, as in fmt, a
-//	            value whose type has an Error() string or a String() string method,
-//	            which prints what that returns, Error() first; %s, %x, %X and %q do
-//	            the same, formatting that text as they format a string -- `%x` of a
-//	            Celsius whose String() is "warm" is 7761726d -- and a slice or an
-//	            array of such values prints each element so, "[warm cold]", where
-//	            println prints the values themselves
+//	            %+v with its fields' names, "{a:1 b:x}"; a pointer to a struct or
+//	            an array as "&{1 x}" or "&[1 2]", or "<nil>". Not a pointer to
+//	            anything else, a func value or an interface: fmt renders those
+//	            differently from the built-in println, and this does not render
+//	            them yet. Except, as in fmt, a value whose type has an Error()
+//	            string or a String() string method, which prints what that
+//	            returns, Error() first; %s, %x, %X and %q do the same,
+//	            formatting that text as they format a string -- `%x` of a
+//	            Celsius whose String() is "warm" is 7761726d -- and a slice or
+//	            an array of such values prints each element so, "[warm cold]",
+//	            where println prints the values themselves
 //	%T          the value's type, spelled as Go spells it: "main.Celsius" for a
 //	            type this package declares, "lib.Temp" for an imported one
 //	%%          a literal percent
@@ -2503,7 +2504,7 @@
 // as one text under %s, %x, %X and %q, as above. A field the verb does not suit --
 // a string under %d -- is refused where the call is written, where fmt writes its
 // complaint, `{1 %!d(string=a)}`, as a verb not suiting its argument is refused at
-// the top; and a pointer to a struct is printed under %v only.
+// the top; and a pointer to a struct or an array is printed under %v only.
 //
 // The hex dump takes fmt's flags, width and precision, as fmt lays them out: ' '
 // puts a space between the bytes, '#' writes 0x ahead of them -- ahead of each
