@@ -57,6 +57,15 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A wrong answer, silent: a package variable's literal holding an array a
+  call returns**, an element of a slice or a field of a struct, `var vecs =
+  []T{{"a", arr(1)}, {"b", arr(2)}}` or `var v = T{"a", arr(1), num(1)}` for a
+  `func arr(byte) [4]byte`, made each call twice: once in Go's order, and again
+  where the element was filled, so a call that counts or allocates did it twice
+  and out of order. Each call is made once now, in Go's order. In every
+  release (v0.50.0 and v1.0.0-rc.5 checked). Found by dom136: blake256's
+  compress tests, whose table of hex-decoded blocks took 960 bytes more than
+  Go's.
 - **A silent fault: nil in parentheses**, `(nil)`, was no nil to the compiler,
   so a slice, an interface or an error given one was written the integer 0. On
   the board `return (nil)` of a slice handed back a slice of length 1, of an

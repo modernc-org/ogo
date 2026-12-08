@@ -4168,7 +4168,7 @@ func (e *emitter) pkgInitAssign(target, srcName string, initExpr []int32) {
 	// in a call's argument is not the variable's storage.
 	_, _, wholeLit := e.soleCompositeLit(initExpr)
 	var fixups []litFixup
-	text, pro := e.pkgInitRender(func() {
+	text, pro, hoists := e.pkgInitRenderFrom(nil, func() {
 		if lit, ok := e.hugeFloatConstC(initExpr, ct); ok && typed {
 			e.emit(lit)
 			return
@@ -4201,7 +4201,7 @@ func (e *emitter) pkgInitAssign(target, srcName string, initExpr []int32) {
 	if len(fixups) != 0 {
 		var copies []string
 		okCopies := false
-		_, cpro := e.pkgInitRender(func() { copies, okCopies = e.litFixupCopies(target, fixups) })
+		_, cpro, _ := e.pkgInitRenderFrom(hoists, func() { copies, okCopies = e.litFixupCopies(target, fixups) })
 		if !okCopies {
 			return
 		}
@@ -4240,14 +4240,29 @@ func (e *emitter) pkgInitIfaceStore(target, srcName, iface string, initExpr []in
 // went nowhere, so an entry it left named a temporary no step declared: `var v =
 // mk()[1]` was `v = _ogo_t1[1];` with no _ogo_t1.
 func (e *emitter) pkgInitRender(emit func()) (text string, stmts []string) {
+	text, stmts, _ = e.pkgInitRenderFrom(nil, emit)
+	return text, stmts
+}
+
+// pkgInitRenderFrom is pkgInitRender starting from the temporaries hoists names
+// (nil: none) and answering those it ends with. A literal's values and its fixup
+// copies are two renders of one step: the copies read back what the values bound
+// for their order (bindLitValues, litFixupCopies), and rendered from no binding
+// they made each call again -- `var V = []U{{mk(1)}, {mk(2)}}` called mk(1)
+// twice, once into a temporary nothing read (dom136).
+func (e *emitter) pkgInitRenderFrom(hoists map[int32]string, emit func()) (text string, stmts []string, out map[int32]string) {
+	if hoists == nil {
+		hoists = map[int32]string{}
+	}
 	savedPro, savedHoists := e.prologue, e.hoistedArrayCalls
-	e.prologue, e.hoistedArrayCalls = nil, map[int32]string{}
+	e.prologue, e.hoistedArrayCalls = nil, hoists
 	text = e.captureC(emit)
 	for _, line := range e.prologue {
 		stmts = append(stmts, strings.TrimSuffix(line, "\n"))
 	}
+	out = e.hoistedArrayCalls
 	e.prologue, e.hoistedArrayCalls = savedPro, savedHoists
-	return text, stmts
+	return text, stmts, out
 }
 
 // astPos renders the source position an AST begins at, for a diagnostic reported
@@ -27995,7 +28010,7 @@ func (e *emitter) emitSliceLitVar(name, elem, cname string, lit Node, values []*
 		lead()
 		e.emit(decl + " " + backing + "[" + n + "]" + suffix + ";\n")
 		var fixups []litFixup
-		valsText, pro := e.pkgInitRender(func() {
+		valsText, pro, hoists := e.pkgInitRenderFrom(nil, func() {
 			defer e.bindLitValues(lit)()
 			fixups = e.captureLitFixups(func() { e.emitPositionalValues(values, elem) })
 		})
@@ -28005,7 +28020,7 @@ func (e *emitter) emitSliceLitVar(name, elem, cname string, lit Node, values []*
 		if len(fixups) != 0 {
 			var copies []string
 			okCopies := false
-			_, cpro := e.pkgInitRender(func() { copies, okCopies = e.litFixupCopies(tmp, fixups) })
+			_, cpro, _ := e.pkgInitRenderFrom(hoists, func() { copies, okCopies = e.litFixupCopies(tmp, fixups) })
 			if !okCopies {
 				return
 			}

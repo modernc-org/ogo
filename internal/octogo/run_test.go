@@ -29122,6 +29122,74 @@ func main() {
 		want: "2008\n0 0 true 0 true 0 0 true 3 0\n0 true 0 true\n",
 	},
 	{
+		// A package variable's literal holding an array a call returns, an
+		// element of a slice, a struct or a list's value: the calls bound to
+		// temporaries for their order were made again where the fixup copies
+		// fill the elements, every call twice (dom136's F1, blake256's
+		// compress tests' blockVecs; found/f1-pkg-lit-array-call-twice).
+		name: "a package literal's array a call returns, made once",
+		src: `var trace [48]byte
+var ntrace int
+
+func note(k byte) {
+	trace[ntrace] = k
+	ntrace++
+}
+
+func arr(k byte) [4]byte {
+	note(k)
+	return [4]byte{k, k, k, k}
+}
+
+func num(k int) int {
+	note(byte(k))
+	return k
+}
+
+type T struct {
+	name string
+	msg  [4]byte
+	n    int
+}
+
+type U struct {
+	msg [4]byte
+}
+
+type W struct {
+	u U
+	n int
+}
+
+var V1 = []T{{"a", arr(1), 1}, {"b", arr(2), 2}, {"c", arr(3), 3}}
+
+var V2 = []U{{arr(4)}, {arr(5)}}
+
+var V3 = []T{{"d", arr(6), num(7)}}
+
+var V4 = T{"e", arr(8), num(9)}
+
+var V5 = [][4]byte{arr(1), arr(2)}
+
+var V6 = []W{{U{arr(3)}, 1}, {U{arr(4)}, 2}}
+
+var V7 = []T{{"f", arr(5), 1}, {"g", [4]byte{9, 8, 7, 6}, num(6)}}
+
+var V8 = W{U{arr(7)}, num(8)}
+
+var V9, V10 = []U{{arr(9)}, {arr(1)}}, num(2)
+
+func main() {
+	for i := 0; i < ntrace; i++ {
+		print(trace[i])
+	}
+	println()
+	println(V1[2].msg[0], V2[1].msg[3], V3[0].n, V4.msg[2], V4.n, V5[1][0], V6[1].u.msg[0], V7[1].n, V7[1].msg[0], V8.u.msg[1], V8.n, V9[1].msg[2], V10)
+}
+`,
+		want: "12345678912345678912\n3 5 7 8 9 2 4 6 9 7 8 1 2\n",
+	},
+	{
 		// The value a range clause declares over a defined slice or array type
 		// of pointers, handed on as a pointer: its element was read off the
 		// written type alone, which a defined type's is not, and `f(s)` said
