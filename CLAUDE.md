@@ -665,6 +665,15 @@ silent fault puts the count back to 0. Each round's account is in
   dom127's fix; 76e8452; a call of a method's function value of several
   results; 81bf88e), one listed (a package array of slice literals past a
   cog's registers in the initialization, dom109's row) -- 0
+- dom136 (2026-12-08), a hardware wallet's signing core
+  (github.com/decred/dcrd's secp256k1, ecdsa, schnorr and blake256 ported
+  with their tests, the wallet software and the user's buttons on cogs),
+  the first round after dom135's silent one, on master 05ce9ad: silent (a
+  package variable's literal holding an array a call returns made each call
+  twice; 119babe), two false refusals listed (printf of a pointer to an
+  array or a slice under a verb but %v; a slice literal of elements a call
+  fills, nested in a package variable's literal, with no position), a
+  formatter shape listed (an import block left unsorted) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1530,7 +1539,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   (dom78). **A domain program's time on the board is every mutant's: it is
   measured before the mutants are drawn** (dom99). **A domain program's build
   time is every mutant's prebuild: one build is timed before the slot is asked
-  for.** (dom133, its prebuild six hours). **A domain program's twin is
+  for.** (dom133, its prebuild six hours).
+  **A build's time is asked of its first compile: one register past the cog's
+  480, and the build fell back to plainer C, 206 s where 73 s once the first
+  fitted.** (dom136, its first compile). **A domain program's twin is
   run as run.py runs it, at GOMAXPROCS=1, before the mutants are drawn: a race
   of the program's own shows there first** (dom107). **A domain program's twin
   is run under Go's race detector before the mutants are drawn: a race no
@@ -1539,7 +1551,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   interleave: its peak is the scheduler's, and no output.** (dom113). **A
   release of an arena asks what outlives it of what the walk made: a time
   holds a pointer to its Location, which Go's collector keeps alive.**
-  (dom131, the cell). **A
+  (dom131, the cell).
+  **An arena's high mark is an output: a call made twice that hands back the
+  same value prints nothing else wrong, and the mark stood 960 bytes over
+  Go's.** (dom136, blockVecs). **A
   runner's list is counted against the tests it is listed from: a pattern blind
   to gofmt's alignment of one-line functions left three unrun, in the twin as in
   the program.** (dom121, testlist.py). **A runner's list is read off the Go
@@ -2070,6 +2085,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   that mints: dom94 taught unminted the anonymous structs' and left the
   interfaces' and the function types', and `&struct{ e error }{}` named a
   typedef nothing declared.** (dom134, unminted; sweeps/embed-anon)
+  **What one render binds is read by the next render of the same step: a package
+  literal's values and the copies filling its arrays were two renders, the
+  second from no binding, and every call was made again.** (dom136,
+  pkgInitRenderFrom; found/f1-pkg-lit-array-call-twice)
 - **Where a statement renders a part of itself that Go evaluates conditionally,
   later, or repeatedly, that part is rendered inside emitOwnPrologue**; **a
   statement that renders parts of itself asks where each part's hoisted statements
