@@ -6198,6 +6198,24 @@ func main() {
 `,
 			want: "printf: %5v does not take a flag, a width or a precision yet",
 		},
+		{
+			// A slice or an array of slices is not printed yet, and the
+			// refusal said so with no position (dom137's P3, jsonparser's
+			// tests printing their paths).
+			name: "%v of a slice of slices",
+			src:  "var paths = [][]string{{\"a\"}, {\"b\", \"c\"}}\n\nfunc main() {\n\tprintf(\"%v\\n\", paths)\n}\n",
+			want: "main.ogo:4:17: printing a slice or array of []string is not supported yet",
+		},
+		{
+			name: "%v of an array of slices",
+			src:  "func main() {\n\tvar a [2][]int\n\tprintf(\"%v\\n\", a)\n}\n",
+			want: "main.ogo:3:17: printing a slice or array of []int is not supported yet",
+		},
+		{
+			name: "println of a slice of slices",
+			src:  "func main() {\n\tvar a [][]int\n\tprintln(a)\n}\n",
+			want: "main.ogo:3:10: printing a slice or array of []int is not supported yet",
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			fsys := fstest.MapFS{"main.ogo": &fstest.MapFile{Data: []byte(test.src)}}

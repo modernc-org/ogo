@@ -74,6 +74,10 @@ shipped section tells a reader on that version that they have behaviour they do 
   parameter, as in a declared function. In every release since function
   literals (v0.50.0 and v1.0.0-rc.5 checked). Found by dom137: jsonparser's
   tests, whose literals redeclare their results.
+- **printf or println of a slice or an array of slices**, `printf("%v",
+  paths)` of a `[][]string`, which is not printed yet, was refused with no
+  position ("printing a slice or array of []string is not supported yet"); it
+  says where. Found by dom137, jsonparser's tests.
 - **A wrong answer, silent: a package variable's literal holding an array a
   call returns**, an element of a slice or a field of a struct, `var vecs =
   []T{{"a", arr(1)}, {"b", arr(2)}}` or `var v = T{"a", arr(1), num(1)}` for a

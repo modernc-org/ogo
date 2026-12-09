@@ -49391,7 +49391,7 @@ func (e *emitter) emitPrintOne(newline bool, idx int, arg Node) {
 			return
 		}
 		if e.isSliceCType(ct) {
-			e.emitPrintSlice(newline, e.sliceElemFromCName(ct), func() { e.emitReplayArg(idx, arg) })
+			e.emitPrintSlice(newline, arg, e.sliceElemFromCName(ct), func() { e.emitReplayArg(idx, arg) })
 			return
 		}
 	}
@@ -49416,7 +49416,7 @@ func (e *emitter) emitPrintOne(newline bool, idx int, arg Node) {
 			}
 			return
 		}
-		e.emitPrintSlice(newline, a.elem, func() {
+		e.emitPrintSlice(newline, arg, a.elem, func() {
 			e.emit("(" + sliceCName(a.elem) + "){" + text + ", " + a.bound + ", " + a.bound + "}")
 		})
 	}
@@ -49624,10 +49624,12 @@ func (e *emitter) emitPrintAddress(newline bool, ct string, idx int, arg Node) {
 // emitPrintSlice emits a call to the ogo_print_slice_<T> / ogo_println_slice_<T>
 // helper for element type elem, with the slice-header argument written by emitArg.
 // The element must be scalar-printable (canPrintElem); anything else fails honestly
-// rather than emitting a wrong %d. The two forms are tracked apart so only the
-// helpers actually called are defined -- a print without a matching println must
-// not leave an unused ogo_println_slice_<T> behind.
-func (e *emitter) emitPrintSlice(newline bool, elem string, emitArg func()) {
+// rather than emitting a wrong %d, at arg, the argument printed: without it a
+// slice of slices, printf("%v", paths) of a [][]string, was refused with no
+// position (dom137's P3). The two forms are tracked apart so only the helpers
+// actually called are defined -- a print without a matching println must not
+// leave an unused ogo_println_slice_<T> behind.
+func (e *emitter) emitPrintSlice(newline bool, arg Node, elem string, emitArg func()) {
 	// A slice of ARRAYS, `[][2]int`, prints each row as an array prints, "[[1 2]
 	// [3 4]]" (printArrayC). It was "printing a slice or array of [2]int is not
 	// supported yet".
@@ -49635,7 +49637,7 @@ func (e *emitter) emitPrintSlice(newline bool, elem string, emitArg func()) {
 		s, i := e.newTmp(), e.newTmp()
 		code, why := e.printArrayC(s+".ptr["+i+"]", a, true, "0")
 		if why != "" {
-			e.fail("printing a slice of %s is not supported yet: %s", e.goTypeName(elem), why)
+			e.failAt(arg.ast, "printing a slice of %s is not supported yet: %s", e.goTypeName(elem), why)
 			return
 		}
 		e.needSlice(elem)
@@ -49651,7 +49653,7 @@ func (e *emitter) emitPrintSlice(newline bool, elem string, emitArg func()) {
 		return
 	}
 	if !e.canPrintElem(elem) {
-		e.fail("printing a slice or array of %s is not supported yet", e.goTypeName(elem))
+		e.failAt(arg.ast, "printing a slice or array of %s is not supported yet", e.goTypeName(elem))
 		return
 	}
 	if isFloatCType(e.underlyingCType(elem)) {
