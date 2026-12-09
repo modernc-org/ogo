@@ -674,6 +674,17 @@ silent fault puts the count back to 0. Each round's account is in
   array or a slice under a verb but %v; a slice literal of elements a call
   fills, nested in a package variable's literal, with no position), a
   formatter shape listed (an import block left unsorted) -- 0
+- dom137 (2026-12-09), a smart infusion pump's drug library and orders
+  (github.com/buger/jsonparser and Go 1.27's encoding/json scanner ported
+  with their tests, the pharmacy's server and the syringe's motor on
+  cogs), the first round after dom136's silent one, on master c416791:
+  silent (a function literal's body checked in a block below its
+  parameters and results, so := over one declared a second variable, and
+  Go's rejects of it built; b353db6), a refusal with no position fixed
+  (printing a slice of slices; a07cf91), two false refusals listed (a
+  method called through an interface taken to keep its receiver; what any
+  implementation keeps of an argument taken to be kept by every call
+  through the interface) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1603,7 +1614,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   asked what the twin rewrites: printf is fmt.Printf there, and Go's line read
   as another.** (dom129, rejwhy.sh). **A mutant's DIFF where one cog panics
   while another prints is asked of Go's own twin at GOMAXPROCS above 1: where
-  Go's output varies too, the order is the scheduler's.** (dom130). **A
+  Go's output varies too, the order is the scheduler's.** (dom130).
+  **A mutant's hang is compared up to where it hangs: the host built unbuffered
+  printed Go's 190 lines before the deadlock, which the shim's buffer had lost
+  at the timeout.** (dom137, m0083). **A
   probe script runs bare as all.sh runs it: every argument has a default, and
   nothing it writes lands where it is run** (dom87). **A board check that stops at
   a panic reads what came before it, or the board pins none of it.** **A harness
@@ -1647,6 +1661,9 @@ section. A new finding goes there; the rule it leaves goes here too.
   **What Go's compiler copies is asked of it, `-gcflags=-m`, not remembered**
   (`range []byte(s)`). **What Go zeroes in place is zeroed in place: a temporary
   of the zero value costs its size where Go pays nothing** (dom98).
+  **A harness's rewrite is asked what Go's compiler pays where it rewrites:
+  string(b) compared copies nothing in gc, and boxargs' copy of each took 40 KB
+  of the Hub RAM a port had no room for.** (dom137, build/probes/tools/boxargs).
 - **A REVIEW IS A PROBE FROM OUTSIDE THE SWEEPS**. **A review's claim about the
   compiler is probed before it is answered: a note it read may be months behind the
   code.** **A note calling a row "by design" is checked against specs.go before it
@@ -1830,6 +1847,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   and an alias of a predeclared type is that type** (dom87). **A
   builtin that prints is asked of its arguments what each of its siblings asks:
   printf's took what println's refused** (dom88).
+  **A scope one form of function is checked in is asked of every form: a
+  declared function's parameters were of its body's block and a literal's a
+  block above it, so := at the literal's top declared a second variable over a
+  parameter.** (dom137, checkFuncLiterals; found/f1-lit-param-scope).
 - **A question a walk answers is answered by the walk wherever it is asked: a field
   asked one step away read only the written type, and a table of test cases has
   none** (dom97, sweeps/anon-fields). **A walk that types a literal's variable
