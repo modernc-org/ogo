@@ -36,6 +36,13 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Behaviour changes
 
+- **A function literal's parameter or named result declared again at the top of
+  its body is refused, as Go refuses it**: `func(n int) int { n := 5; return n
+  }` ("no new variables on left side of :="), `var n int`, `const n = 4`, `type
+  n int` and `var s = ...` of a result `s` ("n redeclared in this block"), in a
+  literal in a function, at package level, or behind `go` or `defer`, built
+  where Go rejects them, five of them for the target with no word. A declared
+  function's were refused already. Found by dom137.
 - **nil in parentheses is refused where Go refuses nil**: `var a [2]int =
   (nil)`, `var s S = (nil)` of a struct type and `(nil) == (nil)` built, three
   programs Go rejects; they are refused in Go's words, as a bare nil is. And
@@ -57,6 +64,16 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A wrong answer, silent: a function literal's parameter or named result
+  assigned by `:=`**, `n, m := two(n)` at the top of `func(n int) int { ... }`,
+  declared a second n where Go assigns the parameter: the target's compiler took
+  the new variable over the parameter in silence, so a pointer taken to the
+  parameter before it read the old value (304 on the board where Go prints
+  3104), and of a named result, `s, k := two(n)` with a bare return, the C
+  neither C compiler builds, or "declared and not used: s". It is the
+  parameter, as in a declared function. In every release since function
+  literals (v0.50.0 and v1.0.0-rc.5 checked). Found by dom137: jsonparser's
+  tests, whose literals redeclare their results.
 - **A wrong answer, silent: a package variable's literal holding an array a
   call returns**, an element of a slice or a field of a struct, `var vecs =
   []T{{"a", arr(1)}, {"b", arr(2)}}` or `var v = T{"a", arr(1), num(1)}` for a

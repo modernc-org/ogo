@@ -29190,6 +29190,90 @@ func main() {
 		want: "12345678912345678912\n3 5 7 8 9 2 4 6 9 7 8 1 2\n",
 	},
 	{
+		// A function literal's parameters and named results are of its body's
+		// outermost block: `n, m := two(n)` there assigns the parameter n and
+		// declares m, as in a declared function. The literal's body was
+		// checked in a block below them, so := declared a second n, which the
+		// target's compiler took over the parameter in silence and a pointer
+		// to the parameter read the first (dom137's F1, 304 for Go's 3104 on
+		// the board; found/f1-lit-param-scope).
+		name: "a literal's parameter assigned by :=, one variable",
+		src: `func two(n int) (int, int) { return n * 10, n + 1 }
+
+var fv = func(n int) (s int) {
+	s, m := two(n)
+	s += m
+	return
+}
+
+func main() {
+	a := func(n int) int {
+		p := &n
+		n, m := two(n)
+		n++
+		return *p*100 + m
+	}
+	b := func(n int) (s, m int) {
+		s, k := two(n)
+		m = k * 2
+		return
+	}
+	c := func(n int) int {
+		{
+			n := 5
+			n++
+		}
+		q := &n
+		if n, m := two(n); m > 0 {
+			*q += n
+		}
+		return n
+	}
+	d := func(n int) (r int) {
+		defer func(p *int) { *p += 1000 }(&r)
+		r, k := n*2, n+1
+		return r + k
+	}
+	x, y := b(3)
+	println(a(3), x, y, c(3), fv(3), d(3))
+}
+`,
+		want: "3104 30 8 33 34 1010\n",
+	},
+	{
+		// The same in a go statement's literal and a deferred one, each lowered
+		// apart from a called literal: master built both for the target with
+		// no word, 334 and 445 on the board for Go's 3034 and 4045 (dom137's
+		// F1 row, m-go-literal and n-defer-literal).
+		name: "a go statement's and a deferred literal's parameter assigned by :=",
+		src: `func two(n int) (int, int) { return n * 10, n + 1 }
+
+var out int
+
+func deferred() {
+	defer func(n int) {
+		p := &n
+		n, m := two(n)
+		out = *p*100 + n + m
+	}(4)
+	out = 1
+}
+
+func main() {
+	done := make(chan int)
+	go func(n int, c chan int) {
+		p := &n
+		n, m := two(n)
+		c <- *p*100 + n + m
+	}(3, done)
+	println(<-done)
+	deferred()
+	println(out)
+}
+`,
+		want: "3034\n4045\n",
+	},
+	{
 		// The value a range clause declares over a defined slice or array type
 		// of pointers, handed on as a pointer: its element was read off the
 		// written type alone, which a defined type's is not, and `f(s)` said

@@ -1,0 +1,61 @@
+// A function literal's parameters and named results are of its body's
+// outermost block, as a declared function's are: a declaration there of one
+// of their names is a redeclaration, and `:=` declares only what is new
+// (dom137's F1: the body was checked in a block of its own below them).
+
+func two(n int) (int, int) { return n * 10, n + 1 }
+
+var fv = func(n int) int {
+	// ERROR "no new variables on left side of :="
+	n := 2
+	return n
+}
+
+func run() {
+	a := func(n int) int {
+		// ERROR "no new variables on left side of :="
+		n := 5
+		return n
+	}
+	b := func(n int) int {
+		// ERROR "n redeclared in this block"
+		var n int = 7
+		return n
+	}
+	c := func(n int) (s int) {
+		// ERROR "s redeclared in this block"
+		var s = n * 2
+		return s
+	}
+	d := func(n int) (x, y int) {
+		// ERROR "no new variables on left side of :="
+		x, y := two(n)
+		return x, y
+	}
+	e := func(n int) int {
+		// ERROR "n redeclared in this block"
+		const n = 4
+		return n
+	}
+	f := func(n int) int {
+		// ERROR "n redeclared in this block"
+		type n int
+		return 1
+	}
+	_, _, _, _, _, _ = a, b, c, d, e, f
+	go func(n int) {
+		// ERROR "no new variables on left side of :="
+		n := 1
+		_ = n
+	}(1)
+	defer func(n int) {
+		// ERROR "no new variables on left side of :="
+		n := 1
+		_ = n
+	}(1)
+}
+
+func main() {
+	println(fv(1))
+	run()
+}

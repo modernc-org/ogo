@@ -11579,7 +11579,13 @@ func (f *File) checkFuncLiterals(s *Scope, n Node) {
 		f.loopDepth, f.switchDepth, f.selectDepth = 0, 0, 0
 		f.scanGotoLabels(body.ast)
 		litResults := f.flattenResults(ls, sig)
-		f.checkBlock(ls.child(), litResults, body)
+		// The body's outermost block is the parameters' and the results', as a
+		// declared function's is (checkFuncBody's fs): checked in a block of its
+		// own below them, `n, m := two(n)` declared a second n where Go assigns
+		// the parameter, the target's compiler took it over the parameter in
+		// silence, and `n := 5` and `var n int` built where Go refuses them
+		// (dom137's F1).
+		f.checkBlock(ls, litResults, body)
 		// A literal with results ends in a terminating statement, as a declared
 		// function does: `func(n int) int { if n > 0 { return 1 } }` was taken, and
 		// its C fell off the end with whatever the result register held.

@@ -1,0 +1,38 @@
+// COMPILE
+// A function literal's parameters and named results are of its body's
+// outermost block, as a declared function's are: `:=` there assigns the one of
+// them it names and declares only what is new, and an inner block shadows them
+// (dom137's F1).
+
+func two(n int) (int, int) { return n * 10, n + 1 }
+
+var fv = func(n int) (s int) {
+	s, m := two(n)
+	s += m
+	return
+}
+
+func main() {
+	a := func(n int) int {
+		p := &n
+		n, m := two(n)
+		return *p + m
+	}
+	b := func(n int) (s, m int) {
+		s, k := two(n)
+		m = k
+		return
+	}
+	c := func(n int) int {
+		{
+			n := 5
+			_ = n
+		}
+		if n, m := two(n); m > 0 {
+			return n
+		}
+		return n
+	}
+	x, y := b(3)
+	println(a(3), x, y, c(3), fv(3))
+}
