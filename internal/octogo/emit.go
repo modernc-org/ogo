@@ -19556,6 +19556,7 @@ func (e *emitter) summaryElemOK(ta []int32) bool {
 // **lib.E:`, read off the case's expression as caseTypeC reads it -- which mints
 // an interface written out.
 func (e *emitter) summaryCaseCType(ex Node) (string, bool) {
+	ex = Node{sym: Expression, ast: e.unparenExpr(ex.ast)} // `case (*T):`, as caseTypeC
 	nodes := slices.Collect(it(ex.ast))
 	for len(nodes) == 1 && (nodes[0].sym == Expression || nodes[0].sym == SimpleExpr || nodes[0].sym == Term) {
 		nodes = slices.Collect(it(nodes[0].ast))
@@ -38793,6 +38794,9 @@ func sameArrDim(a, b arrDim) bool {
 }
 
 func (e *emitter) caseTypeC(ex Node) (concrete string, isNil, ok bool) {
+	// `case (*T):` is `case *T:`, as the checker reads it: unread, a case it
+	// took was refused here with no position (dom138's P1).
+	ex = Node{sym: Expression, ast: e.unparenExpr(ex.ast)}
 	if e.isNilExpr(ex.ast) {
 		return "", true, true
 	}

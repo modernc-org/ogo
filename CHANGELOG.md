@@ -104,6 +104,11 @@ shipped section tells a reader on that version that they have behaviour they do 
   parameter, as in a declared function. In every release since function
   literals (v0.50.0 and v1.0.0-rc.5 checked). Found by dom137: jsonparser's
   tests, whose literals redeclare their results.
+- **A type switch case in parentheses**, `case (*T):` or `case ((*T)):`,
+  which the checker took, was refused with no position ("a type switch case
+  names a pointer type, an interface type, or nil"); it is the case it
+  encloses. An interface, a type written out or `*(T)` in parentheses are still
+  refused, at their line. Found by dom138, the row of a mutant's case.
 - **printf or println of a slice or an array of slices**, `printf("%v",
   paths)` of a `[][]string`, which is not printed yet, was refused with no
   position ("printing a slice or array of []string is not supported yet"); it

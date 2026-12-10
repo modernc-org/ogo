@@ -29274,6 +29274,55 @@ func main() {
 		want: "3034\n4045\n",
 	},
 	{
+		// A type switch's case in parentheses, `case (*T):`, is the case it
+		// encloses, as the checker reads it: the emitter refused it with no
+		// position (dom138's P1; found/p1-tswitch-paren).
+		name: "a type switch case in parentheses",
+		src: `type I interface{ M() int }
+
+type T struct{ n int }
+
+func (t *T) M() int { return t.n }
+
+type V struct{ n int }
+
+func (v *V) M() int { return v.n + 1 }
+
+func which(x any) int {
+	switch x := x.(type) {
+	case (*T):
+		return x.n
+	case ((*V)):
+		return x.n + 100
+	case (*int):
+		return *x + 1000
+	case (**T):
+		return (*x).n + 3000
+	case (nil):
+		return -1
+	}
+	return 0
+}
+
+func both(x I) int {
+	switch x.(type) {
+	case (*T), *V:
+		return x.M()
+	}
+	return 0
+}
+
+func main() {
+	t := &T{7}
+	i := 5
+	s := "s"
+	println(which(t), which(&V{20}), which(&i), which(&t), which(nil), which(&s))
+	println(both(t), both(&V{1}), both(nil))
+}
+`,
+		want: "7 120 1005 3007 -1 0\n7 2 0\n",
+	},
+	{
 		// The value a range clause declares over a defined slice or array type
 		// of pointers, handed on as a pointer: its element was read off the
 		// written type alone, which a defined type's is not, and `f(s)` said
