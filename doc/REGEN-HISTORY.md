@@ -313,7 +313,10 @@ attempted this time.
 + N; }`, eight deep right and nine silent): a non-leaf function with nothing to
 save gets no frame and keeps its return address on the 8-level hardware stack
 while it calls. Not worked around; no generated program is known to reach it.
-Reported in flexprop#118.
+Reported in flexprop#118. (Reached and worked around 2026-12-10: dom138's
+recursion through interface thunks, a call of the method and a return, held a
+level every round; internal/build/hwstack.go gives the program's functions that
+need one a frame, and doc/frameless-calls-nine-deep.c is the reproducer.)
 
 **Backend regenerated 2026-09-21 at spin2cpp `v7.7.3`, and the carried diff is
 gone** — `eb263961`, the tag flexprop's master points at, inside flexprop

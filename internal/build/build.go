@@ -260,18 +260,49 @@ const stackCheckRounds = 4
 // names, the program's names of the C's functions (octogo.Report.Funcs), says, and
 // a goroutine by its go statement in gos (octogo.Report.Goroutines).
 func compileSized(c []byte, plainer []func() ([]byte, error), variants emitVariants, names, gos map[string]string, cFile, out, inc, keepC string, allowWarnings, stackAsked bool, stdout, stderr io.Writer) (int, error) {
-	if code, err := compileMarked(c, plainer, cFile, out, inc, keepC, allowWarnings, stdout, stderr); err != nil {
+	listingFile := strings.TrimSuffix(out, filepath.Ext(out)) + ".p2asm"
+	// compile is compileMarked, compiled again with a frame given to each function
+	// the listing says needs one for the cog's hardware stack (hwFrames) until it
+	// says of none: built is the C compiled, needs what its listing says, and
+	// listed false where the backend wrote no listing. A frame given is kept for
+	// every compile after.
+	var framed []string
+	compile := func(c []byte, plainer []func() ([]byte, error)) (built []byte, needs stackNeeds, listed bool, code int, err error) {
+		for round := 0; ; round++ {
+			if code, err := compileMarked(withFrames(c, framed), framedPlainer(plainer, framed), cFile, out, inc, keepC, allowWarnings, stdout, stderr); err != nil {
+				return nil, needs, false, code, err
+			}
+			if built, err = os.ReadFile(cFile); err != nil {
+				return nil, needs, false, 1, err
+			}
+			listing, err := os.ReadFile(listingFile)
+			if err != nil {
+				return built, needs, false, 0, nil
+			}
+			needs = readStackNeeds(listing, built)
+			if len(needs.frames) == 0 {
+				return built, needs, true, 0, nil
+			}
+			for _, f := range needs.frames {
+				if slices.Contains(framed, f) {
+					os.Remove(out)
+					return nil, needs, false, 1, fmt.Errorf("ogo: internal error: %s was given a frame for the cog's hardware stack, and the backend's listing has it without one", f)
+				}
+			}
+			if round == hwFrameRounds {
+				os.Remove(out)
+				return nil, needs, false, 1, fmt.Errorf("ogo: internal error: the frames the cog's hardware stack needs are not all given after %d compiles: %s", round+1, strings.Join(needs.frames, ", "))
+			}
+			framed = union(framed, needs.frames)
+		}
+	}
+	built, needs, listed, code, err := compile(c, plainer)
+	if err != nil {
 		return code, err
 	}
-	built, err := os.ReadFile(cFile)
-	if err != nil {
-		return 1, err
-	}
-	listing, err := os.ReadFile(strings.TrimSuffix(out, filepath.Ext(out)) + ".p2asm")
-	if err != nil {
+	if !listed {
 		return 0, nil // nothing to read the stacks off: the build stands as it is
 	}
-	needs := readStackNeeds(listing, built)
 	if !stackAsked && !needs.goKnown {
 		// A recursion has no depth the listing can bound, and the default slot
 		// was a guess the fence checked only as the goroutine ended -- after it
@@ -301,16 +332,13 @@ func compileSized(c []byte, plainer []func() ([]byte, error), variants emitVaria
 			if margins != nil {
 				checked, checkedPlainer = octogo.WithStackMargins(checked, margins, reserve), withStackMargins(checkedPlainer, margins, reserve)
 			}
-			if code, err := compileMarked(checked, checkedPlainer, cFile, out, inc, keepC, allowWarnings, stdout, stderr); err != nil {
+			if built, needs, listed, code, err = compile(checked, checkedPlainer); err != nil {
 				return code, err
 			}
-			if built, err = os.ReadFile(cFile); err != nil {
-				return 1, err
+			if !listed {
+				return 1, fmt.Errorf("ogo: the backend wrote no listing of %s", out)
 			}
-			if listing, err = os.ReadFile(strings.TrimSuffix(out, filepath.Ext(out)) + ".p2asm"); err != nil {
-				return 1, err
-			}
-			needs, plainer = readStackNeeds(listing, built), checkedPlainer
+			plainer = checkedPlainer
 			written, wroteReserve := octogo.StackMargins(built)
 			covered := needs.reserve <= wroteReserve
 			for fn, m := range needs.margins {
@@ -391,7 +419,7 @@ func compileSized(c []byte, plainer []func() ([]byte, error), variants emitVaria
 					return octogo.WithGoSlots(p, longs), nil
 				}
 			}
-			if code, err := compileMarked(octogo.WithGoSlots(built, longs), restacked, cFile, out, inc, keepC, allowWarnings, stdout, stderr); err != nil {
+			if _, _, _, code, err := compile(octogo.WithGoSlots(built, longs), restacked); err != nil {
 				return code, err
 			}
 		}

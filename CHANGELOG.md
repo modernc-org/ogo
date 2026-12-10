@@ -64,6 +64,25 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A wrong answer, silent, on the board: a recursion through an interface
+  method, or a chain of methods called through interfaces**, `return
+  p.next.Depth(n-1) + 1` six deep through a `Walker`, returned to a call it had
+  left or printed nothing more, where the host was right. A call keeps its return
+  address in the cog's hardware stack, eight levels deep, and the target's C
+  compiler gives a function a frame, which moves the address to the hub, only
+  where it saves a register across a call, holds a variable on the stack or calls
+  itself by name. The function an interface's table holds for a method too big to
+  be inlined into it, a call of the method and a return, has none: a recursion
+  through the interface held a level every round, and a chain of ten such methods
+  behind interfaces of their own, no recursion at all, ran past the eight too. The
+  build reads how deep the stack goes off the backend's listing and gives a frame
+  to each of the program's functions that needs one: every one on a recursion, and
+  those nearest main or a goroutine on a chain past eight levels. Such a frame
+  takes 28 bytes of the stack while its function runs: a goroutine that recurses
+  through an interface method on a `--gostack` sized to the old need may run
+  short, which its stack check says. In every release since interfaces (v0.50.0
+  and v1.0.0-rc.5 checked on the board). Found by dom138: text/template/parse's
+  Copy and String, through the Node interface.
 - **A wrong answer, silent: a function literal's parameter or named result
   assigned by `:=`**, `n, m := two(n)` at the top of `func(n int) int { ... }`,
   declared a second n where Go assigns the parameter: the target's compiler took

@@ -120,6 +120,7 @@ var (
 	stackAdd    = regexp.MustCompile(`^\s*add\s+ptra, ##?(-?\d+)`)
 	stackPush   = regexp.MustCompile(`^\s*call\s+#pushregs_\s*$`)
 	stackCall   = regexp.MustCompile(`^\s*(?:if_\w+\s+)?(?:call|jmp)\s+#(_\w+)`)
+	stackHelper = regexp.MustCompile(`^\s*(?:if_\w+\s+)?(?:call|callpa|callpb)\s+#(\w+)`)
 	stackICall  = regexp.MustCompile(`^\s*(?:if_\w+\s+)?(?:call|calla|callb)\s+[^#\s]`)
 	stackAddr   = regexp.MustCompile(`@(_\w+)`)
 	stackRead   = regexp.MustCompile(`^\s*mov\s+\w+, ptra\s*$`)
@@ -137,6 +138,10 @@ type stackFunc struct {
 	scratch  bool // formats into the memory past ptra
 	calls    []string
 	indirect int // calls through a register
+	// helper is a call of a routine of the backend's that is no function of
+	// the listing's, a division's, which takes a level of the cog's hardware
+	// stack while it runs (hwFrames).
+	helper bool
 }
 
 // goNeed is what one go statement's goroutine needs: the longs of its stack, -1
@@ -191,6 +196,12 @@ type stackNeeds struct {
 	// recMain and recGo are the recursions main's cog and the goroutines reach that
 	// no check covers, by the C names of the functions to check.
 	recMain, recGo []string
+	// frames are the functions the C is to give a frame, by the names the C
+	// gives them, for the cog's hardware stack to hold what each call keeps
+	// there (hwFrames); hwDepth is the deepest that stack goes, by the listing's
+	// name of where it starts, with them.
+	frames  []string
+	hwDepth map[string]int
 }
 
 // readStackNeeds reads a program's stack needs off the listing the backend wrote
@@ -253,6 +264,9 @@ func readStackNeeds(listing, c []byte) (r stackNeeds) {
 			}
 		case labels[m[1]+"_ret"]:
 			cur.calls = append(cur.calls, m[1])
+		}
+		if m := stackHelper.FindStringSubmatch(l); m != nil && !labels[m[1]+"_ret"] && m[1] != "pushregs_" && m[1] != "popregs_" {
+			cur.helper = true
 		}
 	}
 
@@ -526,6 +540,7 @@ func readStackNeeds(listing, c []byte) (r stackNeeds) {
 	}
 	r.recMain = uncovered([]string{"_main"})
 	r.recGo = uncovered(tramps)
+	r.frames, r.hwDepth = hwFrames(names, fns, succ, g, isOwn, panicFn, append([]string{"_main"}, tramps...))
 	return r
 }
 
@@ -543,6 +558,9 @@ type stackGraph struct {
 	// for none.
 	recursion map[string]bool
 	recurses  func(string) string
+	// known is each function's component over the calls known to be made,
+	// every call but a wide one.
+	known map[string]int
 }
 
 // stackGraphOf is the stacks the functions names, of the listing fns, need, by the
@@ -708,7 +726,7 @@ func stackGraphOf(names []string, fns map[string]*stackFunc, succ map[string][]s
 		return v
 	}
 
-	return stackGraph{all: all, direct: direct, members: members, recursive: recursive, need: need, recursion: recursion, recurses: recurses}
+	return stackGraph{all: all, direct: direct, members: members, recursive: recursive, need: need, recursion: recursion, recurses: recurses, known: known}
 }
 
 // stackCName is the name the C gives the function the listing names n: without the
