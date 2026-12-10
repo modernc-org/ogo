@@ -60,47 +60,51 @@ A ROUND is a new domain program written as Go (A DOMAIN PROGRAM IS A PROBE), its
 mutants -- about 400 -- against Go on the host and on the board, and a board
 sweep of any fuzzer part changed since the round before. A round is CLEAN when it
 finds no silent fault: no wrong output, on the host or the board, and no program
-Go rejects accepted. A refusal of valid Go is a gap, fixed or listed, not a
-fault. A release candidate follows three clean rounds in a row; a round with a
-silent fault puts the count back to 0. Each round's account is in
-`doc/LESSONS.md`, its count here:
+Go rejects accepted. A SILENT fault is one the compiler gives no sign of: the
+program builds and prints otherwise than Go does, or a program Go rejects
+builds. A loud fault, a crash or a refusal the user sees, is fixed but fails no
+round, and a refusal of valid Go is a gap, fixed or listed, not a fault. A
+release candidate follows three clean rounds in a row; a round that finds a
+silent fault FAILED, and puts the count back to 0 (until 2026-12-10 the records
+called such a round "silent", after its fault, which read as "nothing found").
+Each round's account is in `doc/LESSONS.md`, its count here:
 
-- dom61 (2026-10-24), a measurement chain over float64: silent (float64 folds
-  and call order, a typed float constant's rounding) -- 0
+- dom61 (2026-10-24), a measurement chain over float64: failed: a silent fault
+  (float64 folds and call order, a typed float constant's rounding) -- 0
 - dom62 (2026-10-24), an expression calculator: clean -- 1
 - dom63 (2026-10-25), linear algebra over float64: clean, one refusal (the row
   swap through pointers) -- 2
-- dom64 (2026-10-25), motor control in float32: silent (a float32 compound
-  constant computed in doubles on the host) -- 0
+- dom64 (2026-10-25), motor control in float32: failed: a silent fault (a
+  float32 compound constant computed in doubles on the host) -- 0
 - dom65 (2026-10-25), a firmware update path over Intel HEX: clean -- 1
-- dom66 (2026-10-25), text on a character display: silent (%q wrote a rune that
-  does not print as it stood) -- 0
+- dom66 (2026-10-25), text on a character display: failed: a silent fault (%q
+  wrote a rune that does not print as it stood) -- 0
 - dom67 (2026-10-25), a vacuum system's PLC: clean, one false refusal fixed (an
   inner block's slice holding a view of an outer block's storage) -- 1
 - dom68 (2026-10-26), a G-code interpreter and motion planner: clean -- 2
-- dom69 (2026-10-26), settings in NOR flash: silent (the lifetime summaries: a
-  bare return handed back nothing, and a callee's store through a local's address
-  was not the local's), one false refusal fixed (a call's error beside a view of a
-  local buffer) -- 0
-- dom70 (2026-10-26), a CAN network: silent (an array of structs holding an array,
-  a literal's field, copied as one element) -- 0
-- dom71 (2026-10-26), a sealed telemetry link (SHA-256, HKDF, ChaCha20-Poly1305):
-  silent (a goto back's declarations kept from the first pass; a deferred call's
-  change to a named result lost after a forwarded call), three false refusals
-  fixed (a parameter given a view of the body's local, an error beside a view
-  through a field, an interface and a forwarded call), one listed (an if's local
-  kept by a parameter) -- 0
-- dom72 (2026-10-26), an SD card's FAT16 file system under a data logger: silent
-  (a string a Builder over a local array hands out, and the Builder itself held in
-  a field, kept past the frame), two false refusals fixed (a store through a name
-  that holds a pointer), two loud C refusals fixed (a by-value struct named like a
-  member, on the board; an array of Builders), one listed (a callee keeping a
-  string field beside a buffer) -- 0
+- dom69 (2026-10-26), settings in NOR flash: failed: a silent fault (the
+  lifetime summaries: a bare return handed back nothing, and a callee's store
+  through a local's address was not the local's), one false refusal fixed (a
+  call's error beside a view of a local buffer) -- 0
+- dom70 (2026-10-26), a CAN network: failed: a silent fault (an array of structs
+  holding an array, a literal's field, copied as one element) -- 0
+- dom71 (2026-10-26), a sealed telemetry link (SHA-256, HKDF,
+  ChaCha20-Poly1305): failed: a silent fault (a goto back's declarations kept
+  from the first pass; a deferred call's change to a named result lost after a
+  forwarded call), three false refusals fixed (a parameter given a view of the
+  body's local, an error beside a view through a field, an interface and a
+  forwarded call), one listed (an if's local kept by a parameter) -- 0
+- dom72 (2026-10-26), an SD card's FAT16 file system under a data logger:
+  failed: a silent fault (a string a Builder over a local array hands out, and
+  the Builder itself held in a field, kept past the frame), two false refusals
+  fixed (a store through a name that holds a pointer), two loud C refusals fixed
+  (a by-value struct named like a member, on the board; an array of Builders),
+  one listed (a callee keeping a string field beside a buffer) -- 0
 - dom73 (2026-10-27), the network side of a sensor node (ARP, IPv4 fragments,
-  DHCP, DNS, TCP over a cable that loses frames): silent (a slice of a struct's
-  array of a defined array type typed by its extents, `%T` of it wrong), two false
-  refusals fixed (a callee's spread into append taken to keep the slice; copy
-  between the two typings) -- 0
+  DHCP, DNS, TCP over a cable that loses frames): failed: a silent fault (a
+  slice of a struct's array of a defined array type typed by its extents, `%T`
+  of it wrong), two false refusals fixed (a callee's spread into append taken to
+  keep the slice; copy between the two typings) -- 0
 - dom74 (2026-10-27), a polyphonic synthesizer (a MIDI track, six voices, a DAC
   cog): clean, one loud fault fixed (the lifetime summaries' walk through the calls
   a rebound buffer holds never ended) -- 1
@@ -116,21 +120,22 @@ silent fault puts the count back to 0. Each round's account is in
   0 of 3, and its two weeks in public from its release
 - dom77 (2026-10-27), a sensor node's messages in protobuf's wire format
   (protowire and encoding/base64 ported, a producer cog framing batches onto
-  base64 lines): silent (a callee's view of a view of its parameter kept past the
-  frame; what a call hands back holds, asked nowhere it is bound), one false
-  refusal fixed (a []byte's contents held to a holder's marks), a loud fault
-  fixed (a slice of slices of pointers named a typedef nobody declared, and two
-  element types were one C name), two
-  listed (a store two pointers past a receiver; a slice literal's backing dated
-  to the inner block it is read in) -- 0
+  base64 lines): failed: a silent fault (a callee's view of a view of its
+  parameter kept past the frame; what a call hands back holds, asked nowhere it
+  is bound), one false refusal fixed (a []byte's contents held to a holder's
+  marks), a loud fault fixed (a slice of slices of pointers named a typedef
+  nobody declared, and two element types were one C name), two listed (a store
+  two pointers past a receiver; a slice literal's backing dated to the inner
+  block it is read in) -- 0
 - dom78 (2026-10-28), a scheduler on a real-time clock (Go 1.20's time calendar,
-  Format, Parse and Duration, sort and container/heap ported, cron specs, a clock
-  cog): silent (a typed integer constant computed through a float, written as C
-  doubles; what a method hands back of its receiver's holdings, unasked in a
-  callee's summary; the backend's copy of a struct argument, never given back by
-  a function with no frame, fixed in the backend and all five regenerated; a
-  struct embedding an array type, its member taken for no array), one false
-  refusal fixed (a Swap of a local slice's elements, dom77's sort) -- 0
+  Format, Parse and Duration, sort and container/heap ported, cron specs, a
+  clock cog): failed: a silent fault (a typed integer constant computed through
+  a float, written as C doubles; what a method hands back of its receiver's
+  holdings, unasked in a callee's summary; the backend's copy of a struct
+  argument, never given back by a function with no frame, fixed in the backend
+  and all five regenerated; a struct embedding an array type, its member taken
+  for no array), one false refusal fixed (a Swap of a local slice's elements,
+  dom77's sort) -- 0
 - **v1.0.0-rc.2** (2026-10-28), tagged after dom78 on its fixes: rounds against
   it count from 0 of 3, and its two weeks in public from its release
 - dom79 (2026-10-28), signed firmware updates (Ed25519 over ref10, SHA-512, an
@@ -140,15 +145,16 @@ silent fault puts the count back to 0. Each round's account is in
   FFTPACK, windows and stat over float64, a sampling cog), the second round
   against rc.2: clean, two false refusals fixed (len of a package array declared
   below; a value list of package arrays and slices) -- 2
-- dom81 (2026-10-29), an instrument panel's display (x/image's vector rasterizer,
-  math/fixed, font and basicfont, image/draw's DrawMask and Floyd-Steinberg, an
-  ST7789 cog), the third round against rc.2: silent (the backend's compound
-  assignment of a row's element, whose index holds a call, loaded nothing; a
-  goroutine's last byte lost at the program's end), two loud faults fixed (a
-  comma-ok assertion declaring the name it asserts; a struct parameter's address in
-  an interface), two false refusals fixed (a struct literal's methods chained; a
-  parameter named like a package function), two listed (a comma-ok assertion in a
-  for clause's init; a parenthesised element type) -- 0
+- dom81 (2026-10-29), an instrument panel's display (x/image's vector
+  rasterizer, math/fixed, font and basicfont, image/draw's DrawMask and
+  Floyd-Steinberg, an ST7789 cog), the third round against rc.2: failed: a
+  silent fault (the backend's compound assignment of a row's element, whose
+  index holds a call, loaded nothing; a goroutine's last byte lost at the
+  program's end), two loud faults fixed (a comma-ok assertion declaring the name
+  it asserts; a struct parameter's address in an interface), two false refusals
+  fixed (a struct literal's methods chained; a parameter named like a package
+  function), two listed (a comma-ok assertion in a for clause's init; a
+  parenthesised element type) -- 0
 - **v1.0.0-rc.3** (2026-10-29), tagged after dom81 on its fixes, with `ogo run -9`
   (the user's call: in before v1.0.0): rounds against it count from 0 of 3, and its
   two weeks in public from its release
@@ -157,30 +163,33 @@ silent fault puts the count back to 0. Each round's account is in
   line that spoils frames), the first round against rc.3: clean, one false refusal
   fixed (an empty slice literal handed back), two listed (a string conversion bound
   to a local; a parenthesised element type in an array type) -- 1
-- dom83 (2026-10-29), QR codes on an instrument's labels (rsc.io/qr's gf256, coding
-  and PNG writer ported, a scanner's read-back, a label printer cog), the second
-  round against rc.3: silent (a typed constant's method's result typed by nothing,
-  so Go's rejects of it built; what a method hands back of a receiver in a
-  parameter's contents, and a Builder in a struct, unasked in a callee's summary),
-  one loud fault fixed (a chain past a constant's method), one listed (a method's
-  slice through a pointer to a local taken for the local's) -- 0
-- dom84 (2026-10-29), an environmental station's sensors (periph.io's physic units,
-  I2C, mmr, 1-Wire and the bmxx80, ina219, mcp9808 and ds18b20 drivers with their
-  tests, a bus cog modelling the chips), against master on dom83's fixes: silent (a
-  slice of a call's string taken for a slice, so Go's rejects of it built; the
-  address of a string's byte), one loud fault fixed (an interface method through a
-  field, an element or a call's result given no parameter types) -- 0
+- dom83 (2026-10-29), QR codes on an instrument's labels (rsc.io/qr's gf256,
+  coding and PNG writer ported, a scanner's read-back, a label printer cog), the
+  second round against rc.3: failed: a silent fault (a typed constant's method's
+  result typed by nothing, so Go's rejects of it built; what a method hands back
+  of a receiver in a parameter's contents, and a Builder in a struct, unasked in
+  a callee's summary), one loud fault fixed (a chain past a constant's method),
+  one listed (a method's slice through a pointer to a local taken for the
+  local's) -- 0
+- dom84 (2026-10-29), an environmental station's sensors (periph.io's physic
+  units, I2C, mmr, 1-Wire and the bmxx80, ina219, mcp9808 and ds18b20 drivers
+  with their tests, a bus cog modelling the chips), against master on dom83's
+  fixes: failed: a silent fault (a slice of a call's string taken for a slice,
+  so Go's rejects of it built; the address of a string's byte), one loud fault
+  fixed (an interface method through a field, an element or a call's result
+  given no parameter types) -- 0
 - dom85 (2026-10-30), a telemetry logger's records in Snappy (golang/snappy's block
   and framing formats, io's readers, binary's varints and crc32's Castagnoli table
   ported, a sampler cog and a flash cog's NOR flash), against master on dom84's
   fixes: clean, one false refusal listed (a store into what a call hands back of a
   local, opaque to the permit) -- 1
 - dom86 (2026-10-30), an instrument's front panel (TinyGo's ds3231, mcp23017,
-  at24cx and lis3dh drivers with regmap, legacy and the tester their tests run on, a
-  world cog's keys, tilts and power cycle), against master on dom84's fixes: silent
-  (printf's literal text past ASCII written as the runes of its bytes), one false
-  refusal fixed (a parameter named like a package variable, a store to it taken for
-  the package's in the summary), one listed (an inner block's local named so) -- 0
+  at24cx and lis3dh drivers with regmap, legacy and the tester their tests run
+  on, a world cog's keys, tilts and power cycle), against master on dom84's
+  fixes: failed: a silent fault (printf's literal text past ASCII written as the
+  runes of its bytes), one false refusal fixed (a parameter named like a package
+  variable, a store to it taken for the package's in the summary), one listed
+  (an inner block's local named so) -- 0
 - dom87 (2026-10-30), a LoRaWAN sensor node (TinyGo's lora, lorawan, region and
   sx127x drivers over Go's crypto/aes, AES-CMAC over unsafe.Pointer, an SX1276
   modelled under the driver, a network server on a cog), against master on dom86's
@@ -188,43 +197,46 @@ silent fault puts the count back to 0. Each round's account is in
   of a predeclared type anywhere; a uintptr compared, Go's overlap check, taken to
   keep a local's slices) -- 1
 - dom88 (2026-10-30), a GNSS asset tracker (TinyGo's gps driver, paulmach/orb's
-  geometry, simplify, maptile, project and clip, a u-blox on a cog), against master
-  on dom87's fixes: silent (a switch clause's declarations read in the next clause
-  by their types, and in the body a fallthrough leads to; a shadowing declaration
-  dropping the outer variable's marks; a variadic call's fixed arguments evaluated
-  after what it packs; an untyped constant past int handed to printf), one loud
-  fault fixed (a variadic call's fixed arguments not converted as a call's are), two
-  false refusals fixed (sibling clauses' declarations of one name; a shadowing
-  local's marks given to the variable outside), one listed (a literal's method of an
-  array result) -- 0
+  geometry, simplify, maptile, project and clip, a u-blox on a cog), against
+  master on dom87's fixes: failed: a silent fault (a switch clause's
+  declarations read in the next clause by their types, and in the body a
+  fallthrough leads to; a shadowing declaration dropping the outer variable's
+  marks; a variadic call's fixed arguments evaluated after what it packs; an
+  untyped constant past int handed to printf), one loud fault fixed (a variadic
+  call's fixed arguments not converted as a call's are), two false refusals
+  fixed (sibling clauses' declarations of one name; a shadowing local's marks
+  given to the variable outside), one listed (a literal's method of an array
+  result) -- 0
 - dom89 (2026-10-31), a pump station's cellular modem (Go 1.20's regexp and
-  regexp/syntax ported, a SIM7000's AT commands on a cog, an SMS router), against
-  master on dom88's fixes: silent (a string or a slice from a call of a call handed
-  to a function value), three loud faults fixed (the summaries' walk of a name a
-  dozen calls rebind ran past the machine's memory; nil written to a slice an
-  element or a chain reaches; a string or a slice a function value returns handed
-  on), one listed (a call through an interface no type implements, taken to reach
-  every function whose address is taken) -- 0
+  regexp/syntax ported, a SIM7000's AT commands on a cog, an SMS router),
+  against master on dom88's fixes: failed: a silent fault (a string or a slice
+  from a call of a call handed to a function value), three loud faults fixed
+  (the summaries' walk of a name a dozen calls rebind ran past the machine's
+  memory; nil written to a slice an element or a chain reaches; a string or a
+  slice a function value returns handed on), one listed (a call through an
+  interface no type implements, taken to reach every function whose address is
+  taken) -- 0
 - dom90 (2026-10-31), a greenhouse's irrigation over MQTT (paho.mqtt.golang's
   packets, router, store and message identifiers ported with their tests, Go's
   bytes.Buffer and container/list, a broker and three clients over in-memory links,
   the soil and the valves on a cog), against master on dom89's fixes: clean, one
   loud fault fixed (an empty literal of a struct leading with an aggregate, inside
   another literal, refused by the host's compiler) -- 1
-- dom91 (2026-10-31), a tunnel oven's recipes and batch log in CSV (Go's bufio and
-  encoding/csv ported with their tests, io's readers, strconv's ParseInt, a sensors
-  cog and a logger cog), against master on dom90's fix: silent (bytes.TrimSpace of
-  nothing but white space handed back an empty slice where Go's is nil, which a
-  Scanner takes for no token), one false refusal fixed (a method value of a type
-  defined over a scalar, and the emitter's of a defined slice type and of a
-  variable given a typed array's literal), one loud fault fixed (a package array of
-  a defined slice type given type-elided rows), one listed (a *Builder in an
-  interface) -- 0
+- dom91 (2026-10-31), a tunnel oven's recipes and batch log in CSV (Go's bufio
+  and encoding/csv ported with their tests, io's readers, strconv's ParseInt, a
+  sensors cog and a logger cog), against master on dom90's fix: failed: a silent
+  fault (bytes.TrimSpace of nothing but white space handed back an empty slice
+  where Go's is nil, which a Scanner takes for no token), one false refusal
+  fixed (a method value of a type defined over a scalar, and the emitter's of a
+  defined slice type and of a variable given a typed array's literal), one loud
+  fault fixed (a package array of a defined slice type given type-elided rows),
+  one listed (a *Builder in an interface) -- 0
 - dom92 (2026-10-31), a concrete plant's batching scale (Go's text/scanner and
-  text/tabwriter ported with their tests and examples, unicode's letter and digit
-  tables, a load cell's cog and a ticket printer's), against master on dom91's
-  fixes: silent (an import Go reports unused taken for used: a field or a local of
-  its name was a use, and a package the main package imports was never asked) -- 0
+  text/tabwriter ported with their tests and examples, unicode's letter and
+  digit tables, a load cell's cog and a ticket printer's), against master on
+  dom91's fixes: failed: a silent fault (an import Go reports unused taken for
+  used: a field or a local of its name was a use, and a package the main package
+  imports was never asked) -- 0
 - dom93 (2026-10-31), an electricity meters' data concentrator (Go 1.27's strconv
   ported with its tests -- the unrounded scaling, the decimal's slow path, ftoa and
   atof over Paxson's and testbase's data -- four IEC 62056-21 meters on cogs, a
@@ -232,19 +244,19 @@ silent fault puts the count back to 0. Each round's account is in
   one loud fault fixed (`ogo build --report` left the data of a program asking
   unsafe.Sizeof unitemized) -- 1
 - dom94 (2026-11-01), a cash register's fiscal module (Go 1.27's math/big ported
-  with its tests -- nat, Karatsuba, the recursive division, the conversions, Int,
-  the Miller-Rabin and Lucas tests -- EAN-13 codes off a scanner cog, receipts
-  signed by RSA and chained, a printer cog, the Z report), against master on
-  dom93's fix: silent (a value receiver handed on whole, `return z` of a `func (z
-  nat)`, was taken to hand on nothing of what the method is called on, and a
-  method called on a conversion was no method call to the summaries; a part read
-  out of a holder was asked for its contents by nothing), two false refusals fixed
-  (a list of pointer bindings; a method of several results on a conversion), two
-  loud faults fixed (a slice declared without a value under a name C's library
-  has; an anonymous struct's typedef a summary's question minted and forgot),
-  three listed (a field read through a pointer to a composite literal; a Word
-  stored past a pointer; a field of what a method on a literal's address hands
-  back) -- 0
+  with its tests -- nat, Karatsuba, the recursive division, the conversions,
+  Int, the Miller-Rabin and Lucas tests -- EAN-13 codes off a scanner cog,
+  receipts signed by RSA and chained, a printer cog, the Z report), against
+  master on dom93's fix: failed: a silent fault (a value receiver handed on
+  whole, `return z` of a `func (z nat)`, was taken to hand on nothing of what
+  the method is called on, and a method called on a conversion was no method
+  call to the summaries; a part read out of a holder was asked for its contents
+  by nothing), two false refusals fixed (a list of pointer bindings; a method of
+  several results on a conversion), two loud faults fixed (a slice declared
+  without a value under a name C's library has; an anonymous struct's typedef a
+  summary's question minted and forgot), three listed (a field read through a
+  pointer to a composite literal; a Word stored past a pointer; a field of what
+  a method on a literal's address hands back) -- 0
 - dom95 (2026-11-01), a door access controller (Go 1.27's crypto/sha1, md5,
   sha256, sha512, hmac and subtle, encoding/base32 and hex ported with their
   tests, two Wiegand readers on cogs, PINs and TOTP secrets, an access log
@@ -258,31 +270,31 @@ silent fault puts the count back to 0. Each round's account is in
 - dom97 (2026-11-02), an industrial gateway's firewall (Go 1.27's net/netip
   ported with its tests, an access list, routes in a trie, connection tracking
   and NAT, the OT and IT networks on cogs merged by time), against master on
-  dom95's fix: silent (the initialization order: a variable a header's `:=`
-  declares, in a function an initializer calls, read nothing, and a method
-  called on a receiver the pass could not type stood for every method of its
-  name; and, found gating the fix against go/types' order, the steps placed in
-  passes, not as Go places them, a package slice's fill named by its backing,
-  a group's typed and interface variables run after the rest, a blank
-  variable's initializer dropped, and a variable C initializes statically
-  ready from the start, a cycle through one built; and, read off the mutants'
-  refusals, a field of a variable typed by a struct written out and inferred,
-  a range over a table of test cases, asked nothing, so Go's rejects of it
-  built), two false refusals fixed (an empty slice declared and handed back; a
-  value list read from above), three listed (a view of a local array of no
-  elements; a blank initializer that only panics; a range variable read only by
-  `%T`, on the host) -- 0
-- dom98 (2026-11-03), a refrigeration compressor watched by a thermal camera
-  (Go 1.27's compress/lzw and image/gif ported with their tests, image, color,
+  dom95's fix: failed: a silent fault (the initialization order: a variable a
+  header's `:=` declares, in a function an initializer calls, read nothing, and
+  a method called on a receiver the pass could not type stood for every method
+  of its name; and, found gating the fix against go/types' order, the steps
+  placed in passes, not as Go places them, a package slice's fill named by its
+  backing, a group's typed and interface variables run after the rest, a blank
+  variable's initializer dropped, and a variable C initializes statically ready
+  from the start, a cycle through one built; and, read off the mutants'
+  refusals, a field of a variable typed by a struct written out and inferred, a
+  range over a table of test cases, asked nothing, so Go's rejects of it built),
+  two false refusals fixed (an empty slice declared and handed back; a value
+  list read from above), three listed (a view of a local array of no elements; a
+  blank initializer that only panics; a range variable read only by `%T`, on the
+  host) -- 0
+- dom98 (2026-11-03), a refrigeration compressor watched by a thermal camera (Go
+  1.27's compress/lzw and image/gif ported with their tests, image, color,
   palette and draw's Floyd-Steinberg, an 8x8 thermopile on a cog, its frames in
-  an animated GIF), against master on dom97's fixes: silent (a method called on
-  a type assertion of a name typed by nothing, so println wrote its words; a
-  print writing its line up to an argument that panics, on the host and more on
-  the board, DIFFERENCES.md's entry gone on the user's call; a panic's string
-  written up to a NUL and not indented as Go's runtime writes it, and a deferred
-  one evaluated at the return), one false refusal fixed (a zero literal stored
-  into a struct holding an array made on the stack, lzw's 64 KB `*w =
-  Writer{}`) -- 0
+  an animated GIF), against master on dom97's fixes: failed: a silent fault (a
+  method called on a type assertion of a name typed by nothing, so println wrote
+  its words; a print writing its line up to an argument that panics, on the host
+  and more on the board, DIFFERENCES.md's entry gone on the user's call; a
+  panic's string written up to a NUL and not indented as Go's runtime writes it,
+  and a deferred one evaluated at the return), one false refusal fixed (a zero
+  literal stored into a struct holding an array made on the stack, lzw's 64 KB
+  `*w = Writer{}`) -- 0
 - dom99 (2026-11-04), a wildlife camera trap (Go 1.27's image/jpeg ported with
   its tests, image's YCbCr and its subsample ratios, imageutil's DrawYCbCr, a
   sensor cog encoding each frame in colour by day and in gray under an infrared
@@ -296,16 +308,16 @@ silent fault puts the count back to 0. Each round's account is in
   clean, one false refusal listed (a slice make not stored into a variable) -- 2
 - dom101 (2026-11-05), a gas pressure-regulating station's RTU and its SCADA
   master (Go 1.27's crypto/mlkem and crypto/sha3 ported with their tests,
-  internal/testhash and subtle, the RTU on a cog reporting in KMAC256 frames, its
-  link rekeyed by ML-KEM, a spoiled ciphertext met by implicit rejection), against
-  master on dom98's fixes and its own: silent (the backend's peephole dropped the
-  AND after a shift right whose mask covered the bits below the shift's top one,
-  `x >> 31 & m` and `v >> 30 & 1`, fixed in the backend and regenerated; and,
-  found by the regeneration's check, a whole float constant past the int64s given
-  to a uint64, strconv's `1e19`, written as a double the target converts through
-  32 bits), one false refusal fixed (a uintptr computed with on the way to a
-  comparison, subtle's alignment check), one loud fault fixed (a range variable
-  named like a package constant) -- 0
+  internal/testhash and subtle, the RTU on a cog reporting in KMAC256 frames,
+  its link rekeyed by ML-KEM, a spoiled ciphertext met by implicit rejection),
+  against master on dom98's fixes and its own: failed: a silent fault (the
+  backend's peephole dropped the AND after a shift right whose mask covered the
+  bits below the shift's top one, `x >> 31 & m` and `v >> 30 & 1`, fixed in the
+  backend and regenerated; and, found by the regeneration's check, a whole float
+  constant past the int64s given to a uint64, strconv's `1e19`, written as a
+  double the target converts through 32 bits), one false refusal fixed (a
+  uintptr computed with on the way to a comparison, subtle's alignment check),
+  one loud fault fixed (a range variable named like a package constant) -- 0
 - dom102 (2026-11-05), a card terminal's PIN pad and its acquirer host (Go 1.27's
   crypto/des, crypto/cipher's modes and crypto/aes's generic block ported with their
   tests and cryptotest's, X9.24's TDES DUKPT, ISO 9564 PIN blocks, IBM 3624 offsets,
@@ -329,25 +341,26 @@ silent fault puts the count back to 0. Each round's account is in
   round against master on dom101's fixes: clean, one loud fault fixed (a
   range body declaring again what its clause declares, `v := v`), one listed (an
   array ranged for its indices alone, unused in the host's C) -- 3
-- the listed gaps measured again for rc.4's notes (2026-11-07), against master on
-  dom104's fix, rc.4 not tagged: silent (a Builder declared from NewBuilder, a
-  pointer to one, a field or an element of one went into an interface with
-  methods, and what its String handed a callee through it was followed nowhere,
-  a view of a dead frame kept; a blank package variable's initializer that may
-  panic left out, a difference filed as a gap since dom97) -- 0
+- the listed gaps measured again for rc.4's notes (2026-11-07), against master
+  on dom104's fix, rc.4 not tagged: failed: a silent fault (a Builder declared
+  from NewBuilder, a pointer to one, a field or an element of one went into an
+  interface with methods, and what its String handed a callee through it was
+  followed nowhere, a view of a dead frame kept; a blank package variable's
+  initializer that may panic left out, a difference filed as a gap since dom97)
+  -- 0
 - dom105 (2026-11-07), an EV charger's calibration-law meter (Go 1.27's fips140
-  nistec, fiat, bigmod and ecdsa ported with their tests, a meter cog signing its
-  readings by ECDSA over P-256 in OCMF records, a backend billing them across a
-  spoiling gateway), the first round against master on the recheck's fixes:
-  silent (a Builder in an interface asking for nothing, asserted to one asking for
-  its methods, answered false), two loud faults fixed (errors.New taken as a
-  value; testing's Log and its kin as values and a testing.T in a method table,
-  every test package asserting to an interface asking for Log among them), two
-  false refusals fixed (a method on a call's result handed len of a local slice;
-  a method of several results on what a field holding a function returns, loud
-  forwarded whole), two listed (a lifetime refusal in a branch a constant leaves
-  dead; `*q` of an assertion to a pointer to a pointer of another package's
-  type) -- 0
+  nistec, fiat, bigmod and ecdsa ported with their tests, a meter cog signing
+  its readings by ECDSA over P-256 in OCMF records, a backend billing them
+  across a spoiling gateway), the first round against master on the recheck's
+  fixes: failed: a silent fault (a Builder in an interface asking for nothing,
+  asserted to one asking for its methods, answered false), two loud faults fixed
+  (errors.New taken as a value; testing's Log and its kin as values and a
+  testing.T in a method table, every test package asserting to an interface
+  asking for Log among them), two false refusals fixed (a method on a call's
+  result handed len of a local slice; a method of several results on what a
+  field holding a function returns, loud forwarded whole), two listed (a
+  lifetime refusal in a branch a constant leaves dead; `*q` of an assertion to a
+  pointer to a pointer of another package's type) -- 0
 - dom106 (2026-11-08), an electronic shelf label system (Go 1.27's image/png
   reader ported with its tests, image, image/color and hash/crc32, the tags the
   shop's server encodes with Go's own image/png relayed by a base station to the
@@ -381,43 +394,46 @@ silent fault puts the count back to 0. Each round's account is in
 - dom110 (2026-11-10), a cold store's alarm notifier (Go 1.27's net/textproto,
   net/smtp, net/mail, mime and mime/quotedprintable ported with their tests, the
   alarms mailed through an SMTP relay on a cog and read back from its mailbox),
-  the second round against rc.4: silent (the target's compiler answers 4 for
-  sizeof(_Bool), and an array of bools handed back was copied four times its size
-  over the caller's frame, on the board), two false refusals fixed (an AND NOT of
-  a constant through a value past 64 bits; a method of several results promoted
-  from an embedded struct, called through a field), two host-only faults fixed (a
-  named result beside a function literal's own; a trigraph in a string), two
-  listed (a method of several results on a parenthesised literal's address; a
-  value read out of a local table taken to hold the frame) -- 0
-- dom111 (2026-11-10), a solar inverter's web API and its cloud uplink (Go 1.27's
-  net/url ported with its tests and examples, the inverter's HTTP API on a cog
-  parsing request targets, queries and forms, the uplink's batches redirected
-  through ResolveReference by a cloud on another), the first round against master
-  on dom110's fix: silent (a program gc refuses for a //go: directive built, only
-  //go:noescape asked where it stands; d7ba3b0) -- 0
+  the second round against rc.4: failed: a silent fault (the target's compiler
+  answers 4 for sizeof(_Bool), and an array of bools handed back was copied four
+  times its size over the caller's frame, on the board), two false refusals
+  fixed (an AND NOT of a constant through a value past 64 bits; a method of
+  several results promoted from an embedded struct, called through a field), two
+  host-only faults fixed (a named result beside a function literal's own; a
+  trigraph in a string), two listed (a method of several results on a
+  parenthesised literal's address; a value read out of a local table taken to
+  hold the frame) -- 0
+- dom111 (2026-11-10), a solar inverter's web API and its cloud uplink (Go
+  1.27's net/url ported with its tests and examples, the inverter's HTTP API on
+  a cog parsing request targets, queries and forms, the uplink's batches
+  redirected through ResolveReference by a cloud on another), the first round
+  against master on dom110's fix: failed: a silent fault (a program gc refuses
+  for a //go: directive built, only //go:noescape asked where it stands;
+  d7ba3b0) -- 0
 - dom112 (2026-11-10), a laboratory's instruments found on its network by
   multicast DNS (x/net's dns/dnsmessage ported with its tests, three instruments
   answering mDNS and DNS-SD on cogs, two of them probing for one name, a browser
-  caching what they say, a resolver for the vendor's cloud on a fourth), the first
-  round against master on dom111's fix: silent (a composite literal's values bound
-  for their order rendered with the literal still the owner of their copies, so
-  an element's struct holding an array went into the outer literal; a value of
-  such a struct left unbound, run before the values written before it; 0a4e7ee;
-  a target through a star of a call's several results asked neither its name nor
-  its pointer, so Go's rejects of it built; 9c8b533), two loud faults fixed (a
-  pointer bound for an interface field, an internal error; a call standing as an
-  interface field, its argument's copy written through the interface) -- 0
+  caching what they say, a resolver for the vendor's cloud on a fourth), the
+  first round against master on dom111's fix: failed: a silent fault (a
+  composite literal's values bound for their order rendered with the literal
+  still the owner of their copies, so an element's struct holding an array went
+  into the outer literal; a value of such a struct left unbound, run before the
+  values written before it; 0a4e7ee; a target through a star of a call's several
+  results asked neither its name nor its pointer, so Go's rejects of it built;
+  9c8b533), two loud faults fixed (a pointer bound for an interface field, an
+  internal error; a call standing as an interface field, its argument's copy
+  written through the interface) -- 0
 - dom113 (2026-11-11/12), a wind turbine's condition monitor reporting to its
   operator's server over HTTP/2 (x/net's http2 framer and http2/hpack ported
   with their tests, httpguts and httpsfv's parsers, the monitor on a cog and the
   server on main's: windows, settings, trailers, priorities, CONTINUATION, a
-  reset, a 431 and a GOAWAY), the first round against master on dom112's
-  fixes: silent (a bare return's blank array result copied from address 0, the
-  Hub RAM's first bytes on the board; aa20908), one false refusal fixed (a value
-  copied out of a struct parameter's slice of bytes taken to keep its contents,
-  the framer's WriteHeaders; 0dce82c), two loud faults fixed (a bare return's
-  aggregate result with no variable written 0; printf's %v of a pointer to a
-  pointer; 1ad002e), one listed (a struct holding a field of no bytes
+  reset, a 431 and a GOAWAY), the first round against master on dom112's fixes:
+  failed: a silent fault (a bare return's blank array result copied from address
+  0, the Hub RAM's first bytes on the board; aa20908), one false refusal fixed
+  (a value copied out of a struct parameter's slice of bytes taken to keep its
+  contents, the framer's WriteHeaders; 0dce82c), two loud faults fixed (a bare
+  return's aggregate result with no variable written 0; printf's %v of a pointer
+  to a pointer; 1ad002e), one listed (a struct holding a field of no bytes
   initialized for the target), and one loud fault fixed after the round on the
   user's call (a call through a function value the backend drops as dead
   charging its function every taken function's stack, a false stack overflow on
@@ -426,21 +442,21 @@ silent fault puts the count back to 0. Each round's account is in
   transform, encoding, charmap and unicode ported with their tests, the till on
   main and its display, printer, scale and back office on cogs, each another
   charset), the first round against master on dom113's fixes and m0221's:
-  silent (a rune literal's \x or octal escape past 0x7f was U+FFFD, 253 in a
-  byte; 4152c2f; a byte order mark past a file's beginning, which gc's scanner
-  refuses, built; 565f0f5), three listed (a view of an element of a slice of
-  arrays taken for the slice's own storage; the address of an element of a
-  variable its initializer types, taken for a pointer to the element's kind
-  where it goes into an interface with methods; a function literal of an array
-  result, refused in another's words) -- 0
+  failed: a silent fault (a rune literal's \x or octal escape past 0x7f was
+  U+FFFD, 253 in a byte; 4152c2f; a byte order mark past a file's beginning,
+  which gc's scanner refuses, built; 565f0f5), three listed (a view of an
+  element of a slice of arrays taken for the slice's own storage; the address of
+  an element of a variable its initializer types, taken for a pointer to the
+  element's kind where it goes into an interface with methods; a function
+  literal of an array result, refused in another's words) -- 0
 - dom115 (2026-11-15), a building's e-paper door signs (golang.org/x/image's
   riff, vp8, vp8l and webp ported with their tests, Go 1.27's NYCbCrA, the
-  screens WebP files sent frame by frame over a radio link that spoils frames,
-  a sign's controller on a cog decoding and dithering them for its panel), the
-  first round against master on dom114's fixes: silent (a call statement
-  through a nil function value of no result, reached through an element, a
-  field of one or a call's result, written with no nil check: on the board it
-  called address zero and went on as if made; 68fcfe2) -- 0
+  screens WebP files sent frame by frame over a radio link that spoils frames, a
+  sign's controller on a cog decoding and dithering them for its panel), the
+  first round against master on dom114's fixes: failed: a silent fault (a call
+  statement through a nil function value of no result, reached through an
+  element, a field of one or a call's result, written with no nil check: on the
+  board it called address zero and went on as if made; 68fcfe2) -- 0
 - dom116 (2026-11-16), a ferry terminal's departure boards
   (github.com/golang/freetype's raster, truetype and freetype and x/image's
   math/fixed and font ported with truetype's tests, the boards rendered in
@@ -449,11 +465,11 @@ silent fault puts the count back to 0. Each round's account is in
   1203cd8), eight formatter shapes fixed (32c2653, 1203cd8), three listed -- 1
 - dom117 (2026-11-17), a theatre's lighting console (go-colorful, Go 1.27's
   math/rand and sort ported with their tests, the cues faded in perceptual
-  colour spaces, a DMX cog), the first round against master on dom116's
-  records: silent, on the host (a constant an int holds by way of a value it
-  does not written unsigned, `1<<31-1-1` as `(2147483648U - 1 - 1)`, so a
-  comparison, a division and a remainder beside a signed operand were
-  unsigned; 294d151) -- 0
+  colour spaces, a DMX cog), the first round against master on dom116's records:
+  failed: a silent fault, on the host (a constant an int holds by way of a value
+  it does not written unsigned, `1<<31-1-1` as `(2147483648U - 1 - 1)`, so a
+  comparison, a division and a remainder beside a signed operand were unsigned;
+  294d151) -- 0
 - dom118 (2026-11-18), an APRS weather station, its own digipeater and igate
   (Go 1.27's fmt ported with fmt_test.go's rows, github.com/ebarkie/aprs with
   its tests, a TNC's Bell 202 modem, the air and an APRS-IS server on cogs),
@@ -463,16 +479,16 @@ silent fault puts the count back to 0. Each round's account is in
   bytes taken to keep the array; d7c0627), two listed (a string field kept out
   of a receiver holding a literal's address in another, dom75's; a trailing
   comment's column after a long row, the formatter's) -- 1
-- dom119 (2026-11-20), a Holter monitor's recorder (klauspost/compress's fse
-  and huff0 and x448/float16 ported with their tests, Go 1.27's fmt carried, an
-  ECG front end and a NOR flash on cogs), the first round against master on
-  dom118's records: silent (a var group's later spec read an earlier one's name
-  before the group declared it, through a value bound ahead of the statement;
-  faad282), two loud faults fixed (a constant of a defined type with methods
-  going into an interface; 82589ce; a call through an interface no type is put
-  into taken to call every taken function, a false stack overflow on the board,
-  dom89's listed gap; a46a566), one listed (a method's result through a pointer
-  to a local array's element taken for the local's, dom83's) -- 0
+- dom119 (2026-11-20), a Holter monitor's recorder (klauspost/compress's fse and
+  huff0 and x448/float16 ported with their tests, Go 1.27's fmt carried, an ECG
+  front end and a NOR flash on cogs), the first round against master on dom118's
+  records: failed: a silent fault (a var group's later spec read an earlier
+  one's name before the group declared it, through a value bound ahead of the
+  statement; faad282), two loud faults fixed (a constant of a defined type with
+  methods going into an interface; 82589ce; a call through an interface no type
+  is put into taken to call every taken function, a false stack overflow on the
+  board, dom89's listed gap; a46a566), one listed (a method's result through a
+  pointer to a local array's element taken for the local's, dom83's) -- 0
 - dom120 (2026-11-21), a CubeSat's housekeeping downlink (vivint/infectious's
   Reed-Solomon code and Berlekamp-Welch, dgryski/go-tsz's Gorilla series and
   x/crypto's blake2s ported with their tests, a housekeeping board and a radio
@@ -485,72 +501,72 @@ silent fault puts the count back to 0. Each round's account is in
 - dom121 (2026-11-22), a PRP redundancy box's duplicate discard on a
   substation's process bus (bits-and-blooms' bitset and bloom, cespare/xxhash
   and twmb/murmur3 ported with their tests, the two LANs on a cog), the first
-  round against master on dom120's records: silent (a call's several results
-  forwarded whole held to where they go by their Kinds alone, so Go's rejects
-  of it built and a typed var declaration from a call dropped its type;
-  5454ba6; a method's result called on a conversion to a pointer type typed by
-  nothing, printed by %d on the host and the board; 54e324b), two false
+  round against master on dom120's records: failed: a silent fault (a call's
+  several results forwarded whole held to where they go by their Kinds alone, so
+  Go's rejects of it built and a typed var declaration from a call dropped its
+  type; 5454ba6; a method's result called on a conversion to a pointer type
+  typed by nothing, printed by %d on the host and the board; 54e324b), two false
   refusals fixed (a type defined over a struct type lacking what its embedded
   fields promote; af9b8d5; a method of several results on a conversion to a
   pointer type, with no position; eca89bb), one listed (a return forwarding
   results Go assigns but of other C types, and a typed var declaration of an
   aggregate from a call, with no position) -- 0
-- dom122 (2026-11-23), an industrial controller's operator logins and
-  credential vault (x/crypto's blowfish, bcrypt, salsa20, scrypt, blake2b and
-  argon2 and Go 1.27's pbkdf2 ported with their tests, argon2's lanes on cogs,
-  a panel and a maintenance link on cogs), the first round against master on
-  dom121's records: silent (a typed constant's arithmetic past its type in a
-  condition, a switch's tag, a case or an index asked nothing, so Go's
-  rejects of it built; 46c03e4), a formatter shape fixed (an empty composite
-  literal written on two lines; 64e8508), two listed (a string conversion
-  handed to a callee that keeps nothing, which gc copies into the frame; an
-  undefined field with steps after it refused by the emitter, a third of the
-  rows with no position) -- 0
-- dom123 (2026-11-24), a process plant's alarm management (gobwas/glob's
-  lexer, parser, compiler and matchers and google/uuid ported with their
-  tests, Go 1.27's time and unicode's folds cut from GOROOT, two field
-  controllers and a pager on cogs), the first round against master on
-  dom122's records: silent (printf of a value of a defined array type with a
-  String or an Error method wrote the array, a uuid.UUID its bytes; 8881189),
-  two loud faults fixed (a struct holding a function returning it among
-  several results, C no compiler builds; 58c9799; a pointer to such an array,
-  C naming a question's stand-in; 8881189), a false refusal fixed (%s of such
-  an array with an Error; 8881189), one listed (a slice read out of a struct
-  holding a slice literal, its contents taken for the literal's) -- 0
-- dom124 (2026-11-25), a water treatment plant's process historian
-  (google/btree and montanaflynn/stats ported with their tests, three field
-  controllers on cogs, a B-tree's copy-on-write clones handed to a reporter
-  cog), the first round against master on dom123's records: silent (a name
-  two type switches bind kept the later switch's operand alone; d55a4a4; a
-  method called on a local two declarations give two types, or one bound by
-  a copy of a package variable, a call's result or a range value, was of no
-  method to the summaries, so what it kept was kept in silence; 842aa6e; %T
-  of a type holding an interface written out spelled as a diagnostic spells
-  it; 2f4e450), two loud faults fixed (a slice of an interface written out
-  whose methods take a slice, C no compiler builds; 2f4e450; a package
-  variable of another file read by the asking file's tokens, a crash of the
-  checker; 1b97881), two false refusals fixed (a type switch case of a
-  pointer to a type holding an interface written out; d07ebad; a method of
-  several results on a call's result of a defined slice type, with no
-  position; 043db0f), one listed (the same of a defined array type) -- 0
+- dom122 (2026-11-23), an industrial controller's operator logins and credential
+  vault (x/crypto's blowfish, bcrypt, salsa20, scrypt, blake2b and argon2 and Go
+  1.27's pbkdf2 ported with their tests, argon2's lanes on cogs, a panel and a
+  maintenance link on cogs), the first round against master on dom121's records:
+  failed: a silent fault (a typed constant's arithmetic past its type in a
+  condition, a switch's tag, a case or an index asked nothing, so Go's rejects
+  of it built; 46c03e4), a formatter shape fixed (an empty composite literal
+  written on two lines; 64e8508), two listed (a string conversion handed to a
+  callee that keeps nothing, which gc copies into the frame; an undefined field
+  with steps after it refused by the emitter, a third of the rows with no
+  position) -- 0
+- dom123 (2026-11-24), a process plant's alarm management (gobwas/glob's lexer,
+  parser, compiler and matchers and google/uuid ported with their tests, Go
+  1.27's time and unicode's folds cut from GOROOT, two field controllers and a
+  pager on cogs), the first round against master on dom122's records: failed: a
+  silent fault (printf of a value of a defined array type with a String or an
+  Error method wrote the array, a uuid.UUID its bytes; 8881189), two loud faults
+  fixed (a struct holding a function returning it among several results, C no
+  compiler builds; 58c9799; a pointer to such an array, C naming a question's
+  stand-in; 8881189), a false refusal fixed (%s of such an array with an Error;
+  8881189), one listed (a slice read out of a struct holding a slice literal,
+  its contents taken for the literal's) -- 0
+- dom124 (2026-11-25), a water treatment plant's process historian (google/btree
+  and montanaflynn/stats ported with their tests, three field controllers on
+  cogs, a B-tree's copy-on-write clones handed to a reporter cog), the first
+  round against master on dom123's records: failed: a silent fault (a name two
+  type switches bind kept the later switch's operand alone; d55a4a4; a method
+  called on a local two declarations give two types, or one bound by a copy of a
+  package variable, a call's result or a range value, was of no method to the
+  summaries, so what it kept was kept in silence; 842aa6e; %T of a type holding
+  an interface written out spelled as a diagnostic spells it; 2f4e450), two loud
+  faults fixed (a slice of an interface written out whose methods take a slice,
+  C no compiler builds; 2f4e450; a package variable of another file read by the
+  asking file's tokens, a crash of the checker; 1b97881), two false refusals
+  fixed (a type switch case of a pointer to a type holding an interface written
+  out; d07ebad; a method of several results on a call's result of a defined
+  slice type, with no position; 043db0f), one listed (the same of a defined
+  array type) -- 0
 - dom125 (2026-11-26), a solar tower's heliostat field (soniakeys/meeus's base,
   interp, julian, deltat, sidereal, nutation, globe, coord, solar, refraction
   and eqtime, unit and sexagesimal ported with their tests, Go 1.27's time cut,
   a clock and three rows of heliostats on cogs), the first round against master
-  on the ccgo experiment's records: silent (a method's result on a run of
-  binary operators in parentheses and a field of a variable declared from a
-  literal of a struct written out typed by nothing, so Go's rejects of them
-  built; b0b6703, 906bec9; what a method of several results hands back of its
-  receiver's holdings, cleared where its results are taken apart; cc275b1; a
+  on the ccgo experiment's records: failed: a silent fault (a method's result on
+  a run of binary operators in parentheses and a field of a variable declared
+  from a literal of a struct written out typed by nothing, so Go's rejects of
+  them built; b0b6703, 906bec9; what a method of several results hands back of
+  its receiver's holdings, cleared where its results are taken apart; cc275b1; a
   method on a call or a conversion in parentheses, no chain to the lifetime
   rules; 3df0feb; and, found by the gates, a struct literal read or called on
-  where it stands, and a marked holder's method of several results, handing on
-  a local array's view; b594d08), a false refusal fixed and a loud fault of its
+  where it stands, and a marked holder's method of several results, handing on a
+  local array's view; b594d08), a false refusal fixed and a loud fault of its
   cause (a method of several results on a parenthesised operand, with no
-  position, and as a call's arguments C no compiler builds; 0070644), two
-  listed (a method's result through a local pointer to a literal taken to hold
-  the receiver whatever it returns; a receiver stored past every frame refused
-  with no position) -- 0
+  position, and as a call's arguments C no compiler builds; 0070644), two listed
+  (a method's result through a local pointer to a literal taken to hold the
+  receiver whatever it returns; a receiver stored past every frame refused with
+  no position) -- 0
 - dom126 (2026-11-27), a bat detector's recorder (mewkiz/flac's flac, frame,
   meta and internal packages and icza/bitio ported with their tests, a
   microphone's cog and an encoder's cog recording a night's calls in FLAC onto
@@ -558,31 +574,32 @@ silent fault puts the count back to 0. Each round's account is in
   listed (a statement opening with a composite literal, refused as a syntax
   error) -- 1
 - the listed gaps measured again for rc.5's notes (2026-11-28), against master
-  on dom126's records, on the user's call to tag rc.5 out of order: silent (a
-  value read through a dereference written out of a local pointer holding a
-  composite literal's address, `(*z).ex`, and any through two stars, asked
-  nothing; 1134d89; a pointer method keeping its receiver, or storing it
-  through an argument, called on a literal's address; 31c000d), two records
-  found wrong (dom106's row stands, dom124's listed row no gap of its own) -- 0
+  on dom126's records, on the user's call to tag rc.5 out of order: failed: a
+  silent fault (a value read through a dereference written out of a local
+  pointer holding a composite literal's address, `(*z).ex`, and any through two
+  stars, asked nothing; 1134d89; a pointer method keeping its receiver, or
+  storing it through an argument, called on a literal's address; 31c000d), two
+  records found wrong (dom106's row stands, dom124's listed row no gap of its
+  own) -- 0
 - **v1.0.0-rc.5** (2026-11-28), tagged out of order on the user's call, so that
   the fixes since rc.4 are in a release, on master as the measurement's fixes
   left it: it starts no clock, the count is 0, and the next candidate is the one
   tagged after three clean rounds in a row
-- dom127 (2026-11-29), an autonomous yard truck's CAN network
-  (einride/can-go's frames, DBC parser, descriptors, text and JSON encodings,
-  its DBC compiler and the code it generates for its example database, Go
-  1.27's text/scanner, sort and a cut of encoding/json ported with their tests,
-  the motor controller, the sonars and the IO board on cogs), the first round
-  against rc.5: silent (a call heading a chain through an interface's method
-  made twice; a conversion written around a literal making it twice and four
-  times; a conversion of a value reaching the frame kept past it; b0be216; a
-  defined struct's slice or pointer given one of a struct written out with its
-  fields, so Go's rejects of it built; d534341), two loud faults fixed (a blank
-  package variable of a literal's address, on the host; b0be216; a slice or a
-  pointer of a struct written out given one of other fields, C no compiler
-  builds; d534341), a difference stated (unsafe's layout the target's;
-  2fccc92), two false refusals listed (a conversion to a type in parentheses
-  of a constant no constant; Offsetof of a literal's field) -- 0
+- dom127 (2026-11-29), an autonomous yard truck's CAN network (einride/can-go's
+  frames, DBC parser, descriptors, text and JSON encodings, its DBC compiler and
+  the code it generates for its example database, Go 1.27's text/scanner, sort
+  and a cut of encoding/json ported with their tests, the motor controller, the
+  sonars and the IO board on cogs), the first round against rc.5: failed: a
+  silent fault (a call heading a chain through an interface's method made twice;
+  a conversion written around a literal making it twice and four times; a
+  conversion of a value reaching the frame kept past it; b0be216; a defined
+  struct's slice or pointer given one of a struct written out with its fields,
+  so Go's rejects of it built; d534341), two loud faults fixed (a blank package
+  variable of a literal's address, on the host; b0be216; a slice or a pointer of
+  a struct written out given one of other fields, C no compiler builds;
+  d534341), a difference stated (unsafe's layout the target's; 2fccc92), two
+  false refusals listed (a conversion to a type in parentheses of a constant no
+  constant; Offsetof of a literal's field) -- 0
 - dom128 (2026-11-30), a tram's passenger information displays
   (github.com/rivo/uniseg's grapheme clusters, word and sentence boundaries,
   line breaking and East Asian width ported with its tests and examples, the
@@ -596,17 +613,17 @@ silent fault puts the count back to 0. Each round's account is in
   read back), the third round against rc.5's line, on master 3069c3b: clean,
   one loud host gap listed (a variable read by nothing but unsafe.Sizeof,
   Alignof or Offsetof, unused in the host's C) -- 2
-- dom130 (2026-12-02), an apartment building's door intercom (pion/opus's
-  SILK decoder, range decoder, table of contents header and Ogg reader and
-  pion/rtp's packets, header extensions, packetizer and Opus payloading ported
-  with their tests, the door station and the line on cogs), the fourth round
-  against rc.5's line, on master 4cb905a: silent (a blank target of a list
-  whose value may panic evaluated nothing, `_, _ = a[i], 0` past the end, and
-  a blank name of a package list declaration ran nothing, a call included;
-  280e47f), three listed (a method promoted from an embedded struct called on
-  a literal's address in parentheses, with no position; a store of the
-  frame's view through a local holding a literal's address; a blank list whose
-  values nothing reads, unused in the host's C) -- 0
+- dom130 (2026-12-02), an apartment building's door intercom (pion/opus's SILK
+  decoder, range decoder, table of contents header and Ogg reader and pion/rtp's
+  packets, header extensions, packetizer and Opus payloading ported with their
+  tests, the door station and the line on cogs), the fourth round against rc.5's
+  line, on master 4cb905a: failed: a silent fault (a blank target of a list
+  whose value may panic evaluated nothing, `_, _ = a[i], 0` past the end, and a
+  blank name of a package list declaration ran nothing, a call included;
+  280e47f), three listed (a method promoted from an embedded struct called on a
+  literal's address in parentheses, with no position; a store of the frame's
+  view through a local holding a literal's address; a blank list whose values
+  nothing reads, unused in the host's C) -- 0
 - dom131 (2026-12-03), a village church's bell tower
   (github.com/teambition/rrule-go ported with its tests and examples over Go
   1.27's time and its zone database, DCF77's transmitter and receiver on cogs
@@ -627,76 +644,72 @@ silent fault puts the count back to 0. Each round's account is in
   call through a function value held in a field, handed a local's address),
   a formatter shape listed -- 2
 - dom133 (2026-12-05), a quadcopter's flight controller
-  (github.com/chewxy/math32 and go-gl/mathgl's mgl32 ported with their
-  tests, the airframe and the radio's SBUS frames on cogs, Mahony's filter,
-  PID loops and a failsafe landing), the third round against master on
-  dom132's records, 34675bf: silent (an untyped constant level dividing by a
-  float constant, where a float32 takes it, left to C under an int divisor's
-  guard, `4.0 / 5.477` 0.8 and `2.5 / 0.5` a divide by zero; cbcdc62; an
-  array field of a small local struct the backend holds in registers,
-  indexed by a variable, read at the struct's first register, on the board,
-  the backend's, routed around through the struct's address; 8af0d86), one
-  loud fault fixed (a negated untyped float constant in an initializer
-  written `--2.5`; cbcdc62) -- 0
-- dom134 (2026-12-06), an ADS-B ground station
-  (github.com/twuillemin/modes's Mode S and ADS-B decoding, its BDS registers,
-  CPR and Gillham altitudes ported with their tests, Go 1.27's fmt carried,
-  the air of five aircraft squittering at 2 MHz on a cog, a demodulator cog,
-  main's parity checks, single-bit fixes, tracks and alerts), the first round
-  after dom133's silent one, on master a03addf, its regeneration: clean, a
-  loud fault fixed (a pointer to a literal of a struct written out holding an
-  interface or a function, C naming a type nothing declared; 7497d0f), three
-  refusals with no position fixed (an embedded field of a struct written out
-  asked nothing, the bitutils tests' `[]struct{ string; int32 }`, and `any`
-  embedded refused; c2417ec; a member promoted through an embedded field on a
-  struct literal where it stands; 3eca660), two listed (a method on an element
-  of an array or slice literal; a promoted method on a literal's address in
-  parentheses, dom130's), with no position -- 1
+  (github.com/chewxy/math32 and go-gl/mathgl's mgl32 ported with their tests,
+  the airframe and the radio's SBUS frames on cogs, Mahony's filter, PID loops
+  and a failsafe landing), the third round against master on dom132's records,
+  34675bf: failed: a silent fault (an untyped constant level dividing by a float
+  constant, where a float32 takes it, left to C under an int divisor's guard,
+  `4.0 / 5.477` 0.8 and `2.5 / 0.5` a divide by zero; cbcdc62; an array field of
+  a small local struct the backend holds in registers, indexed by a variable,
+  read at the struct's first register, on the board, the backend's, routed
+  around through the struct's address; 8af0d86), one loud fault fixed (a negated
+  untyped float constant in an initializer written `--2.5`; cbcdc62) -- 0
+- dom134 (2026-12-06), an ADS-B ground station (github.com/twuillemin/modes's
+  Mode S and ADS-B decoding, its BDS registers, CPR and Gillham altitudes ported
+  with their tests, Go 1.27's fmt carried, the air of five aircraft squittering
+  at 2 MHz on a cog, a demodulator cog, main's parity checks, single-bit fixes,
+  tracks and alerts), the first round after dom133's failed one, on master
+  a03addf, its regeneration: clean, a loud fault fixed (a pointer to a literal
+  of a struct written out holding an interface or a function, C naming a type
+  nothing declared; 7497d0f), three refusals with no position fixed (an embedded
+  field of a struct written out asked nothing, the bitutils tests' `[]struct{
+  string; int32 }`, and `any` embedded refused; c2417ec; a member promoted
+  through an embedded field on a struct literal where it stands; 3eca660), two
+  listed (a method on an element of an array or slice literal; a promoted method
+  on a literal's address in parentheses, dom130's), with no position -- 1
 - dom135 (2026-12-07), a parcel hub's labelling line
   (github.com/boombuler/barcode's Aztec, Codabar, Code 128, Code 39, Code 93,
   Data Matrix, EAN, PDF417, QR and 2 of 5 encoders ported with their tests, a
   printer's thermal head and a verifier on cogs), the second round after
-  dom133's silent one, on master d336ea9: silent (nil in parentheses no nil
-  to the checker or the emitter, so `return (nil)` of a slice or an
-  interface was wrong on the board and Go's rejects of it built; 83134bc,
-  1d86c59), a loud fault fixed (a defined slice type declared nil, `L r =
-  0;`; fb3e8ec), three false refusals fixed (a range over a defined slice of
-  pointers; c73f346; a range over a conversion of a local slice, since
-  dom127's fix; 76e8452; a call of a method's function value of several
-  results; 81bf88e), one listed (a package array of slice literals past a
-  cog's registers in the initialization, dom109's row) -- 0
+  dom133's failed one, on master d336ea9: failed: a silent fault (nil in
+  parentheses no nil to the checker or the emitter, so `return (nil)` of a slice
+  or an interface was wrong on the board and Go's rejects of it built; 83134bc,
+  1d86c59), a loud fault fixed (a defined slice type declared nil, `L r = 0;`;
+  fb3e8ec), three false refusals fixed (a range over a defined slice of
+  pointers; c73f346; a range over a conversion of a local slice, since dom127's
+  fix; 76e8452; a call of a method's function value of several results;
+  81bf88e), one listed (a package array of slice literals past a cog's registers
+  in the initialization, dom109's row) -- 0
 - dom136 (2026-12-08), a hardware wallet's signing core
-  (github.com/decred/dcrd's secp256k1, ecdsa, schnorr and blake256 ported
-  with their tests, the wallet software and the user's buttons on cogs),
-  the first round after dom135's silent one, on master 05ce9ad: silent (a
+  (github.com/decred/dcrd's secp256k1, ecdsa, schnorr and blake256 ported with
+  their tests, the wallet software and the user's buttons on cogs), the first
+  round after dom135's failed one, on master 05ce9ad: failed: a silent fault (a
   package variable's literal holding an array a call returns made each call
-  twice; 119babe), two false refusals listed (printf of a pointer to an
-  array or a slice under a verb but %v; a slice literal of elements a call
-  fills, nested in a package variable's literal, with no position), a
-  formatter shape listed (an import block left unsorted) -- 0
+  twice; 119babe), two false refusals listed (printf of a pointer to an array or
+  a slice under a verb but %v; a slice literal of elements a call fills, nested
+  in a package variable's literal, with no position), a formatter shape listed
+  (an import block left unsorted) -- 0
 - dom137 (2026-12-09), a smart infusion pump's drug library and orders
-  (github.com/buger/jsonparser and Go 1.27's encoding/json scanner ported
-  with their tests, the pharmacy's server and the syringe's motor on
-  cogs), the first round after dom136's silent one, on master c416791:
-  silent (a function literal's body checked in a block below its
-  parameters and results, so := over one declared a second variable, and
-  Go's rejects of it built; b353db6), a refusal with no position fixed
-  (printing a slice of slices; a07cf91), two false refusals listed (a
-  method called through an interface taken to keep its receiver; what any
-  implementation keeps of an argument taken to be kept by every call
-  through the interface) -- 0
-- dom138 (2026-12-10), a pharmaceutical QC laboratory's titrator and its
-  GLP reports (Go 1.27's text/template/parse ported with its tests, the
-  reports written by templates main executes, the titrator and the printer
-  on cogs), the first round after dom137's silent one, on master bd94747:
-  silent (a recursion through an interface method, or a chain of ten
-  methods behind interfaces, ran past the cog's eight-level hardware return
-  stack, on the board, flexprop#118's nine nested calls, worked around in
-  the build; f1a047a; a type switch binding the name of its operand asked
-  its clauses nothing, so Go's rejects of them built; f8441fe), a false
-  refusal with no position fixed (a type switch case in parentheses;
-  59bd3f5), one listed (an interface, a type written out or `*(T)` in
-  parentheses as a case) -- 0
+  (github.com/buger/jsonparser and Go 1.27's encoding/json scanner ported with
+  their tests, the pharmacy's server and the syringe's motor on cogs), the first
+  round after dom136's failed one, on master c416791: failed: a silent fault (a
+  function literal's body checked in a block below its parameters and results,
+  so := over one declared a second variable, and Go's rejects of it built;
+  b353db6), a refusal with no position fixed (printing a slice of slices;
+  a07cf91), two false refusals listed (a method called through an interface
+  taken to keep its receiver; what any implementation keeps of an argument taken
+  to be kept by every call through the interface) -- 0
+- dom138 (2026-12-10), a pharmaceutical QC laboratory's titrator and its GLP
+  reports (Go 1.27's text/template/parse ported with its tests, the reports
+  written by templates main executes, the titrator and the printer on cogs), the
+  first round after dom137's failed one, on master bd94747: failed: a silent
+  fault (a recursion through an interface method, or a chain of ten methods
+  behind interfaces, ran past the cog's eight-level hardware return stack, on
+  the board, flexprop#118's nine nested calls, worked around in the build;
+  f1a047a; a type switch binding the name of its operand asked its clauses
+  nothing, so Go's rejects of them built; f8441fe), a false refusal with no
+  position fixed (a type switch case in parentheses; 59bd3f5), one listed (an
+  interface, a type written out or `*(T)` in parentheses as a case) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -711,8 +724,8 @@ their notes: the commit, the host suite's and `make board`'s results, p2-11's on
 the board, obeam's builds, the rounds since the last. **The next candidate is
 tagged when it has passed three clean rounds in a row**, as rc.1 was (2026-10-30,
 the call left to judgment by the user: rc.1, rc.2 and rc.3, each tagged on its
-fixes, met a silent round within two days, and a tag per fix pays a release's
-validation for a two-week clock the next silent round stops). Until then the
+fixes, met a failed round within two days, and a tag per fix pays a release's
+validation for a two-week clock the next failed round stops). Until then the
 candidate is `master` on its last fix, and the rounds count against it; its three
 more and its two weeks in public count from its tag.
 
