@@ -1,0 +1,104 @@
+// A type switch's binding is declared in each clause, below the operand: a
+// binding of the operand's own name, `switch x := x.(type)`, is the
+// clause's, and the operand is read above it. The clauses were asked about
+// the binding, which has no type, as their operand, and asked nothing (dom138's
+// F2): duplicate cases and a clause of several types assigned to one of them
+// built where Go refuses them.
+
+type I interface{ M() int }
+
+type J interface {
+	M() int
+	N() int
+}
+
+type T struct{ n int }
+
+func (t *T) M() int { return t.n }
+
+func (t *T) N() int { return 1 }
+
+type V struct{ n int }
+
+func (v *V) M() int { return v.n + 1 }
+
+type U struct{ n int }
+
+type H struct{ i I }
+
+func dup(x I) int {
+	switch x := x.(type) {
+	case *T:
+		return x.n
+	// ERROR "duplicate case \*T in type switch"
+	case *T:
+		return 2
+	case nil:
+		return 3
+	// ERROR "duplicate case nil in type switch"
+	case nil:
+		return 4
+	case J:
+		return x.N()
+	// ERROR "duplicate case J in type switch"
+	case J:
+		return 5
+	}
+	return 0
+}
+
+func dupInit(x I) int {
+	switch x := x; x := x.(type) {
+	// ERROR "duplicate case \*T in type switch"
+	case *T, *V, *T:
+		return x.M()
+	}
+	return 0
+}
+
+func dupField(h *H) int {
+	switch h := h.i.(type) {
+	case *V:
+		return h.n
+	// ERROR "duplicate case \*V in type switch"
+	case *V:
+		return 1
+	}
+	return 0
+}
+
+func assign(x I) int {
+	switch x := x.(type) {
+	case *T, *V:
+		// ERROR "cannot use x \(a value\) as \*T value in variable declaration"
+		var t *T = x
+		return t.n
+	default:
+		// ERROR "mismatched types I and int"
+		if x == 3 {
+			return 1
+		}
+		// ERROR "type I has no method Nope"
+		return x.Nope()
+	}
+}
+
+func cases(x I) int {
+	switch x := x.(type) {
+	// ERROR "impossible type switch case: x.\(type\) case \*U: \*U does not implement I \(missing method M\)"
+	case *U:
+		return x.n
+	// ERROR "undefined: Undefined"
+	case *Undefined:
+		return 1
+	case *T:
+		// ERROR "type T has no field nope"
+		return x.nope
+	}
+	return 0
+}
+
+func main() {
+	t := &T{7}
+	println(dup(t), dupInit(t), dupField(&H{t}), assign(t), cases(t))
+}

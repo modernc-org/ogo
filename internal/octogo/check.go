@@ -7065,6 +7065,7 @@ func (f *File) checkSwitch(s *Scope, results []retResult, n Node) {
 					opScope = ss
 					ss = ss.child()
 				}
+				ts.opScope = opScope
 				f.checkTypeSwitchOperand(opScope, ss, ts)
 				break
 			}
@@ -7148,6 +7149,13 @@ type typeSwitchGuard struct {
 	// init marks a type switch behind an init statement, `switch s := f(); v :=
 	// s.(type)`, whose init is checked first and whose operand may name it.
 	init bool
+	// opScope is where the operand is read: the statement's scope, or the init's
+	// for a switch behind one. A clause's scope lies below the guard's binding,
+	// so asked there, `switch x := x.(type)` found the binding for the operand,
+	// typed by nothing, and every question of its clauses was asked of no
+	// interface: a duplicate case and `var t *T = x` in a clause of two types
+	// built (dom138's F2).
+	opScope *Scope
 }
 
 // typeSwitchParts recognises a type switch's guard. The Selector spelling ".(type)"
@@ -7410,12 +7418,17 @@ func isEmptyIfaceNode(tn TypeNode) bool {
 // "impossible type switch case": the clause could never be taken, so the program
 // says something it cannot have meant.
 func (f *File) checkTypeCaseClause(cs *Scope, ts typeSwitchGuard, clause Node, seen map[string]bool) {
-	iface, hasIface := f.typeSwitchIface(cs, ts)
+	// The operand is read where the statement reads it, above the binding.
+	ops := ts.opScope
+	if ops == nil {
+		ops = cs
+	}
+	iface, hasIface := f.typeSwitchIface(ops, ts)
 	if !hasIface {
 		if ts.isExpr {
 			return // checkTypeSwitchOperand reports it, once
 		}
-		if d, isVar := cs.find(ts.operand.Src()).(*VarDeclaration); isVar && d.typeName.IsValid() {
+		if d, isVar := ops.find(ts.operand.Src()).(*VarDeclaration); isVar && d.typeName.IsValid() {
 			f.err(ts.operand.Position(), "invalid operation: %s (variable of type %s) is not an interface", ts.operand.Src(), d.declaredTypeName())
 		}
 		return
@@ -7608,14 +7621,14 @@ func (f *File) checkTypeCaseClause(cs *Scope, ts typeSwitchGuard, clause Node, s
 		if ts.isExpr {
 			// The interface the expression has, as typeSwitchIfaceName named it --
 			// or as it is written out, `h.c.(type)` for a field of one.
-			if _, nm, ql, ok := f.typeSwitchIfaceName(cs, ts); ok && nm.IsValid() {
+			if _, nm, ql, ok := f.typeSwitchIfaceName(ops, ts); ok && nm.IsValid() {
 				vd.typeName, vd.typeQual = nm, ql
-			} else if t, ok := f.valueTypeAt(cs, ts.expr); ok && t.s != nil {
+			} else if t, ok := f.valueTypeAt(ops, ts.expr); ok && t.s != nil {
 				if _, isLit := t.tn.(*TypeNodeInterface); isLit {
 					vd = f.typedVar(t.s, ts.name, t.tn)
 				}
 			}
-		} else if d, isVar := cs.find(ts.operand.Src()).(*VarDeclaration); isVar {
+		} else if d, isVar := ops.find(ts.operand.Src()).(*VarDeclaration); isVar {
 			// Bound at the operand's own type, qualifier and all: several types named
 			// (or none) leaves it the interface, and an imported one is only an
 			// interface under the name that says which package it is from -- and

@@ -36,6 +36,17 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Behaviour changes
 
+- **A type switch binding the name of its operand, `switch x := x.(type)`, has
+  its clauses checked as any other's**: a duplicate case (`case *T:`, `case
+  nil:` or an interface twice), `var t *T = x` or `x == 3` in a clause of
+  several types or in the default built, programs Go rejects, and an impossible
+  case, an undefined type, a constant for a type or a method the clause's type
+  lacks were refused by the C emitter, most with no position. The clauses found
+  the binding for the operand, and it had no type. They are refused in Go's
+  words, at Go's lines, and so in the init form, `switch x := x; x :=
+  x.(type)`, and of a field, `switch h := h.i.(type)`. In every release
+  (v0.50.0 and v1.0.0-rc.5 checked). Found by dom138, a mutant of its
+  template interpreter.
 - **A function literal's parameter or named result declared again at the top of
   its body is refused, as Go refuses it**: `func(n int) int { n := 5; return n
   }` ("no new variables on left side of :="), `var n int`, `const n = 4`, `type

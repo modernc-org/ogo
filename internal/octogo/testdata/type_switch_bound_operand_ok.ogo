@@ -1,0 +1,66 @@
+// COMPILE
+//
+// A type switch binding the operand's own name, `switch x := x.(type)`, its
+// clauses typed as any other binding's: one type named binds that type,
+// several or none the operand's interface (dom138's F2).
+
+type I interface{ M() int }
+
+type J interface {
+	M() int
+	N() int
+}
+
+type T struct{ n int }
+
+func (t *T) M() int { return t.n }
+
+func (t *T) N() int { return 1 }
+
+type V struct{ n int }
+
+func (v *V) M() int { return v.n + 1 }
+
+type H struct{ i I }
+
+func which(x I) int {
+	switch x := x.(type) {
+	case *T:
+		return x.n
+	case J:
+		return x.M() + x.N()
+	case *V, nil:
+		var i I = x
+		if x == i {
+			return 1
+		}
+		return 2
+	default:
+		return x.M()
+	}
+}
+
+func init2(x I) int {
+	switch x := x; x := x.(type) {
+	case *T, *V:
+		return x.M() + 100
+	}
+	return 0
+}
+
+func field(h *H) int {
+	switch h := h.i.(type) {
+	case *T:
+		return h.n
+	default:
+		if h == nil {
+			return -1
+		}
+		return h.M()
+	}
+}
+
+func main() {
+	t := &T{7}
+	println(which(t), init2(t), field(&H{t}))
+}
