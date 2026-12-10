@@ -685,6 +685,18 @@ silent fault puts the count back to 0. Each round's account is in
   method called through an interface taken to keep its receiver; what any
   implementation keeps of an argument taken to be kept by every call
   through the interface) -- 0
+- dom138 (2026-12-10), a pharmaceutical QC laboratory's titrator and its
+  GLP reports (Go 1.27's text/template/parse ported with its tests, the
+  reports written by templates main executes, the titrator and the printer
+  on cogs), the first round after dom137's silent one, on master bd94747:
+  silent (a recursion through an interface method, or a chain of ten
+  methods behind interfaces, ran past the cog's eight-level hardware return
+  stack, on the board, flexprop#118's nine nested calls, worked around in
+  the build; f1a047a; a type switch binding the name of its operand asked
+  its clauses nothing, so Go's rejects of them built; f8441fe), a false
+  refusal with no position fixed (a type switch case in parentheses;
+  59bd3f5), one listed (an interface, a type written out or `*(T)` in
+  parentheses as a case) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1120,8 +1132,11 @@ inputs, and never hand-edit the outputs.
    > ./...` and `go test ./...`. The flexcc `--help` golden needs no refresh
    > (`versionLineRE`). The windows pass's `main2lib` fixups and the
    > `supplement_windows_amd64.go` redirects are explained in the 2026-07-22 record.
-   > Base flexspin hangs at nine nested calls through functions without a frame
-   > (flexprop#118; not worked around, no generated program known to reach it). And
+   > Base flexspin loses a return address at nine nested calls through functions
+   > without a frame, the cog's hardware stack holding eight (flexprop#118): dom138
+   > reached it through an interface's thunks, and the build gives a frame where the
+   > listing shows a recursion or a chain past eight levels (internal/build/hwstack.go,
+   > f1a047a; doc/frameless-calls-nine-deep.c). And
    > `mcpp_main.c.diff` removes mcpp's setjmp, so any preprocessor fatal error is
    > libc's "unsupported setjmp/longjmp usage" panic; libc v1.77.1's longjmp model
    > makes keeping the setjmp worth a try at a regeneration.
@@ -1851,6 +1866,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   declared function's parameters were of its body's block and a literal's a
   block above it, so := at the literal's top declared a second variable over a
   parameter.** (dom137, checkFuncLiterals; found/f1-lit-param-scope).
+  **A name a statement binds for its clauses is asked where the statement
+  reads its operand: a type switch binding the operand's name stood in the
+  scope its clauses read the operand from, and every question of them was
+  asked of a variable typed by nothing.** (dom138, opScope;
+  found/f2-tswitch-case).
 - **A question a walk answers is answered by the walk wherever it is asked: a field
   asked one step away read only the written type, and a table of test cases has
   none** (dom97, sweeps/anon-fields). **A walk that types a literal's variable
@@ -2267,7 +2287,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   round). **A gap listed for one consequence is asked what else reads its answer:
   an interface no type implements was listed for the cycles it closed, and a
   stack check's margin read the same unknown and stopped a program with room to
-  spare.** (dom119, CallScan.Targets).
+  spare.** (dom119, CallScan.Targets). **A return address the hardware keeps
+  is a resource of the call graph: a thunk with no frame holds one of the
+  cog's eight levels while its method runs, and a recursion through an
+  interface ran past them where a direct one was given a frame.** (dom138,
+  internal/build/hwstack.go; doc/frameless-calls-nine-deep.c).
 - **Two programs that should cost the same are compared by their BINARIES**.
 - **What the backend makes of a library call is read in the listing for what it
   holds while the arguments run**; **A goroutine's output is asked with main
