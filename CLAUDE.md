@@ -710,6 +710,20 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   nothing, so Go's rejects of them built; f8441fe), a false refusal with no
   position fixed (a type switch case in parentheses; 59bd3f5), one listed (an
   interface, a type written out or `*(T)` in parentheses as a case) -- 0
+- dom139 (2026-12-11), a building network's tap (golang.org/x/net's bpf and
+  github.com/dchest/siphash ported with their tests, BACnet and Modbus
+  traffic filtered by BPF, flows keyed by SipHash, the wire and a capture on
+  cogs), the first round after dom138's failed one, on master 1a489c3:
+  failed: a silent fault (an interface stored from a nil interface of
+  another interface type kept the target's old table, so it was not nil, on
+  the host and the board; ffdc52b), two loud faults fixed (a sign before a
+  constant spelled negative in a literal or a package variable's value
+  written `--4096`; a37b58e; an interface viewed as another tested by a
+  chain of else-if the backend's dead-register pass kept past ten minutes;
+  b10be2d), three listed (the backend's own time on such chains, reported
+  upstream as a draft; type switches binding a name over about 80 cases
+  past the backend's registers; a variable declared from a local literal
+  keeping its mark when assigned again) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1624,6 +1638,9 @@ section. A new finding goes there; the rule it leaves goes here too.
   refused by master and built by rc.5, a regression of the fix of the silent
   fault beside it, and its row by rc.5's compiler showed both.** (dom135,
   bisect-p3.sh).
+  **A loud fault's path through the emitter is read for what else it writes:
+  tracing L2's chain asked what a nil source sets, and it set nothing.**
+  (dom139, found/f1-widen-nil).
   A sweep's
   accessors record ORDER, `calls = calls*10 + k`, not a count ("Process rules
   learned the hard way").
@@ -1779,7 +1796,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   unparenExpr; sweeps/paren-nil). **nil is written as the zero of the type it
   meets, asked by the type's underlying type: a defined slice type declared nil
   was `L r = 0;`, a pointer's nil, which no C compiler builds.** (dom135,
-  sweeps/nil-decl).
+  sweeps/nil-decl). **A store writes every word of the value it stores: the
+  rebind of one interface as another set the table only where the source
+  held a type, and a target already holding one kept it beside a nil data
+  word.** (dom139, found/f1-widen-nil).
   **A VARIADIC CALL IS A ROW**: **A variadic call is a
   call: its fixed arguments are asked every question a call's are, and evaluated
   before what it packs** (dom88). **A FUNCTION VALUE'S CALL IS A ROW**: **A check
@@ -2159,6 +2179,9 @@ section. A new finding goes there; the rule it leaves goes here too.
 - **A RUN OF PREFIX OPERATORS IS ONE NODE**: **A rule written for an operator and
   its operand asks what the grammar's repetition hands it: a run of prefix
   operators is one node, and the operand of the first is the rest of the run.**
+  **A question asked of an operand's first token is asked of the text it
+  renders as: a constant in a literal is written as its value, and a minus
+  before a negative one was a decrement.** (dom139, found/l1-neg-neg-const).
 - **A head the emitter binds to a temporary is asked whether C copies it: an array
   a pointer points at is reached through the pointer** (emitParenChain; A VALUE IS
   ASKED WHERE IT GOES); **a dereference is storage, and a head the emitter binds
@@ -2397,6 +2420,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   **A run that reads a register nothing wrote can look right by luck: the listing is
   the measure, and a C harness passing a constant after a 64-bit argument is a
   second fault of its own**.
+- **A build's time is the backend's walk over the jumps the emitter writes: a
+  chain of else-if is a tree to its dead-register pass, eight jumps deep each
+  way, and twenty tests ten times in one function kept the build past ten
+  minutes where flat tests took 0.3 s.** (dom139, found/l2-iface-conv-chain).
 
 **The formatter**
 
