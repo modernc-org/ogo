@@ -75,6 +75,16 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A build refused by both C compilers: a negative constant negated in a
+  composite literal's element**, `LoadExtension{Num: Extension(-extOffset +
+  k)}` of a `const extOffset = -0x1000`, or `[]int32{-small}` of a `const small
+  int32 = -7`, or a package variable's `var p int = -c`, was written
+  `--4096`, a decrement: "lvalue required as decrement operand" from gcc,
+  "Internal Error: emitting move to immediate" from `ogo build`. A constant
+  there is written as its value, and the minus before it read the
+  constant's name, not the value's sign. Loud: no binary was ever wrong. In
+  every release checked (v0.50.0, v1.0.0-rc.5). Found by dom139: x/net's
+  bpf, its LoadExtension.
 - **A wrong answer, silent: an interface value assigned a nil interface of
   another interface type was not nil**: `a = y` of an `any` holding a pointer
   and a nil `I`, or of an `any` given an `I` a call returns nil, left

@@ -29380,6 +29380,48 @@ func main() {
 		want: "true true\ntrue 9\ntrue true\ntrue true true true true\n",
 	},
 	{
+		// A constant spelled as its value where the emitter writes one, a
+		// literal's element, negated: `-extOffset` of a negative constant was
+		// `--4096`, a decrement neither C compiler builds (dom139's L1, bpf's
+		// LoadExtension; found/l1-neg-neg-const).
+		name: "a negative constant negated in a literal's element",
+		src: `const extOffset = -0x1000
+
+const small int32 = -7
+
+type Extension int
+
+type LoadExtension struct {
+	Num Extension
+	M   int32
+}
+
+var k0 uint32 = 0xfffff000 + 5
+
+var pl = LoadExtension{Num: Extension(-extOffset), M: -small}
+
+var pa = [3]int32{-small, +small, -extOffset}
+
+var ps = []LoadExtension{{Extension(-extOffset + 1), -small}}
+
+func conv(k uint32) LoadExtension {
+	return LoadExtension{Num: Extension(-extOffset + k), M: -small}
+}
+
+func main() {
+	println(conv(k0).Num, conv(k0).M)
+	l := LoadExtension{Extension(-extOffset + k0), - -small}
+	println(l.Num, l.M)
+	var a = [2]Extension{Extension(-extOffset + k0), -extOffset}
+	println(a[0], a[1])
+	println(pl.Num, pl.M, pa[0], pa[1], pa[2], ps[0].Num, ps[0].M)
+	b := []int32{-small, -(-small), +small}
+	println(b[0], b[1], b[2])
+}
+`,
+		want: "5 7\n5 -7\n5 4096\n4096 7 7 -7 4096 4097 7\n7 -7 -7\n",
+	},
+	{
 		// The value a range clause declares over a defined slice or array type
 		// of pointers, handed on as a pointer: its element was read off the
 		// written type alone, which a defined type's is not, and `f(s)` said

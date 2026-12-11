@@ -60756,6 +60756,21 @@ func (e *emitter) emitUnaryKids(kids []Node) {
 					e.emit(")")
 					return
 				}
+				// The operand's first token is not its first character where the
+				// emitter spells a name as its value: in a literal's element a
+				// constant is written as the number it is, and `-extOffset` of a
+				// `const extOffset = -0x1000` was `--4096`, a decrement neither C
+				// compiler builds (dom139's L1, bpf's LoadExtension). So the
+				// operand is rendered first and asked its first character.
+				if ch := e.f.ch(tok); ch == SUB || ch == ADD {
+					rest := e.captureC(func() { e.emitUnaryKids(kids[i+1:]) })
+					e.emitOperandToken(tok)
+					if sign := e.src(tok); strings.HasPrefix(rest, sign) {
+						rest = "(" + rest + ")"
+					}
+					e.emit(rest)
+					return
+				}
 			}
 		}
 		e.emitExprNode(c)
