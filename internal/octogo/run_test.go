@@ -29323,6 +29323,63 @@ func main() {
 		want: "7 120 1005 3007 -1 0\n7 2 0\n",
 	},
 	{
+		// An interface value of another interface type assigned to one that
+		// already holds a value, the source nil: the rebind set the table only
+		// where the source holds a type, and the target kept its old table beside
+		// a nil data word, an interface that was not nil (dom139's F1,
+		// found/f1-widen-nil).
+		name: "an interface widened from nil into a target holding a value",
+		src: `type I interface{ M() int }
+
+type T0 struct{ v int }
+
+func (t *T0) M() int { return t.v }
+
+type T1 struct{ v int }
+
+func (t *T1) M() int { return t.v + 1 }
+
+type H struct{ a any }
+
+var p0 = &T0{7}
+var p1 = &T1{8}
+var g any = p1
+
+func get(n int) I {
+	if n == 0 {
+		return nil
+	}
+	return p1
+}
+
+func main() {
+	var y I
+	var a any = p0
+	a = y
+	var j I = p0
+	var b any = j
+	b = get(0)
+	println(a == nil, b == nil)
+	b = get(1)
+	println(b != nil, b.(I).M())
+	var c any = p0
+	var k I
+	c, k = k, j
+	println(c == nil, k != nil)
+	var h H = H{p0}
+	h.a = y
+	s := []any{p0, p1}
+	s[1] = get(0)
+	pa := &a
+	a = p0
+	*pa = y
+	g = y
+	println(h.a == nil, s[1] == nil, s[0] != nil, a == nil, g == nil)
+}
+`,
+		want: "true true\ntrue 9\ntrue true\ntrue true true true true\n",
+	},
+	{
 		// The value a range clause declares over a defined slice or array type
 		// of pointers, handed on as a pointer: its element was read off the
 		// written type alone, which a defined type's is not, and `f(s)` said

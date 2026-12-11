@@ -75,6 +75,16 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A wrong answer, silent: an interface value assigned a nil interface of
+  another interface type was not nil**: `a = y` of an `any` holding a pointer
+  and a nil `I`, or of an `any` given an `I` a call returns nil, left
+  `a == nil` false where Go's is true, on the host and on the board. The store
+  wrote the nil data word and set the table only where the source holds a
+  type, so the target kept its old table. A declaration was right, its
+  variable declared zero first; an assignment to a variable, a package
+  variable or through a pointer was not. The store clears the table first. In
+  every release checked (v0.50.0, v1.0.0-rc.5). Found by dom139, reading the
+  emitter's rebind while timing x/net's bpf tests.
 - **A wrong answer, silent, on the board: a recursion through an interface
   method, or a chain of methods called through interfaces**, `return
   p.next.Depth(n-1) + 1` six deep through a `Walker`, returned to a call it had

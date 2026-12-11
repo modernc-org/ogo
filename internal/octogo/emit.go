@@ -9863,7 +9863,16 @@ func (e *emitter) ifaceStoreC(target, key, iface string, rhs []int32) string {
 	// for. What is stored is the same data word beside a different table, which is
 	// the rebind a type switch's binding and an assertion both make.
 	if from, ok := e.inferCType(rhs); ok && e.isIfaceCType(from) && from != iface {
-		return e.ifaceWidenFrom(target, iface, rhs, from)
+		// The rebind sets the table only where the source holds a type, and the
+		// target is not always a variable declared zero a line above: assigned,
+		// it held whatever was stored before, and a nil source left the old
+		// table beside a nil data word, an interface that was not nil (dom139's
+		// F1, `a = y` of an any holding a pointer and a nil I).
+		text := e.ifaceWidenFrom(target, iface, rhs, from)
+		if text == "" {
+			return ""
+		}
+		return target + ".vt = 0; " + text
 	}
 	concrete, data, temp, ok := e.ifaceOperand(rhs)
 	if !ok {
