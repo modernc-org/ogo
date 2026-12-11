@@ -29422,6 +29422,124 @@ func main() {
 		want: "5 7\n5 -7\n5 4096\n4096 7 7 -7 4096 4097 7\n7 -7 -7\n",
 	},
 	{
+		// Twenty types put into an interface and each value viewed as an any ten
+		// times: the rebind's chain of tests, written as an else-if, kept the
+		// backend's dead-register pass past ten minutes on this program; flat
+		// tests build in a second (dom139's L2, bpf's tests;
+		// found/l2-iface-conv-chain). A regression shows as this case's target
+		// build taking minutes.
+		name: "an interface viewed as another over twenty types, ten times",
+		src: `type I interface{ M() int }
+
+type T0 struct{ v int }
+
+func (t *T0) M() int { return t.v + 0 }
+
+type T1 struct{ v int }
+
+func (t *T1) M() int { return t.v + 1 }
+
+type T2 struct{ v int }
+
+func (t *T2) M() int { return t.v + 2 }
+
+type T3 struct{ v int }
+
+func (t *T3) M() int { return t.v + 3 }
+
+type T4 struct{ v int }
+
+func (t *T4) M() int { return t.v + 4 }
+
+type T5 struct{ v int }
+
+func (t *T5) M() int { return t.v + 5 }
+
+type T6 struct{ v int }
+
+func (t *T6) M() int { return t.v + 6 }
+
+type T7 struct{ v int }
+
+func (t *T7) M() int { return t.v + 7 }
+
+type T8 struct{ v int }
+
+func (t *T8) M() int { return t.v + 8 }
+
+type T9 struct{ v int }
+
+func (t *T9) M() int { return t.v + 9 }
+
+type T10 struct{ v int }
+
+func (t *T10) M() int { return t.v + 10 }
+
+type T11 struct{ v int }
+
+func (t *T11) M() int { return t.v + 11 }
+
+type T12 struct{ v int }
+
+func (t *T12) M() int { return t.v + 12 }
+
+type T13 struct{ v int }
+
+func (t *T13) M() int { return t.v + 13 }
+
+type T14 struct{ v int }
+
+func (t *T14) M() int { return t.v + 14 }
+
+type T15 struct{ v int }
+
+func (t *T15) M() int { return t.v + 15 }
+
+type T16 struct{ v int }
+
+func (t *T16) M() int { return t.v + 16 }
+
+type T17 struct{ v int }
+
+func (t *T17) M() int { return t.v + 17 }
+
+type T18 struct{ v int }
+
+func (t *T18) M() int { return t.v + 18 }
+
+type T19 struct{ v int }
+
+func (t *T19) M() int { return t.v + 19 }
+
+var total int
+
+func sink(a any) {
+	if p, ok := a.(I); ok {
+		total += p.M()
+	}
+}
+
+func f(xs []I) {
+	sink(xs[0])
+	sink(xs[1])
+	sink(xs[2])
+	sink(xs[3])
+	sink(xs[0])
+	sink(xs[1])
+	sink(xs[2])
+	sink(xs[3])
+	sink(xs[0])
+	sink(xs[1])
+}
+
+func main() {
+	f([]I{&T0{0}, &T7{1}, &T13{2}, &T19{3}})
+	println(total)
+}
+`,
+		want: "98\n",
+	},
+	{
 		// The value a range clause declares over a defined slice or array type
 		// of pointers, handed on as a pointer: its element was read off the
 		// written type alone, which a defined type's is not, and `f(s)` said

@@ -39298,7 +39298,7 @@ func (e *emitter) ifaceRebindC(dst, dstIface, src, srcIface string, types []stri
 	}
 	ind()
 	fmt.Fprintf(&b, "%s.data = %s.data;\n", dst, e.varRef(src))
-	for i, ct := range types {
+	for _, ct := range types {
 		// The test compares the SOURCE's table, which exists only where something
 		// put that type into the source's interface: widening a Probe to a Named
 		// listed every type implementing Probe, and a *Const no Probe ever held had
@@ -39306,10 +39306,14 @@ func (e *emitter) ifaceRebindC(dst, dstIface, src, srcIface string, types []stri
 		if !e.needVTable(dstIface, ct) || !e.needVTable(srcIface, ct) {
 			return "", false
 		}
+		// Each test is an if of its own, not an else of the one before: a table
+		// is one (interface, type) pair, so at most one test holds and the two
+		// forms mean the same, but the backend's dead-register pass follows
+		// every conditional jump ahead of it, eight deep, and a chain of twenty
+		// tests, ten times in a function, kept the build past ten minutes, where
+		// flat tests are conditional moves and no jumps (dom139's L2,
+		// bpf's tests: twenty instruction types, each viewed as an any).
 		ind()
-		if i != 0 {
-			b.WriteString("else ")
-		}
 		fmt.Fprintf(&b, "if (%s) %s.vt = &%s;\n", e.assertOKC(src, srcIface, ct), dst, e.ifaceVTVar(dstIface, ct))
 	}
 	return b.String(), true

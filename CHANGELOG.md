@@ -75,6 +75,16 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A build that took past ten minutes: an interface value viewed as another
+  interface over many types**, twenty types put into an interface and a value
+  of it handed as an `any` ten times in one function, kept `ogo build` in the
+  target's C compiler for more than ten minutes (ten types, 47 s). Each such
+  view tests which type the value holds, and the tests were written as a chain
+  of `else if`, whose jumps the backend's dead-register pass follows ahead
+  eight deep, every way. The tests are written each on its own, the same
+  meaning, since a value holds one type: the program builds in a second. In
+  every release checked (v0.50.0, v1.0.0-rc.5). Found by dom139: x/net's bpf
+  tests, its twenty instruction types.
 - **A build refused by both C compilers: a negative constant negated in a
   composite literal's element**, `LoadExtension{Num: Extension(-extOffset +
   k)}` of a `const extOffset = -0x1000`, or `[]int32{-small}` of a `const small
