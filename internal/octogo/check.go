@@ -283,6 +283,7 @@ type File struct {
 	labelDecls        map[string]Token            // every label DECLARED in the function being checked: Go scopes a label to the whole function, not to a block, so two sibling ones collide and an unreferenced one is an error
 	labelSites        map[string]labelSite        // where each label stands (scope + offset), for goto's two safety rules
 	gotos             []gotoRef                   // every goto of the function being checked, resolved after the walk (a goto may name a label declared later)
+	defers            []Token                     // every defer of the function being checked, asked after the walk whether a goto back runs it again (checkGotos)
 	gotoLabels        map[string]bool             // labels any goto of the function names, scanned ahead: a targeted label is reachable however the flow above it ended
 	labelUsed         map[string]bool             // the labels a break or continue named, for the unused report
 	localVars         []*VarDeclaration           // local variables of the function body being checked, for the unused-variable report
@@ -744,6 +745,7 @@ func (f *File) checkFuncBody(pkg *Scope, n Node) {
 	f.labelUsed = map[string]bool{}
 	f.labelSites = map[string]labelSite{}
 	f.gotos = nil
+	f.defers = nil
 	f.gotoLabels = map[string]bool{}
 	var results []retResult
 	var body Node
@@ -2327,7 +2329,16 @@ type gotoRef struct {
 // (the label's scope must be the goto's own or one enclosing it); and a FORWARD
 // jump may not skip a declaration that is in scope at the label -- the variable
 // would exist without its initialization ever running.
+//
+// And OctoGo's of a defer: a BACKWARD jump makes a loop of what stands between
+// its label and it, and a defer there is refused as one inside a for loop is.
+// Each defer has one slot of its arguments, and a goto back ran it again over
+// them: Go runs a deferred call for every pass, and the slot ran the last pass's
+// once (dom140's F1). The region is the text from the label to the goto: a goto
+// may not jump into a block, so every way back to a statement passes a goto back
+// at or after it to a label at or before it.
 func (f *File) checkGotos(fnScope *Scope) {
+	again := map[int]bool{}
 	for _, g := range f.gotos {
 		site, ok := f.labelSites[g.label.Src()]
 		if !ok {
@@ -2346,7 +2357,15 @@ func (f *File) checkGotos(fnScope *Scope) {
 			continue
 		}
 		if site.offset < g.offset {
-			continue // a backward jump introduces nothing
+			// A backward jump introduces nothing, and runs again what stands
+			// between the label and it.
+			for _, d := range f.defers {
+				if off := d.Position().Offset; off > site.offset && off < g.offset && !again[off] {
+					again[off] = true
+					f.err(d.Position(), "defer is not allowed where goto %s runs it again", g.label.Src())
+				}
+			}
+			continue
 		}
 		for sc := site.scope; sc != nil; sc = sc.Parent {
 			for _, d := range sc.Declarations {
@@ -2614,6 +2633,8 @@ func (f *File) checkStatement(s *Scope, results []retResult, stmt Node) {
 				isDefer, kwTok, kwIdx = true, f.tok(c.tok), c.tok
 				if f.loopDepth > 0 {
 					f.err(f.tok(c.tok).Position(), "defer is not allowed inside a for loop")
+				} else {
+					f.defers = append(f.defers, f.tok(c.tok))
 				}
 			}
 		}
@@ -11550,10 +11571,10 @@ func (f *File) checkFuncLiterals(s *Scope, n Node) {
 		// A literal is a function of its own, and a label's scope is a function: its
 		// labels neither collide with the enclosing function's nor satisfy them.
 		savedLabels, savedDecls, savedUsed := f.labels, f.labelDecls, f.labelUsed
-		savedSites, savedGotos := f.labelSites, f.gotos
+		savedSites, savedGotos, savedDefers := f.labelSites, f.gotos, f.defers
 		f.labels, f.labelDecls, f.labelUsed = nil, map[string]Token{}, map[string]bool{}
 		savedGotoLabels := f.gotoLabels
-		f.labelSites, f.gotos, f.gotoLabels = map[string]labelSite{}, nil, map[string]bool{}
+		f.labelSites, f.gotos, f.gotoLabels, f.defers = map[string]labelSite{}, nil, map[string]bool{}, nil
 		// A literal written at PACKAGE level -- in a variable's initializer -- has no
 		// function around it to borrow the rest of a body's bookkeeping from: the
 		// locals to report unused, the targets a bare assignment writes, the
@@ -11614,7 +11635,7 @@ func (f *File) checkFuncLiterals(s *Scope, n Node) {
 			f.localVars, f.writeTargets, f.clauseFallthrough, f.refs = savedLocals, savedWrites, savedFall, savedRefs
 		}
 		f.labels, f.labelDecls, f.labelUsed = savedLabels, savedDecls, savedUsed
-		f.labelSites, f.gotos, f.gotoLabels = savedSites, savedGotos, savedGotoLabels
+		f.labelSites, f.gotos, f.gotoLabels, f.defers = savedSites, savedGotos, savedGotoLabels, savedDefers
 	}
 }
 

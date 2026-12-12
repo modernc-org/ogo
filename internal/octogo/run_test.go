@@ -29380,6 +29380,47 @@ func main() {
 		want: "true true\ntrue 9\ntrue true\ntrue true true true true\n",
 	},
 	{
+		// A defer beside a loop a goto back makes: one before its label, after
+		// the goto or past a forward goto runs once, as Go's does; one between
+		// the label and the goto back is refused as one in a for loop is, where
+		// it had run once with the last pass's arguments (dom140's F1,
+		// found/f1-defer-goto).
+		name: "a defer beside a loop a goto back makes",
+		src: `var calls int
+
+func note(k int) {
+	calls = calls*10 + k
+}
+
+func f(n int) (r int) {
+	defer note(9)
+	i := 0
+again:
+	i++
+	if i < n {
+		goto again
+	}
+	defer note(i)
+	if n > 2 {
+		goto skip
+	}
+	defer note(5)
+skip:
+	r = i
+	return
+}
+
+func main() {
+	for n := 1; n <= 3; n++ {
+		calls = 0
+		r := f(n)
+		println(n, r, calls)
+	}
+}
+`,
+		want: "1 1 519\n2 2 529\n3 3 39\n",
+	},
+	{
 		// A constant spelled as its value where the emitter writes one, a
 		// literal's element, negated: `-extOffset` of a negative constant was
 		// `--4096`, a decrement neither C compiler builds (dom139's L1, bpf's

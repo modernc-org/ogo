@@ -636,5 +636,6 @@ supported.
   in a send, a receive, a `close` or a `range`. Go takes it, and every operation on it
   blocks for ever.
 - **Unreachable code** is an error, which `go vet` only reports.
-- **`defer` in a loop**, and **`go` of a builtin**, `go println(x)`.
+- **`defer` in a loop**, a `for` loop or one a goto back makes, and **`go` of a
+  builtin**, `go println(x)`.
 - **`recover`** and **complex numbers** are planned. Generics are an open question.

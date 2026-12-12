@@ -36,6 +36,16 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Behaviour changes
 
+- **A `defer` between a label and a goto back to it is refused, as one in a
+  `for` loop is**: the goto makes a loop, and Go defers a call for every pass.
+  OctoGo keeps one slot of a defer's arguments, and the call ran once, with
+  the last pass's: `again: defer note(i + 1); i++; if i < n { goto again }`
+  ran note(3) alone where Go runs note(3), note(2) and note(1), on the host
+  and on the board. A defer before the label, after the goto, or one a
+  forward goto jumps past runs once and builds as before. In every release
+  (v0.50.0 and v1.0.0-rc.5 checked). Found by dom140, probing the shape of
+  x/net's html tokenizer, whose readScript defers ahead of a state machine of
+  gotos.
 - **A type switch binding the name of its operand, `switch x := x.(type)`, has
   its clauses checked as any other's**: a duplicate case (`case *T:`, `case
   nil:` or an interface twice), `var t *T = x` or `x == 3` in a clause of

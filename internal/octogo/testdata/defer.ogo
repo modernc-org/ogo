@@ -1,7 +1,8 @@
 // A "defer" statement schedules a call to run just before the enclosing function
 // returns. It is resolved statically (no runtime defer stack), so it is supported
-// except inside a "for" loop, where the number of deferred calls is not statically
-// bounded. Its callee and arguments are checked exactly as an ordinary call's.
+// except inside a loop, a "for" loop or one a goto back makes, where the number of
+// deferred calls is not statically bounded. Its callee and arguments are checked
+// exactly as an ordinary call's.
 
 type T struct{ v int }
 
@@ -63,4 +64,62 @@ func inNestedForLoop() {
 		}
 		x = x + 1
 	}
+}
+
+// A goto back makes a loop of what stands between its label and it, and a "defer"
+// there is rejected as one inside a for loop is (dom140's F1): Go defers a call
+// for every pass, and the one slot of its arguments ran the last pass's once.
+func inGotoLoop(n int) {
+	i := 0
+again:
+	// ERROR "defer is not allowed where goto again runs it again"
+	defer take(i)
+	i++
+	if i < n {
+		goto again
+	}
+}
+
+// Nested in a block and a switch, and between two labels a goto names.
+func inNestedGotoLoop(n int) {
+	i := 0
+top:
+	i++
+mid:
+	switch i {
+	case 2:
+		{
+			// ERROR "defer is not allowed where goto mid runs it again"
+			defer take(i)
+		}
+	}
+	if i%2 == 1 && i < n {
+		i++
+		goto mid
+	}
+	if i < n {
+		goto top
+	}
+}
+
+// A "defer" before the label, or after the goto, runs once, and so does one a
+// forward goto jumps past, and one in a function literal with no loop of its own.
+func besideGotoLoop(n int) {
+	defer take(n)
+	i := 0
+again:
+	i++
+	if i < n {
+		goto again
+	}
+	defer take(i)
+	if n > 1 {
+		goto skip
+	}
+	defer cleanup()
+skip:
+	f := func() {
+		defer cleanup()
+	}
+	f()
 }

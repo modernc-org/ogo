@@ -2703,7 +2703,8 @@
 // blocks.
 //
 // Strict Restriction: "defer" statements are forbidden inside "for" loops or
-// any dynamically unbounded control flow blocks. In a zero-allocation
+// any dynamically unbounded control flow blocks, the loop a goto makes back to
+// a label before the defer among them. In a zero-allocation
 // environment, accumulating an unknown number of deferred calls would require
 // dynamic heap allocation or an infinitely growing Hub RAM stack. Bounding
 // "defer" to the static block scope guarantees safe, predictable execution on
