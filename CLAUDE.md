@@ -724,6 +724,13 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   upstream as a draft; type switches binding a name over about 80 cases
   past the backend's registers; a variable declared from a local literal
   keeping its mark when assigned again) -- 0
+- dom140 (2026-12-12), a data centre's power gateway (golang.org/x/net's
+  html tokenizer and html/atom ported with their tests, two PDUs' and a
+  UPS's status pages scraped, the rack on a cog serving them in chunks),
+  the first round after dom139's failed one, on master 0f8edc3: failed: a
+  silent fault (a defer between a label and a goto back to it ran once,
+  with the last pass's arguments, where Go defers every pass's, on the
+  host and the board; refused now as one in a for loop is; 357c29e) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1904,6 +1911,9 @@ section. A new finding goes there; the rule it leaves goes here too.
   scope its clauses read the operand from, and every question of them was
   asked of a variable typed by nothing.** (dom138, opScope;
   found/f2-tswitch-case).
+  **A rule asked of a for loop is asked of the loop a goto back makes: a
+  defer was refused in one and built in the other, its call run once with
+  the last pass's arguments.** (dom140, checkGotos; found/f1-defer-goto).
 - **A question a walk answers is answered by the walk wherever it is asked: a field
   asked one step away read only the written type, and a table of test cases has
   none** (dom97, sweeps/anon-fields). **A walk that types a literal's variable
