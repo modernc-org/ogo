@@ -85,6 +85,17 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A build refused by both C compilers, or by `ogo build`: nil handed to a
+  goroutine or to a deferred call**. `go worker(nil)` for a slice parameter
+  was written `0` into the goroutine's slot, as was nil at a deferred
+  function literal's slice parameter, and a variadic pack's slice element of
+  a deferred call: "incompatible types" from gcc, "Expected multiple values"
+  from the target's compiler. `defer f(nil)` and `defer t.m(nil)` for a
+  slice, a pointer, a channel, a function or an `unsafe.Pointer` parameter
+  were refused as "cannot infer the type of a deferred call argument". nil
+  is now its parameter's zero, as a plain call writes it. Loud: no binary
+  was ever wrong. Found by dom141: an induction hardening line's plant cog
+  started with no saved state.
 - **A build that took past ten minutes: an interface value viewed as another
   interface over many types**, twenty types put into an interface and a value
   of it handed as an `any` ten times in one function, kept `ogo build` in the

@@ -160,6 +160,14 @@ func (e *emitter) f64TypedConst(n Node) bool {
 // it converts to where ct is one (f64ConstOf), since no literal converts to a
 // float64, and anything else as itself.
 func (e *emitter) emitValueAs(ct string, ast []int32) {
+	// nil where a slice is wanted is the slice's zero header: alone it is the
+	// null pointer 0, which neither C compiler takes for three words -- `defer
+	// show(nil)` of a deferred literal taking a []byte was captured `= 0`
+	// (dom141, found/l1-nil-arg).
+	if e.isSliceCType(e.underlyingCType(ct)) && e.isNilExpr(ast) {
+		e.emit("(" + ct + "){0}")
+		return
+	}
 	switch e.underlyingCType(ct) {
 	case cF64:
 		if c, ok := e.f64ConstOf(ast); ok {

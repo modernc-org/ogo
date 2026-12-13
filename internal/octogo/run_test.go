@@ -29421,6 +29421,64 @@ func main() {
 		want: "1 1 519\n2 2 529\n3 3 39\n",
 	},
 	{
+		// nil handed to a parameter of a goroutine or a deferred call: a
+		// slice's was written 0 into the goroutine's slot and into a deferred
+		// literal's capture, neither C compiler building it, and a slice's, a
+		// pointer's, a channel's or a function's at a deferred function or
+		// method was "cannot infer the type of a deferred call argument"
+		// (dom141's L1, the hardening line's `go plantRun(nil)`;
+		// found/l1-nil-arg).
+		name: "nil handed to a goroutine and to a deferred call",
+		src: `type B []byte
+
+var done = make(chan int)
+
+func worker(x []byte, n int) {
+	println(x == nil, len(x), n)
+	done <- 1
+}
+
+func take(x []int, p *int, c chan int, f func() int, b B) {
+	println(x == nil, p == nil, c == nil, f == nil, b == nil)
+}
+
+func pack(n int, xs ...[]byte) {
+	println(n, len(xs), xs[0] == nil, xs[1] == nil)
+}
+
+type T struct{ k int }
+
+func (t *T) m(x B, n int) {
+	println(x == nil, n+t.k)
+}
+
+var t = T{k: 100}
+
+func run() {
+	defer take(nil, nil, nil, nil, (nil))
+	defer pack(3, nil, (nil))
+	defer t.m(nil, 4)
+	defer func(x []int, n int) {
+		println(x == nil, n)
+	}(nil, 5)
+	go worker(nil, 6)
+	<-done
+	go func(x B, n int) {
+		println(x == nil, n)
+		done <- 1
+	}((nil), 7)
+	<-done
+	println("run")
+}
+
+func main() {
+	run()
+	println("end")
+}
+`,
+		want: "true 0 6\ntrue 7\nrun\ntrue 5\ntrue 104\n3 2 true true\ntrue true true true true\nend\n",
+	},
+	{
 		// A constant spelled as its value where the emitter writes one, a
 		// literal's element, negated: `-extOffset` of a negative constant was
 		// `--4096`, a decrement neither C compiler builds (dom139's L1, bpf's

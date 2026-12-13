@@ -2764,6 +2764,12 @@ func (e *emitter) emitGo(nodes []Node) {
 		// constant", wherever the assignment stands -- while it takes the same
 		// braces in a declaration.
 		rhs := e.goArgC(a)
+		// nil at a slice parameter is the slice's zero header, bound as a literal
+		// is: written as itself it was the null pointer 0, `go worker(nil)`, which
+		// neither C compiler takes for three words (dom141, found/l1-nil-arg).
+		if e.isSliceCType(e.underlyingCType(site.args[i+first])) && e.isNilExpr(a.ast) {
+			rhs = "(" + site.args[i+first] + "){0}"
+		}
 		if strings.HasPrefix(rhs, "(") && strings.Contains(rhs, "){") {
 			tmp := e.newTmp()
 			e.ind()
@@ -40698,6 +40704,15 @@ func (e *emitter) emitDefer(nodes []Node) {
 			d.args = append(d.args, deferArg{ctype: paramTypes[i], expr: a.ast})
 			continue
 		}
+		// nil is a constant, nothing to capture: the replay writes it as its
+		// parameter's nil, a slice's zero header among them. Asked its type here,
+		// a slice's, a pointer's, a channel's or a function's nil was "cannot
+		// infer the type of a deferred call argument", and a literal's slice
+		// parameter's was captured `= 0` (dom141, found/l1-nil-arg).
+		if e.isNilExpr(a.ast) {
+			d.args = append(d.args, deferArg{expr: a.ast, inline: true})
+			continue
+		}
 		ct, ok := e.inferCType(a.ast)
 		if !ok {
 			e.fail("cannot infer the type of a deferred call argument")
@@ -55507,6 +55522,13 @@ func (e *emitter) emitCallArgs(cname string, callSuffix []int32) {
 		if e.deferReplay >= 0 {
 			var names []string
 			for i := at; i < len(args); i++ {
+				// nil, replayed as written, packed into a slice element is the
+				// slice's zero header, as packVariadic writes it (dom141,
+				// found/l1-nil-arg).
+				if a := e.deferReplayArgs[i]; a.inline && e.isNilExpr(a.expr) && e.isSliceCType(e.underlyingCType(elem)) {
+					names = append(names, "("+elem+"){0}")
+					continue
+				}
 				names = append(names, replayed(i))
 			}
 			pack = e.packVariadicNames(elem, names)
