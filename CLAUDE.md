@@ -731,6 +731,14 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   silent fault (a defer between a label and a goto back to it ran once,
   with the last pass's arguments, where Go defers every pass's, on the
   host and the board; refused now as one in a for loop is; 357c29e) -- 0
+- dom141 (2026-12-13), an induction hardening line (gonum's mathext over its
+  cephes and gonum internals, mathext/prng and floats/scalar ported with
+  their tests, the plant and a tester on cogs, the shift's quality
+  statistics over the special functions), the first round after dom140's
+  failed one, on master 14cbe34: clean, one loud fault fixed (nil handed to
+  a goroutine's or a deferred call's parameter, written 0 for a slice, C
+  neither compiler builds, or asked a type it has none of, a refusal;
+  1e94af7) -- 1
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1839,7 +1847,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   theirs.** (dom121, resultAssignable; sweeps/fwd-types). **A DEFERRED OR
   STARTED CALL IS A ROW**: **a new callee shape
   is swept under plain, `defer` and `go`, with a store into the callee after the
-  statement**.
+  statement**. **An argument's shape is swept under plain, `defer` and `go` as a
+  callee's is: nil at a slice was its parameter's zero in a plain call, 0 in a
+  goroutine's slot, and no type at all to a deferred call's capture.** (dom141,
+  found/l1-nil-arg).
 - **WHAT HAS NO KIND IS ASKED NOTHING**: **when a rule is written against a Kind, ask
   what it says of each category that has none**. **FIFTEEN RULES ACROSS THE
   CATEGORIES**: **A new rule refusing on a category asks it of each way the checker
