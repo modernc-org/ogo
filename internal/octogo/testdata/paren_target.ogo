@@ -69,7 +69,7 @@ func bad() {
 	(p).x, s = "b", "c"
 	// ERROR "cannot use .b. of type string as type int in assignment"
 	(x), s = "b", "c"
-	// ERROR "cannot use result 2 of si\(\) \(type int\) as type string in assignment"
+	// ERROR "cannot use result 1 of si\(\) \(type string\) as type int in assignment"
 	(*px), s = si()
 	// ERROR "cannot assign to \(&x\)"
 	(&x) = 3

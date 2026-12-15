@@ -3777,8 +3777,9 @@ func (f *File) checkHeaderAssign(s *Scope, targets, values []Node) {
 			}
 			continue
 		}
-		// An element of a string, `if s[0] = 'x'; ...`, as the statement refuses it.
-		if f.stringElemTarget(s, t, base, stars, steps, false) {
+		// An element of a string, `if s[0] = 'x'; ...`, and what a call's value
+		// holds, `for sv(1).n = 7; ...`, as the statement refuses them.
+		if f.headerPlaceErr(s, t) {
 			continue
 		}
 		bare := len(steps) == 0 && stars == 0
@@ -3787,7 +3788,11 @@ func (f *File) checkHeaderAssign(s *Scope, targets, values []Node) {
 			if bare {
 				f.err(base.Position(), "cannot assign to %s", base.Src())
 			}
-			continue
+			// `if pm(1).n = v; ...`: a place reached through the call's value,
+			// asked below (dom143).
+			if len(steps) == 0 || steps[0].sym != CallSuffix {
+				continue
+			}
 		}
 		if bare {
 			f.checkAssignType(s, base, values[i], true)
@@ -3888,11 +3893,14 @@ func (f *File) exprTarget(n Node) (base Token, steps []Node, stars int, ok bool)
 				if base, stars, ok = f.targetHead(c); !ok {
 					paren = c
 				}
-			case Selector, Index:
+			case Selector, Index, CallSuffix:
 				steps = append(steps, c)
 			default:
 				return Token{}, nil, 0, false
 			}
+		}
+		if len(steps) != 0 && steps[len(steps)-1].sym == CallSuffix && stars == 0 {
+			return Token{}, nil, 0, false // `pm(1)`: a call's value is no place
 		}
 		if paren.sym != 0 {
 			// `(x)`, `(p).x`, `(*p).x` and `(&v).x` are Go's shorthand for x, p.x
@@ -3941,11 +3949,17 @@ func (f *File) exprTarget(n Node) (base Token, steps []Node, stars int, ok bool)
 		if kids[1].sym != FactorSuffix {
 			return Token{}, nil, 0, false
 		}
+		// A call the steps go on past, `pm(1).n`, `*pi(1)`, `lib.PM(1).N`: typed
+		// by targetTypeNode's walk (dom143). A call last with no star is a value,
+		// no place.
 		for st := range it(kids[1].ast) {
-			if st.sym != Selector && st.sym != Index {
+			if st.sym != Selector && st.sym != Index && st.sym != CallSuffix {
 				return Token{}, nil, 0, false
 			}
 			steps = append(steps, st)
+		}
+		if len(steps) != 0 && steps[len(steps)-1].sym == CallSuffix && stars == 0 {
+			return Token{}, nil, 0, false
 		}
 	}
 	return f.tok(kids[0].tok), steps, stars, true
@@ -5279,6 +5293,9 @@ func (f *File) conversionTarget(s *Scope, e Node) bool {
 // = "s"`, `h.n = "s"` and `i += "s"` for an int went through, the last as far as the
 // emitter's word about concatenation.
 func (f *File) checkPostOp(s *Scope, lhs []Node, op Symbol, opSrc string, rhs []Node) {
+	if op != ASSIGN && len(lhs) == 1 && f.headerPlaceErr(s, lhs[0]) {
+		return // `if g.s[0]++; ...`, `switch sa(1)[0] += 2; ...`: no place
+	}
 	switch {
 	case op == ASSIGN:
 		if v, ok := f.rhsValueCount(s, rhs); ok && v != len(lhs) {
@@ -13368,7 +13385,15 @@ func (f *File) checkQualifiedAssign(s *Scope, qual Token, postfix Node) {
 		return
 	}
 	switch imp.Import.Pkg.Scope.Declarations[member.Src()].(type) {
-	case *ConstDeclaration, *FuncDeclaration, *TypeDeclaration:
+	case *FuncDeclaration:
+		// `pkg.F(1).x[2] = 7`: what the call hands back is assigned through, not
+		// the function. A chain crossPkgReachedField does not model was "cannot
+		// assign to pkg.F" (dom143, found/l1-header-call-target).
+		if qualifiedCallStepped(postfix) {
+			return
+		}
+		f.err(member.Position(), "cannot assign to %s.%s", qual.Src(), member.Src())
+	case *ConstDeclaration, *TypeDeclaration:
 		f.err(member.Position(), "cannot assign to %s.%s", qual.Src(), member.Src())
 	}
 }
@@ -13441,6 +13466,21 @@ func (f *File) errAt(pos token.Position) bool {
 		}
 	}
 	return false
+}
+
+// qualifiedCallStepped reports whether a qualified target's member is called and
+// the chain goes on past the call, `pkg.F(1).x` and `pkg.F(1)[2]`: the target is
+// then reached through what the call hands back. The operator an assignment's
+// target carries as a trailing step is no step.
+func qualifiedCallStepped(suffix Node) bool {
+	var steps []Node
+	for c := range it(suffix.ast) {
+		steps = append(steps, c)
+	}
+	for len(steps) != 0 && steps[len(steps)-1].sym == PostfixOp {
+		steps = steps[:len(steps)-1]
+	}
+	return len(steps) > 2 && steps[0].sym == Selector && steps[1].sym == CallSuffix
 }
 
 // qualifiedFirstMember reads the first selector of a qualified chain and reports
@@ -21120,7 +21160,18 @@ func (f *File) checkWalkedTargets(s *Scope, head, postfix Node, rhs []Node, lhsI
 func (f *File) walkedTargets(s *Scope, head, postfix Node) []typeAt {
 	at := func(ah Node, steps []Node) typeAt {
 		base, stars, ok := f.targetHead(ah)
-		if !ok || len(steps) == 0 && stars == 0 {
+		if !ok {
+			// A head in parentheses, `(*pm(1)).n, k = f()`, walked as
+			// checkParenTarget walks it: read as nothing, a string went into
+			// the int (dom143).
+			if inner, isParen := f.parenHeadInner(ah); isParen {
+				if tn, in := f.parenTargetType(s, inner, steps); tn != nil {
+					return typeAt{tn, in, f}
+				}
+			}
+			return typeAt{}
+		}
+		if len(steps) == 0 && stars == 0 {
 			return typeAt{}
 		}
 		if tn, in := f.targetTypeNode(s, base, steps, stars); tn != nil {
@@ -21202,23 +21253,46 @@ func (f *File) checkCallValueTargets(s *Scope, head, postfix Node) {
 }
 
 // checkCallValueTarget is checkCallValueTargets for one target: its base id, the
-// position it starts at and the steps after it.
-func (f *File) checkCallValueTarget(s *Scope, id Token, at int32, steps []Node) {
+// position it starts at and the steps after it. It reports whether the target is
+// no place, said once where two checks of a header ask it.
+func (f *File) checkCallValueTarget(s *Scope, id Token, at int32, steps []Node) bool {
 	// A slice expression is a value, `xs[1:]`, and no target either: the walks
 	// typing a target read its slice step as an index, so `xs[1:] += 1` and
 	// `arr[1:]++` were taken as stores into an element.
 	if n := len(steps); n != 0 && steps[n-1].sym == Index && f.indexIsSlice(steps[n-1]) {
-		f.err(id.Position(), "cannot assign to %s (neither addressable nor a map index expression)",
-			f.sourceSpan(at, steps[n-1].End()))
-		return
+		if !f.errAt(id.Position()) {
+			f.err(id.Position(), "cannot assign to %s (neither addressable nor a map index expression)",
+				f.sourceSpan(at, steps[n-1].End()))
+		}
+		return true
 	}
 	if !slices.ContainsFunc(steps, func(n Node) bool { return n.sym == CallSuffix }) {
-		return
+		return false
 	}
 	if w := f.callChainWalk(s, id, steps); w.known && !w.addr {
-		f.err(id.Position(), "cannot assign to %s (neither addressable nor a map index expression)",
-			f.sourceSpan(at, steps[len(steps)-1].End()))
+		if !f.errAt(id.Position()) {
+			f.err(id.Position(), "cannot assign to %s (neither addressable nor a map index expression)",
+				f.sourceSpan(at, steps[len(steps)-1].End()))
+		}
+		return true
 	}
+	return false
+}
+
+// headerPlaceErr refuses a header's target that is no place -- an element of a
+// string, `if g.s[0]++; ...`, `for lib.Str(1)[0] = 'x'; ...`, and what a call's
+// value holds, `for sv(1).n = 7; ...`, `if sa(1)[0]++; ...` -- as the statement
+// refuses one (stringElemTarget, checkCallValueTarget). An if's or a switch's
+// step and a for's init asked neither, and the for's init of a call's value built,
+// a store into a temporary nobody reads (dom143, found/l1-header-call-target/rej5).
+func (f *File) headerPlaceErr(s *Scope, t Node) bool {
+	if base, steps, stars, ok := f.exprTarget(t); ok && f.stringElemTarget(s, t, base, stars, steps, false) {
+		return true
+	}
+	if id, steps, ok := f.headerCallTarget(t); ok {
+		return f.checkCallValueTarget(s, id, t.Pos(), steps)
+	}
+	return false
 }
 
 // headerCallTarget reads a target an if or a switch header writes -- the first one
@@ -21396,7 +21470,8 @@ func (f *File) checkWalkedTarget(s *Scope, ah Node, steps []Node, value Node, so
 		}
 		return
 	}
-	if sole && stars == 1 && len(steps) <= 1 && f.resultType(in, tn).known && !f.isImportQualifier(s, base.Src()) {
+	if sole && stars == 1 && len(steps) <= 1 && f.resultType(in, tn).known && !f.isImportQualifier(s, base.Src()) &&
+		!slices.ContainsFunc(steps, func(n Node) bool { return n.sym == CallSuffix }) {
 		// checkDerefAssign's or checkDerefFieldAssign's: a pointee of a Kind. Not
 		// another package's pointer, `*lib.PK = v`, which neither reads, and which
 		// was asked nothing whatever lib wrote.
@@ -21649,6 +21724,47 @@ func (f *File) targetHead(ah Node) (base Token, stars int, ok bool) {
 // a type another package declares, a variable whose type its initializer does not
 // write -- and the scope the answer's names are resolved in.
 func (f *File) targetTypeNode(s *Scope, base Token, steps []Node, stars int) (TypeNode, *Scope) {
+	if tn, in := f.targetTypeNodeWritten(s, base, steps, stars); tn != nil {
+		return tn, in
+	}
+	return f.targetTypeNodeCalled(s, base, steps, stars)
+}
+
+// targetTypeNodeCalled is targetTypeNode for a chain through a call its written
+// walk does not follow -- a method's, `m.me(1).wins[2]`, another package's
+// function's, `lib.PM(1).N`, a call past a field, `h.get(1).n` -- typed by the
+// walk that types the chain as a value (callChainWalk), its leading stars after,
+// `*pi(1)`. A type a qualified walk reached is named as this file names it
+// (requalifiedType). Asked of nothing, a string went into an int through each, in
+// a statement and in a header (dom143, found/l1-header-call-target/rej3).
+func (f *File) targetTypeNodeCalled(s *Scope, base Token, steps []Node, stars int) (TypeNode, *Scope) {
+	if !slices.ContainsFunc(steps, func(n Node) bool { return n.sym == CallSuffix }) {
+		return nil, nil
+	}
+	w := f.callChainWalk(s, base, steps)
+	if !w.known || w.t.tn == nil || w.t.s == nil {
+		return nil, nil
+	}
+	if w.home == nil {
+		return f.targetTypeNodeIn(w.t.s, w.t.tn, nil, stars)
+	}
+	tn, in := f.targetTypeNodeIn(w.t.s, w.t.tn, nil, stars)
+	switch {
+	case tn == nil:
+		return nil, nil
+	case in == Universe:
+		return tn, in
+	case in != w.home && (in.Kind != FileScope || in.Parent != w.home):
+		return nil, nil
+	}
+	if rq, ok := f.requalifiedType(w.home, w.qual, tn); ok {
+		return rq, s
+	}
+	return nil, nil
+}
+
+// targetTypeNodeWritten is targetTypeNode's walk of the types written.
+func (f *File) targetTypeNodeWritten(s *Scope, base Token, steps []Node, stars int) (TypeNode, *Scope) {
 	var t typeAt
 	switch d := f.foundOrQualifier(s, base.Src()).(type) {
 	case *VarDeclaration:

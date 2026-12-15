@@ -48,6 +48,18 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Behaviour changes
 
+- **What is stored where a call leads is asked its type, and whether it is a
+  place**: `*pi(1) = 1.5`, `(*pm(1)).n = "x"`, `m.me(1).wins[2] = 1.5`,
+  `lib.PM(1).N = "x"` and `*lib.PI(1) = 1.5` -- alone, in a list, from one
+  call's several results, by a compound assignment, in a header or a receive
+  clause -- were asked nothing of the value: a float went into the int,
+  truncated, on the host and on the board, and a string to the C compilers,
+  which refused it, `ogo build` calling it a fault of its own. And what a call
+  hands back by value was taken as a place in a for's init, `for sv(1).n = 7;
+  ...` and `for lib.SA(1)[0] = 7; ...`, a store into a temporary nobody reads.
+  Both are refused in Go's words. In every release checked (v0.50.0,
+  v1.0.0-rc.5). Found by dom143, sweeping what Go refuses beside the targets a
+  call heads.
 - **An unexported field of another package is refused wherever a chain reaches
   it**: `n := lib.M.Sub.n`, `lib.MS[0].wins[1] = 7`, `lib.PMV.wins[1]++` and
   `lib.M.Me(1).wins[0] = 7` read or wrote another package's unexported field
@@ -106,6 +118,12 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A field or an element of what another package's function returns,
+  assigned**: `lib.PM(1).Wins[2] = 7`, `lib.PS(1)[1] = 7` and `lib.PM(1).Sub.A[1]
+  += 7` were refused, "cannot assign to lib.PM", as if the function were
+  assigned to; a single field, `lib.PM(1).N = 7`, built. They build. In every
+  release checked (v0.50.0, v1.0.0-rc.5). Found by dom143, sweeping the targets
+  a call heads across a package boundary.
 - **A build refused by both C compilers, or by `ogo build`: nil handed to a
   goroutine or to a deferred call**. `go worker(nil)` for a slice parameter
   was written `0` into the goroutine's slot, as was nil at a deferred
