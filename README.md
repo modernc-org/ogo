@@ -472,7 +472,13 @@ notes say what passed. It is also unfinished. This section is the honest invento
   and a goroutine in a `--gostack` slot over the slot after it. A check costs three
   instructions on `main`'s cog and about ten on a goroutine's, and only a function on
   a recursion has one. Any other goroutine is fenced too, so one that overruns its
-  slot and still returns ends with the same panic.
+  slot and still returns ends with the same panic. A `--gostack` slot smaller than
+  what its goroutine needs until a check takes over is refused, and where the
+  listing cannot say that, one smaller than its deepest chain of calls, a call
+  through an interface or a function value reaching the shallowest function it may.
+  Before 2026-12-15 only the chains of direct calls were asked, and a goroutine
+  whose deep frame was an interface's method ran past a slot of 200 longs in
+  silence.
 * A **method value** in two shapes, neither an omission. One with a **value
   receiver**: Go copies the receiver where the value is made and there is nowhere to
   copy to, while binding the address instead would alias the variable, so the program

@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -254,6 +255,30 @@ member fnT ` + member + `
 			}
 		})
 	}
+	// The floor a --gostack slot is held to (goNeed.atLeast): each call through a
+	// register at the shallowest function it may reach, whichever the value
+	// holds, where the C says what each call reaches; where it does not, the
+	// direct calls' alone. Until dom144 every such call added nothing, and a
+	// goroutine whose deep frame was an interface's method ran past its slot.
+	direct := 1 + (16+20+3)/4 // trampoline, use
+	for _, tc := range []struct {
+		name    string
+		c       string
+		calls   int
+		atLeast int
+	}{
+		{"the floor reads a call at its shallowest target", viaTable, 1, 1 + (16+20+56+3)/4},
+		{"the floor reads each call at its shallowest target, the deepest of them", viaTyped("big"), 2, 1 + (16+20+4016+3)/4},
+		{"the floor reads a call no table is of as nothing", viaNoTable, 2, 1 + (16+20+56+3)/4},
+		{"the floor of a listing the C does not account for", viaTable, 2, direct},
+		{"the floor of a listing a call was dropped from", viaTwo, 1, direct},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if g := readStackNeeds(listing(tc.calls), []byte(tc.c)).goTramps["ogo_go0"]; g.atLeast != tc.atLeast {
+				t.Fatalf("a floor of %d longs; want %d", g.atLeast, tc.atLeast)
+			}
+		})
+	}
 	t.Run("a method calling its interface recurses", func(t *testing.T) {
 		c := strings.Replace(viaTable, "static int I_B_M(void* p) { return 2; }",
 			"static int I_B_M(void* p) { I x = *(I*)p; return ((const I_vt*)ogo_iface_vt(x.vt))->ogo_m_M(x.data); }", 1)
@@ -415,6 +440,42 @@ func main() {
 			t.Fatalf("err=%v, want goroutine work's stack refused as more than the slot asked for", err)
 		}
 	})
+	t.Run("asked, through a table or a value", func(t *testing.T) {
+		// A goroutine whose deep frame is an interface's method, or a function
+		// value's, built at --gostack 200 and printed nothing (dom144): the slot is
+		// held to the floor each call through a register gives, the shallowest
+		// function it may reach, and to what the goroutine needs until its
+		// recursion is checked, the deepest.
+		iface := strings.Replace(deep, "func work(n int) {", "type deep interface{ Fill(n int) int }\n\ntype table struct{ k int }\n\nvar tab = table{k: 3}\n\nvar d deep = &tab\n\nfunc (t *table) Fill(n int) int {", 1)
+		iface = strings.Replace(iface, "\tout <- s\n}", "\treturn s + t.k\n}\n\nfunc work(n int) {\n\tout <- d.Fill(n)\n}", 1)
+		iface = strings.Replace(iface, "buf[i] = i * n", "buf[i] = i * n * t.k", 1)
+		value := strings.Replace(iface, "var d deep = &tab", "var f = tab.Fill", 1)
+		value = strings.Replace(value, "d.Fill(n)", "f(n)", 1)
+		for _, src := range []string{iface, value} {
+			if _, err := compile(t, src, false); err != nil {
+				t.Fatalf("sized by the build: %v", err)
+			}
+			if _, err := compile(t, src, true); err == nil || !regexp.MustCompile(`the goroutine started at main\.ogo:\d+, work, needs a stack of at least 6\d\d longs`).MatchString(err.Error()) {
+				t.Fatalf("err=%v, want goroutine work's stack refused as more than the slot asked for", err)
+			}
+		}
+		// Two implementations, the goroutine calling the deep one: the floor reads
+		// the shallow, and the deepest is what the listing says it needs.
+		two := strings.Replace(iface, "var d deep = &tab", "type small struct{}\n\nfunc (s *small) Fill(n int) int { return n }\n\nvar sm small\n\nvar shallow deep = &sm\n\nvar d deep = &tab", 1)
+		two = strings.Replace(two, "out <- d.Fill(n)", "out <- d.Fill(n) + shallow.Fill(n)", 1)
+		if _, err := compile(t, two, true); err == nil || !regexp.MustCompile(`work, needs a stack of 6\d\d longs by the backend's listing, more than the `).MatchString(err.Error()) {
+			t.Fatalf("err=%v, want goroutine work's stack refused as more than the slot asked for", err)
+		}
+		rec := strings.Replace(two, "out <- d.Fill(n) + shallow.Fill(n)", "out <- d.Fill(n) + shallow.Fill(n) + depth(n)", 1) + "\nfunc depth(n int) int {\n\tif n == 0 {\n\t\treturn 0\n\t}\n\treturn 1 + depth(n-1)\n}\n"
+		if _, err := compile(t, rec, true); err == nil || !regexp.MustCompile(`work, needs a stack of 6\d\d longs by the backend's listing until its recursion is checked, more than the `).MatchString(err.Error()) {
+			t.Fatalf("err=%v, want goroutine work's stack refused as more than the slot asked for until its recursion is checked", err)
+		}
+		// What fits is left as asked.
+		small := strings.ReplaceAll(rec, "[600]int", "[60]int")
+		if longs, err := compile(t, small, true); err != nil || longs != def {
+			t.Fatalf("slots of %d longs, err=%v; want the %d asked for", longs, err, def)
+		}
+	})
 	t.Run("past the largest slot", func(t *testing.T) {
 		// Slots of the largest size would leave this goroutine 2,000 longs short,
 		// in silence; the build says so instead, and so it does where --gostack
@@ -456,6 +517,49 @@ func main() {
 			t.Errorf("each cog's end of stack kept: %v, want %v", got, perCog)
 		}
 	}
+	t.Run("a recursion through an embedded interface", func(t *testing.T) {
+		// A method promoted from an embedded interface is a thunk calling through
+		// the field's table, no method's body in it to check: a goroutine
+		// recursing through a chain of 300 links ran past its --gostack slot in
+		// silence (dom144). The thunk is checked.
+		src := `var out = make(chan int)
+
+type reader interface{ Read(n int) int }
+
+type leaf struct{ k int }
+
+func (l *leaf) Read(n int) int { return n + l.k }
+
+type link struct {
+	reader
+}
+
+var chain [300]link
+
+var end = leaf{k: 7}
+
+func work(n int) {
+	for i := 0; i < len(chain)-1; i++ {
+		chain[i].reader = &chain[i+1]
+	}
+	chain[len(chain)-1].reader = &end
+	var r reader = &chain[0]
+	out <- r.Read(n)
+}
+
+func main() {
+	go work(1)
+	println(<-out)
+}
+`
+		if _, err := compile(t, src, false); err == nil || !strings.Contains(err.Error(), "a goroutine recurses") {
+			t.Fatalf("err=%v, want the goroutine's recursion refused", err)
+		}
+		if _, err := compile(t, src, true); err != nil {
+			t.Fatalf("with the stack asked for: %v", err)
+		}
+		checked(t, true, "reader_link_Read")
+	})
 	t.Run("recursion", func(t *testing.T) {
 		// No listing bounds a recursion's depth, and the default slot was a guess
 		// the fence checked only as the goroutine ended; --gostack is the size

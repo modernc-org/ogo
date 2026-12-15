@@ -5,6 +5,7 @@
 package build
 
 import (
+	"maps"
 	"regexp"
 	"slices"
 	"sort"
@@ -196,6 +197,12 @@ type stackNeeds struct {
 	// recMain and recGo are the recursions main's cog and the goroutines reach that
 	// no check covers, by the C names of the functions to check.
 	recMain, recGo []string
+	// goCut is what each goroutine needs until its checks take over, in bytes,
+	// what the panic of one takes among it, by its trampoline as the C names
+	// that; -1 where a recursion it reaches is not checked. goChecked is whether
+	// it reaches a check.
+	goCut     map[string]int
+	goChecked map[string]bool
 	// frames are the functions the C is to give a frame, by the names the C
 	// gives them, for the cog's hardware stack to hold what each call keeps
 	// there (hwFrames); hwDepth is the deepest that stack goes, by the listing's
@@ -358,16 +365,32 @@ func readStackNeeds(listing, c []byte) (r stackNeeds) {
 	// on the way to it went unasked: a mutant's 512 KB array result, beside a
 	// recursive function, built and printed nothing at all. Any chain of direct
 	// calls is one the program may make, so the deepest one entering each
-	// component once is a bound from below; an indirect call's targets are every
-	// function its side takes the address of, which is no chain. A goroutine's is
-	// what a slot --gostack sizes is held to (goNeed.atLeast).
+	// component once is a bound from below. A goroutine's is what a slot --gostack
+	// sizes is held to (goNeed.atLeast). A call through a register reaches one of
+	// the functions its table's slot or its value's type may hold, whichever the
+	// value holds, so the shallowest of them is a bound from below too, where the
+	// C says what each call reaches (siteTargets); a call the C does not say of
+	// reaches every function its side takes the address of, which is no chain.
+	// Until 2026-12-15 no such call was: a goroutine whose 600-long frame was an
+	// interface's method built at --gostack 200 and printed nothing (dom144).
+	sited := map[string][][]string{}
+	for _, n := range names {
+		if fns[n].indirect != 0 && isOwn(n) {
+			if calls, ok := siteTargets(n, fns, scan, byCName); ok {
+				sited[n] = calls
+			}
+		}
+	}
 	least := map[int]int{}
 	var atLeast func(string) int
 	atLeast = func(n string) int {
 		if v, ok := least[direct[n]]; ok {
 			return v
 		}
-		least[direct[n]] = 0 // a cycle back into the component adds nothing
+		// A cycle back into the component adds nothing, and one through a
+		// register into a component on the way to it is answered as far as it
+		// has been read: less than it needs, still a bound from below.
+		least[direct[n]] = 0
 		deep := 0
 		for _, m := range members[all[n]] {
 			if direct[m] != direct[n] {
@@ -377,6 +400,19 @@ func readStackNeeds(listing, c []byte) (r stackNeeds) {
 				if !e.indirect && direct[e.to] != direct[n] && fns[e.to] != nil {
 					deep = max(deep, atLeast(e.to))
 				}
+			}
+			for _, call := range sited[m] {
+				low := -1
+				for _, t := range call {
+					v := 0
+					if direct[t] != direct[n] && fns[t] != nil {
+						v = atLeast(t)
+					}
+					if low < 0 || v < low {
+						low = v
+					}
+				}
+				deep = max(deep, low)
 			}
 		}
 		v := frame[n] + deep
@@ -433,10 +469,23 @@ func readStackNeeds(listing, c []byte) (r stackNeeds) {
 	// nothing, which is the check's margin.
 	written, _ := octogo.StackMargins(c)
 	inlinedInto := func(cn string) string { // the function inlined into cn, its one call
-		if fc := scan.Funcs[cn]; fc != nil && len(fc.Direct) == 1 && len(fc.Iface) == 0 && len(fc.FV) == 0 && fc.Other == 0 && byCName[fc.Direct[0]] == "" {
-			return fc.Direct[0]
+		fc := scan.Funcs[cn]
+		if fc == nil || len(fc.Direct) != 1 || len(fc.Iface) != 0 || len(fc.FV) != 0 || fc.Other != 0 {
+			return ""
 		}
-		return ""
+		// Inlined where cn's listing does not call it, gone from the listing or
+		// kept for its other callers. Until 2026-12-15 only the first was, and a
+		// recursion through a thunk the method was inlined into, the method kept
+		// for a direct call, read as one no check covers (dom144).
+		d := fc.Direct[0]
+		if f := fns[byCName[cn]]; f != nil {
+			for _, c := range f.calls {
+				if stackCName(c) == d {
+					return ""
+				}
+			}
+		}
+		return d
 	}
 	checked := map[string]string{} // by the listing's name, the function whose margin its check reads
 	for _, n := range names {
@@ -509,6 +558,12 @@ func readStackNeeds(listing, c []byte) (r stackNeeds) {
 			cn := stackCName(n)
 			if d := inlinedInto(cn); d != "" {
 				cn = d
+			} else if fc := scan.Funcs[cn]; fc != nil && len(fc.Direct) == 1 && len(fc.Iface) == 0 && len(fc.FV) == 0 && fc.Other == 0 && scan.InTable(cn) {
+				// A thunk calling its method, the recursion's way: the
+				// method's check is on it. One calling through a table, a
+				// method promoted from an embedded interface, has its own
+				// (octogo's thunkStackCheck).
+				cn = fc.Direct[0]
 			}
 			if !slices.Contains(to, cn) {
 				to = append(to, cn)
@@ -540,6 +595,56 @@ func readStackNeeds(listing, c []byte) (r stackNeeds) {
 	}
 	r.recMain = uncovered([]string{"_main"})
 	r.recGo = uncovered(tramps)
+	// A goroutine in a slot --gostack sizes is held to what it needs until its
+	// checks take over, as main's stack is (mainCut): its calls through a
+	// register reach what their tables and values may hold, and the deepest of
+	// those is what the listing says the goroutine needs. Until 2026-12-15 only
+	// what its chains of direct calls need was (goNeed.atLeast), and a goroutine
+	// whose 600-long frame was an interface's method of two built at --gostack
+	// 200 and printed nothing; a check at the entry of each function a call
+	// through a register may reach was measured instead, and it panicked where
+	// the program ran, at 2384 longs where dom144's recorder needs 2369 to 2384,
+	// a check's margin and the panic's reserve being bounds from above.
+	//
+	// What it needs is read off a graph of its own: a checked function's frame
+	// and the panic of its check, the reserve the C keeps free for it, and a
+	// library function's calls through a register left to the library, as the
+	// floor leaves them, each taken to reach every library function whose
+	// address is taken (stackEdge.wide).
+	pcut, pf := map[string][]stackEdge{}, maps.Clone(frame)
+	for _, n := range names {
+		if _, ok := checked[n]; ok {
+			pf[n] += r.reserve
+			continue
+		}
+		for _, e := range succ[n] {
+			if !e.indirect || isOwn(n) {
+				pcut[n] = append(pcut[n], e)
+			}
+		}
+	}
+	pg := stackGraphOf(names, fns, pcut, pf)
+	r.goCut, r.goChecked = map[string]int{}, map[string]bool{}
+	for _, t := range tramps {
+		seen := map[string]bool{}
+		var reaches func(string) bool
+		reaches = func(n string) bool {
+			if seen[n] || fns[n] == nil {
+				return false
+			}
+			seen[n] = true
+			if _, ok := checked[n]; ok {
+				return true
+			}
+			for _, e := range pcut[n] {
+				if reaches(e.to) {
+					return true
+				}
+			}
+			return false
+		}
+		r.goCut[stackCName(t)], r.goChecked[stackCName(t)] = pg.need(t), reaches(t)
+	}
 	r.frames, r.hwDepth = hwFrames(names, fns, succ, g, isOwn, panicFn, append([]string{"_main"}, tramps...))
 	return r
 }
@@ -757,42 +862,8 @@ func stackCName(n string) string {
 // calls through a register reached through its frame, a copy in n reaching what
 // the function does and less deep.
 func narrowTargets(n string, fns map[string]*stackFunc, scan *octogo.CallScan, byCName map[string]string) (targets []string, known, exact bool) {
-	f, cn := fns[n], stackCName(n)
-	if scan.Funcs[cn] == nil {
-		return nil, false, false
-	}
-	listed := map[string]bool{}
-	for _, c := range f.calls {
-		listed[stackCName(c)] = true
-	}
-	var sites []octogo.IfaceSite
-	var values []string
-	other := 0
-	// A function inlined twice brings its calls twice: visited once, a function
-	// calling `Eval` in two places, which calls through a table, was read as
-	// making one such call where its listing makes two, and was every taken
-	// function's -- an expression evaluator's recursion through `evAdd` went
-	// unseen. A function met again on the way to itself is no inlined copy.
-	on, visits := map[string]bool{}, 0
-	var visit func(string)
-	visit = func(name string) {
-		if on[name] || visits > maxInlineVisits {
-			visits = maxInlineVisits + 1
-			return
-		}
-		on[name] = true
-		visits++
-		fc := scan.Funcs[name]
-		sites, values, other = append(sites, fc.Iface...), append(values, fc.FV...), other+fc.Other
-		for _, d := range fc.Direct {
-			if !listed[d] && scan.Funcs[d] != nil {
-				visit(d)
-			}
-		}
-		delete(on, name)
-	}
-	visit(cn)
-	if visits > maxInlineVisits {
+	sites, values, other, ok := cCalls(n, fns, scan)
+	if !ok {
 		return nil, false, false
 	}
 	have := map[string]bool{}
@@ -822,7 +893,90 @@ func narrowTargets(n string, fns map[string]*stackFunc, scan *octogo.CallScan, b
 		}
 	}
 	sort.Strings(targets)
-	return targets, true, other == 0 && f.indirect <= len(sites)+len(values)
+	return targets, true, other == 0 && fns[n].indirect <= len(sites)+len(values)
+}
+
+// siteTargets answers what each call the program function n makes through a
+// register may reach, a call by the listing's names of its targets, where the
+// C's calls are the listing's: every one through a table or a value spelled with
+// its type, and as many as the listing makes. Fewer is no answer: the backend
+// drops a call in a branch it finds dead (narrowTargets), and which call is gone
+// the C does not say.
+func siteTargets(n string, fns map[string]*stackFunc, scan *octogo.CallScan, byCName map[string]string) (calls [][]string, ok bool) {
+	sites, values, other, ok := cCalls(n, fns, scan)
+	if !ok || other != 0 || fns[n].indirect != len(sites)+len(values) {
+		return nil, false
+	}
+	add := func(fs []string, ok bool) bool {
+		if !ok {
+			return false
+		}
+		var call []string
+		for _, fn := range fs {
+			ln, ok := byCName[fn]
+			if !ok {
+				return false
+			}
+			call = append(call, ln)
+		}
+		calls = append(calls, call)
+		return true
+	}
+	for _, site := range sites {
+		if !add(scan.Targets(site)) {
+			return nil, false
+		}
+	}
+	for _, ct := range values {
+		if !add(scan.FuncValueTargets(ct)) {
+			return nil, false
+		}
+	}
+	return calls, true
+}
+
+// cCalls answers the calls through a register the C of the program function n
+// makes: n's own and those of every function it calls by name that n's listing
+// does not call -- inlined into it, or gone -- by the interface site and by the
+// function value's C type, and other the rest; ok is false where the C does not
+// say.
+func cCalls(n string, fns map[string]*stackFunc, scan *octogo.CallScan) (sites []octogo.IfaceSite, values []string, other int, ok bool) {
+	f, cn := fns[n], stackCName(n)
+	if scan.Funcs[cn] == nil {
+		return nil, nil, 0, false
+	}
+	listed := map[string]bool{}
+	for _, c := range f.calls {
+		listed[stackCName(c)] = true
+	}
+	// A function inlined twice brings its calls twice: visited once, a function
+	// calling `Eval` in two places, which calls through a table, was read as
+	// making one such call where its listing makes two, and was every taken
+	// function's -- an expression evaluator's recursion through `evAdd` went
+	// unseen. A function met again on the way to itself is no inlined copy.
+	on, visits := map[string]bool{}, 0
+	var visit func(string)
+	visit = func(name string) {
+		if on[name] || visits > maxInlineVisits {
+			visits = maxInlineVisits + 1
+			return
+		}
+		on[name] = true
+		visits++
+		fc := scan.Funcs[name]
+		sites, values, other = append(sites, fc.Iface...), append(values, fc.FV...), other+fc.Other
+		for _, d := range fc.Direct {
+			if !listed[d] && scan.Funcs[d] != nil {
+				visit(d)
+			}
+		}
+		delete(on, name)
+	}
+	visit(cn)
+	if visits > maxInlineVisits {
+		return nil, nil, 0, false
+	}
+	return sites, values, other, true
 }
 
 // goroutineName is the function a trampoline starts, the one of its direct calls

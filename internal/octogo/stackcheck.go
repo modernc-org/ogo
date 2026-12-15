@@ -58,6 +58,21 @@ func (e *emitter) emitStackCheck() {
 	e.emit("OGO_STACK_CHECK(" + stackMarginName(e.curFunc) + ");\n")
 }
 
+// thunkStackCheck is the stack check of the interface's thunk the C names thunk,
+// where the build asked for one, its margin defined in b ahead of the thunk, with
+// the table. The build asks for one where no method's body is there to check the
+// thunk: a method promoted from an embedded interface, which the thunk calls
+// through the field's table. Until 2026-12-15 a thunk had none, and a recursion
+// through such thunks alone ran past a goroutine's slot in silence (dom144).
+func (e *emitter) thunkStackCheck(b *strings.Builder, thunk string) string {
+	if !e.stackChecks[thunk] {
+		return ""
+	}
+	e.needPanic()
+	fmt.Fprintf(b, "#define %s 0\n", stackMarginName(thunk))
+	return "OGO_STACK_CHECK(" + stackMarginName(thunk) + "); "
+}
+
 // stackTrampolineC is what a goroutine's trampoline does first where each cog's end
 // of stack is checked: record its slot's, which the slot's high guard marks.
 func (e *emitter) stackTrampolineC() string {

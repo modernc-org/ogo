@@ -371,9 +371,24 @@ func compileSized(c []byte, plainer []func() ([]byte, error), variants emitVaria
 				tramps = slices.Sorted(maps.Keys(needs.goTramps)) // the shared pool's slots are every goroutine's
 			}
 			for _, t := range tramps {
-				if g, ok := needs.goTramps[t]; ok && g.atLeast > s.Longs {
+				g, ok := needs.goTramps[t]
+				if !ok {
+					continue
+				}
+				if g.atLeast > s.Longs {
 					os.Remove(out)
 					return 1, fmt.Errorf("ogo: %s needs a stack of at least %d longs by the backend's listing, more than the %d --gostack gives it", startedWho(t, gos, g.fn, names), g.atLeast, s.Longs)
+				}
+				// What it needs until its checks take over, as main's stack is
+				// held to (mainCut): past the slot, it runs into what follows
+				// before a check can say so.
+				if cut := needs.goCut[t]; cut >= 0 && cogStartLongs+(cut+3)/4 > s.Longs {
+					until := ""
+					if needs.goChecked[t] {
+						until = " until its recursion is checked"
+					}
+					os.Remove(out)
+					return 1, fmt.Errorf("ogo: %s needs a stack of %d longs by the backend's listing%s, more than the %d --gostack gives it", startedWho(t, gos, g.fn, names), cogStartLongs+(cut+3)/4, until, s.Longs)
 				}
 			}
 		}

@@ -5,12 +5,14 @@
 package octogo
 
 import (
+	"bytes"
 	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 // TestStackChecks holds the C of the stack checks the build asks for: a check at
@@ -85,6 +87,99 @@ func main() {
 		}
 		if got, err := exec.Command(bin).CombinedOutput(); err != nil || string(got) != "3 2\n" {
 			t.Errorf("perCog %v: ran %q, %v; want \"3 2\\n\"", perCog, got, err)
+		}
+	}
+}
+
+// TestStackChecksThunk: a method promoted from an embedded interface is a thunk
+// calling through the field's table, which no method's body inlined into it
+// checks, and the build asks for its own check (dom144): its margin is defined
+// beside it, and the panic its check calls is there in a build that checks
+// nothing else.
+func TestStackChecksThunk(t *testing.T) {
+	const src = `type reader interface{ Read(n int) int }
+
+type leaf struct{ k int }
+
+func (l *leaf) Read(n int) int { return n + l.k }
+
+type link struct {
+	reader
+}
+
+var end = leaf{k: 7}
+
+var l2 = link{&end}
+
+var r reader = &l2
+
+func main() {
+	println(r.Read(1))
+}
+`
+	// Unchecked, nothing else of the program panics.
+	unchecked := func(opts ...EmitOption) (c string) {
+		pkg, err := Build(-1, []string{"main.ogo"}, fstest.MapFS{"main.ogo": &fstest.MapFile{Data: []byte(src)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var buf bytes.Buffer
+		if err := EmitC(pkg, &buf, opts...); err != nil {
+			t.Fatal(err)
+		}
+		return buf.String()
+	}
+	if c := unchecked(); strings.Contains(c, "void ogo_panic(") {
+		t.Fatalf("unchecked, the program has a panic of its own:\n%s", c)
+	}
+	for _, mode := range []struct {
+		perCog, checked bool
+	}{{false, true}, {true, true}, {false, false}, {true, false}} {
+		perCog := mode.perCog
+		opts := []EmitOption{StackChecks([]string{"reader_link_Read"}, perCog)}
+		var c string
+		if mode.checked {
+			_, c = markedFuncs(t, src, opts...)
+		} else {
+			c = unchecked(opts...)
+		}
+		for _, want := range []string{
+			"\n#define OGO_STACK_MARGIN_reader_link_Read 0\nstatic int reader_link_Read(",
+			") { OGO_STACK_CHECK(OGO_STACK_MARGIN_reader_link_Read); ",
+			"void ogo_panic(",
+		} {
+			if !strings.Contains(c, want) {
+				t.Errorf("%+v: no %q in\n%s", mode, want, c)
+			}
+		}
+		if strings.Contains(c, "OGO_STACK_MARGIN_reader_leaf_Read") {
+			t.Errorf("perCog %v: a check in a thunk the build did not ask for", perCog)
+		}
+		margins, _ := StackMargins(WithStackMargins([]byte(c), map[string]int{"reader_link_Read": 32}, 568))
+		if !maps.Equal(margins, map[string]int{"reader_link_Read": 32}) {
+			t.Errorf("perCog %v: margins %v; want reader_link_Read's 32", perCog, margins)
+		}
+		cc, err := exec.LookPath("gcc")
+		if err != nil {
+			continue
+		}
+		shim, err := filepath.Abs(filepath.Join("testdata", "hostp2"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		dir := t.TempDir()
+		csrc := filepath.Join(dir, "main.c")
+		if err := os.WriteFile(csrc, []byte(c), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		bin := filepath.Join(dir, "prog")
+		out, err := exec.Command(cc, "-std=gnu11", "-fwrapv", "-Wall", "-Wextra", "-Werror",
+			"-Wno-unused-function", "-Wno-format", "-I", shim, "-o", bin, csrc, "-lpthread").CombinedOutput()
+		if err != nil {
+			t.Fatalf("perCog %v: cc: %v\n%s", perCog, err, out)
+		}
+		if got, err := exec.Command(bin).CombinedOutput(); err != nil || string(got) != "8\n" {
+			t.Errorf("perCog %v: ran %q, %v; want \"8\\n\"", perCog, got, err)
 		}
 	}
 }

@@ -10589,6 +10589,7 @@ func (e *emitter) needVTable(iface, concrete string) bool {
 			}
 		}
 		thunk := e.ifaceThunkName(iface, concrete, m.name)
+		check := e.thunkStackCheck(&b, thunk)
 		fmt.Fprintf(&b, "static %s %s(void* _ogo_r", slotRet(m), thunk)
 		var args []string
 		for i, p := range m.params {
@@ -10618,9 +10619,9 @@ func (e *emitter) needVTable(iface, concrete string) bool {
 			call += ")"
 			switch {
 			case m.out != "", m.res == "void":
-				b.WriteString(") { " + call + "; }" + "\n")
+				b.WriteString(") { " + check + call + "; }" + "\n")
 			default:
-				b.WriteString(") { return " + call + "; }" + "\n")
+				b.WriteString(") { " + check + "return " + call + "; }" + "\n")
 			}
 			continue
 		}
@@ -10645,7 +10646,7 @@ func (e *emitter) needVTable(iface, concrete string) bool {
 			// A result holding an array: the method takes the slot's out parameter
 			// where its own leads, after the receiver (funcStructRet).
 			call := cname + "(" + strings.Join(append(append(lead, "_ogo_out"), args...), ", ") + ")"
-			b.WriteString(") { " + call + "; }\n")
+			b.WriteString(") { " + check + call + "; }\n")
 			continue
 		}
 		if m.arr.bound != "" {
@@ -10660,9 +10661,9 @@ func (e *emitter) needVTable(iface, concrete string) bool {
 			// the struct and is a DIRECT one, which the target's C compiler gets
 			// right -- it is the call through the vtable's pointer that does not,
 			// and that one returns void now. See ifaceMethod.out.
-			b.WriteString(") { *_ogo_out = " + call + "; }\n")
+			b.WriteString(") { " + check + "*_ogo_out = " + call + "; }\n")
 		case m.res == "void":
-			b.WriteString(") { " + call + "; }\n")
+			b.WriteString(") { " + check + call + "; }\n")
 		case e.isStruct(m.res) || e.retStructs[m.res] != "":
 			// Bound, not returned where it stands: the target loses a struct member
 			// narrower than a machine word out of `return f();`. The thunk is a
@@ -10675,9 +10676,9 @@ func (e *emitter) needVTable(iface, concrete string) bool {
 			// return: on a P2 `v, ok := src.Next()` came back {0, false} for a method
 			// that returned {2, true}, and the C compiler warned about a pointer type
 			// in a function that returns no pointer.
-			b.WriteString(") { " + m.res + " _ogo_v = " + call + "; return _ogo_v; }\n")
+			b.WriteString(") { " + check + m.res + " _ogo_v = " + call + "; return _ogo_v; }\n")
 		default:
-			b.WriteString(") { return " + call + "; }\n")
+			b.WriteString(") { " + check + "return " + call + "; }\n")
 		}
 	}
 	dyn := "*" + e.typeNameForT(concrete) // what goes in is a POINTER, so that is the dynamic type

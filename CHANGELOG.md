@@ -58,6 +58,23 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Behaviour changes
 
+- **A `--gostack` slot is held to what its goroutine needs through calls of
+  interfaces and function values**: a goroutine whose deep frame was an
+  interface's method, a function value's or a method value's, or that called
+  through a table of functions, built at `--gostack 200` where it needs 655
+  longs, ran past its slot over what follows it, and printed nothing, on the
+  board. The build held the slot only to the goroutine's chains of direct
+  calls. A slot is held now to what the goroutine needs by the backend's
+  listing until a check of its recursion takes over, each call through a
+  register at the deepest function it may reach, and where the listing cannot
+  say that, to its deepest chain of calls, each such call at the shallowest
+  function it may reach; a smaller one is refused, "needs a stack of 655 longs
+  ... more than the 200 --gostack gives it". And a method promoted from an
+  embedded interface, on a recursion, is checked where it is called: a
+  goroutine recursing through such methods alone ran past its slot in silence.
+  In v1.0.0-rc.5; v0.50.0 printed the rows right. Found by dom144, whose
+  tachograph's recorder cog, its deep frames behind interfaces, needs 2,369
+  longs by the listing and built in a slot of fewer.
 - **What is stored where a call leads is asked its type, and whether it is a
   place**: `*pi(1) = 1.5`, `(*pm(1)).n = "x"`, `m.me(1).wins[2] = 1.5`,
   `lib.PM(1).N = "x"` and `*lib.PI(1) = 1.5` -- alone, in a list, from one
