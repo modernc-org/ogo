@@ -739,6 +739,15 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   a goroutine's or a deferred call's parameter, written 0 for a slice, C
   neither compiler builds, or asked a type it has none of, a refusal;
   1e94af7) -- 1
+- dom142 (2026-12-15), a bottling line's servo network
+  (github.com/HdrHistogram/hdrhistogram-go's dense and packed histograms,
+  its window and zig-zag varints ported with their tests, the fieldbus
+  master and a SCADA station on cogs, the axes' latencies corrected for the
+  coordinated omission), the second round after dom140's failed one, on
+  master 36a272c: clean, two notes fixed (a statement after a break or a
+  continue, which vet reports, builds as in Go, where specs.go said the
+  refusal stood exactly where vet reports; a printf verb not suiting its
+  argument missing from DIFFERENCES.md's refused list; 6983226) -- 2
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1610,7 +1619,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   for.** (dom133, its prebuild six hours).
   **A build's time is asked of its first compile: one register past the cog's
   480, and the build fell back to plainer C, 206 s where 73 s once the first
-  fitted.** (dom136, its first compile). **A domain program's twin is
+  fitted.** (dom136, its first compile). **A build's first compile is asked
+  of the Hub RAM as well as of the cog's registers: the C marked for inlining
+  was 533,832 bytes, past the 524,288, every compile round compiled twice
+  more, and the build took 375 s where 103 s once it fitted.** (dom142, its
+  first compile). **A domain program's twin is
   run as run.py runs it, at GOMAXPROCS=1, before the mutants are drawn: a race
   of the program's own shows there first** (dom107). **A domain program's twin
   is run under Go's race detector before the mutants are drawn: a race no
@@ -1738,7 +1751,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   measured closed: the commit that closed dom110's row was written down as
   closing dom106's.** **A silent fault a release's validation finds counts as a
   round's does: the count goes back to 0, and the candidate is tagged on the
-  fix.** (rc.5's measurement, build/probes/tools/release/gaps5).
+  fix.** (rc.5's measurement, build/probes/tools/release/gaps5). **A rule a
+  note says stands where another tool reports is swept against that tool: vet
+  reports a statement after a break or a continue, which is no terminating
+  statement, and the refusal said to stand "exactly where go vet reports it"
+  let both build.** (dom142, found/p-unreachable-vet).
 - **The target's build of every program the probes left behind is a probe of its
   own**; **A probe's program is a target-build test too, and the warnings are
   read.** **A form the host's compiler refuses is a form nothing tests, and is run
