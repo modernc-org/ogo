@@ -906,9 +906,25 @@ func TestStackNeedsChecks(t *testing.T) {
 	checked := c + "#define OGO_STACK_MARGIN_work 0\n#define OGO_STACK_RESERVE 0\n"
 	r = readStackNeeds(l, []byte(checked))
 	work, helper, main, panicNeed := 4*(2+3), 4*(1+3)+80, 4*(1+3), 4*(3+3)+200
-	if r.margins["work"] != work+helper || r.reserve != panicNeed || r.mainCut != main+work || len(r.recMain) != 0 {
+	// A checked function is charged as its check reads the stack: past its
+	// frame, its margin free. Charged its frame alone, main's stack was held to
+	// less than its first check asks, and the check panicked where the run had
+	// room (dom144).
+	if r.margins["work"] != work+helper || r.reserve != panicNeed || r.mainCut != main+work+work+helper || len(r.recMain) != 0 {
 		t.Fatalf("checked: margins %v, reserve %d, main %d, to check %v; want work's %d, %d, %d, none",
-			r.margins, r.reserve, r.mainCut, r.recMain, work+helper, panicNeed, main+work)
+			r.margins, r.reserve, r.mainCut, r.recMain, work+helper, panicNeed, main+work+work+helper)
+	}
+	// And a goroutine the same, the reserve at its check.
+	const gc = "int main(void) {\nint work(int n) {\nint helper(int n) {\nstatic void ogo_panic(const char* msg) {\nstatic void ogo_go0(void* p) {\n" +
+		"#define OGO_STACK_MARGIN_work 0\n#define OGO_STACK_RESERVE 0\n"
+	gl := listingOf(fnListing("_main", 1, 0),
+		fnListing("_ogo_go0_0002", 1, 0, "call\t#_work"),
+		fnListing("_work", 2, 0, "call\t#_work", "call\t#_helper", "if_a\tcall\t#_ogo_panic_0001"),
+		fnListing("_helper", 1, 80),
+		fnListing("_ogo_panic_0001", 3, 200))
+	r = readStackNeeds(gl, []byte(gc))
+	if tramp := 4 * (1 + 3); r.goCut["ogo_go0"] != tramp+work+work+helper+panicNeed || !r.goChecked["ogo_go0"] {
+		t.Fatalf("goroutine: cut %v, checked %v; want %d, reaching a check", r.goCut, r.goChecked, tramp+work+work+helper+panicNeed)
 	}
 
 	const decls = `#define ogo_iface_vt(v) (v)

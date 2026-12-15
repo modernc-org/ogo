@@ -467,7 +467,9 @@ notes say what passed. It is also unfinished. This section is the honest invento
   goroutine on its pool slot's — and a recursion the build sees is checked as it
   runs: the build puts a check at the entry of each function on it, which panics
   `goroutine stack overflow` before the recursion writes past the end of its stack,
-  keeping free what the panic needs, about 600 bytes. Before 2026-10-18 nothing did:
+  keeping free what the panic needs, about 600 bytes, and the deepest the function
+  may go before the next check, a call through an interface or a function value
+  reaching the deepest function it may. Before 2026-10-18 nothing did:
   `main` recursing too deep ran on past the top of Hub RAM in silence on a P2-EDGE,
   and a goroutine in a `--gostack` slot over the slot after it. A check costs three
   instructions on `main`'s cog and about ten on a goroutine's, and only a function on

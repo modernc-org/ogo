@@ -294,8 +294,12 @@ fatal error: all goroutines are asleep - deadlock!
 
 A goroutine's stack is a slot of a fixed size, and `main`'s is the rest of Hub RAM. A
 recursion that would run past the end panics as it reaches it, where Go grows a stack
-to a gigabyte. The panic keeps what it needs free, about 600 bytes, so a recursion has
-a little less than the whole stack.
+to a gigabyte. Each function on the recursion checks, as it is entered, that the stack
+has room for what the panic needs, about 600 bytes, and for the deepest the function
+may go before the next check, by the build's reading of the compiled program: the
+deepest of every method an interface's call may reach and of every function a
+function value's may, whichever the run calls. So a recursion has less than the whole
+stack, by that much.
 
 <!-- board-only: the host's C stack is the host's, and has no check -->
 

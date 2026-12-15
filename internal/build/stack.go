@@ -191,16 +191,17 @@ type stackNeeds struct {
 	// reserve is what the panic of a check needs.
 	margins map[string]int
 	reserve int
-	// mainCut is what main's stack needs until its checks take over, -1 where a
+	// mainCut is what main's stack needs until its checks take over, each
+	// checked function charged as its check reads the stack, -1 where a
 	// recursion it reaches is not checked.
 	mainCut int
 	// recMain and recGo are the recursions main's cog and the goroutines reach that
 	// no check covers, by the C names of the functions to check.
 	recMain, recGo []string
 	// goCut is what each goroutine needs until its checks take over, in bytes,
-	// what the panic of one takes among it, by its trampoline as the C names
-	// that; -1 where a recursion it reaches is not checked. goChecked is whether
-	// it reaches a check.
+	// each checked function charged as its check reads the stack and the reserve
+	// its panic needs, by its trampoline as the C names that; -1 where a recursion it
+	// reaches is not checked. goChecked is whether it reaches a check.
 	goCut     map[string]int
 	goChecked map[string]bool
 	// frames are the functions the C is to give a frame, by the names the C
@@ -502,8 +503,9 @@ func readStackNeeds(listing, c []byte) (r stackNeeds) {
 	// calls it calls it from no further than a margin past the check before.
 	panicFn := byCName["ogo_panic"]
 	cg := g
+	var cut map[string][]stackEdge
 	if len(checked) != 0 {
-		cut := map[string][]stackEdge{}
+		cut = map[string][]stackEdge{}
 		for n, es := range succ {
 			if _, ok := checked[n]; !ok {
 				for _, e := range es {
@@ -543,9 +545,25 @@ func readStackNeeds(listing, c []byte) (r stackNeeds) {
 	if panicFn != "" {
 		r.reserve = max(need(panicFn), 0)
 	}
+	// What a stack needs until its checks take over charges each checked
+	// function as its check reads the stack: the check, past the function's
+	// frame, passes where the stack holds its margin and the reserve beyond, and
+	// one a run reaches on its first pass is to pass wherever the stack has the
+	// room the build says it needs. Until 2026-12-15 a checked function was
+	// charged its frame alone, and a check whose margin, a bound from above, ran
+	// past the end where the run had room panicked "goroutine stack overflow":
+	// dom144's recorder, held to 2400 longs, at an interface's thunk deep in its
+	// chain.
+	charged := maps.Clone(frame)
+	for n, cn := range checked {
+		charged[n] += r.margins[cn]
+	}
 	r.mainCut = -1
 	if fns["_main"] != nil && cg.recurses("_main") == "" {
 		r.mainCut = cg.need("_main")
+		if cut != nil {
+			r.mainCut = stackGraphOf(names, fns, cut, charged).need("_main")
+		}
 	}
 	// The recursions no check covers, reached from main's cog and from the
 	// goroutines', by the functions to check: the program's own, an interface's
@@ -606,12 +624,12 @@ func readStackNeeds(listing, c []byte) (r stackNeeds) {
 	// the program ran, at 2384 longs where dom144's recorder needs 2369 to 2384,
 	// a check's margin and the panic's reserve being bounds from above.
 	//
-	// What it needs is read off a graph of its own: a checked function's frame
-	// and the panic of its check, the reserve the C keeps free for it, and a
+	// What it needs is read off a graph of its own: a checked function charged
+	// as its check reads the stack, and the panic of its check, the reserve the C keeps free for it, and a
 	// library function's calls through a register left to the library, as the
 	// floor leaves them, each taken to reach every library function whose
 	// address is taken (stackEdge.wide).
-	pcut, pf := map[string][]stackEdge{}, maps.Clone(frame)
+	pcut, pf := map[string][]stackEdge{}, maps.Clone(charged)
 	for _, n := range names {
 		if _, ok := checked[n]; ok {
 			pf[n] += r.reserve

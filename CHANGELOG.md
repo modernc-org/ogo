@@ -65,15 +65,16 @@ shipped section tells a reader on that version that they have behaviour they do 
   longs, ran past its slot over what follows it, and printed nothing, on the
   board. The build held the slot only to the goroutine's chains of direct
   calls. A slot is held now to what the goroutine needs by the backend's
-  listing until a check of its recursion takes over, each call through a
-  register at the deepest function it may reach, and where the listing cannot
+  listing until a check of its recursion takes over, the room the check
+  asks for among it, each call through a register at the deepest function it
+  may reach, and where the listing cannot
   say that, to its deepest chain of calls, each such call at the shallowest
   function it may reach; a smaller one is refused, "needs a stack of 655 longs
   ... more than the 200 --gostack gives it". And a method promoted from an
   embedded interface, on a recursion, is checked where it is called: a
   goroutine recursing through such methods alone ran past its slot in silence.
   In v1.0.0-rc.5; v0.50.0 printed the rows right. Found by dom144, whose
-  tachograph's recorder cog, its deep frames behind interfaces, needs 2,369
+  tachograph's recorder cog, its deep frames behind interfaces, needs 2,653
   longs by the listing and built in a slot of fewer.
 - **What is stored where a call leads is asked its type, and whether it is a
   place**: `*pi(1) = 1.5`, `(*pm(1)).n = "x"`, `m.me(1).wins[2] = 1.5`,
@@ -145,6 +146,20 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A recursion's first check passes where the build said the stack fits**:
+  a check at the entry of a function on a recursion asks for the deepest the
+  function may go before the next check, past its own frame, a call through
+  an interface or a function value reaching the deepest function it may; and
+  the build held `main`'s stack, and a goroutine's `--gostack` slot, to the
+  function's frame alone there. A program whose Hub RAM left `main` the stack
+  the build said it needed, a goroutine the slot it said fits, panicked
+  "goroutine stack overflow" at its first check where Go runs and the run
+  had room: the recursion's end could call an interface's method of 400
+  longs, and called one of 1. The build charges a checked function now as
+  its check reads the stack, and a stack or a slot short of that is refused.
+  Loud: no binary is changed, and none ran on past its stack. In every
+  release since the checks (v1.0.0-rc.5 checked). Found by dom144, where
+  F1's checks of interfaces' thunks stood deep in the recorder's chain.
 - **A place a call leads to, stepped or assigned in a header**: `if pm(1).n++;
   ...`, `switch *pi(1) += 2; ...`, `for pm(1).wins[0] = 0; ...`, a for's post
   `(*pm(1)).n++`, a list's `*pi(1), n = 7, 1` and a receive clause's

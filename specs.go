@@ -3062,8 +3062,11 @@
 //     is checked as it runs: the entry of each function on it compares the stack
 //     with the end of the cog's, and the recursion panics "goroutine stack
 //     overflow" before it writes past it, what the panic needs -- about 600
-//     bytes -- kept free. A slot --gostack sizes that is smaller than what its
-//     goroutine needs until a check takes over is refused, and where the
+//     bytes -- kept free, and the deepest the function may go before the next
+//     check, a call through an interface or a function value reaching the
+//     deepest function it may. A slot --gostack sizes that is smaller than what
+//     its goroutine needs until a check takes over, the first a run reaches to
+//     pass, is refused, and where the
 //     listing cannot say that, one smaller than the goroutine's deepest chain of
 //     calls, each call through an interface or a function value reaching the
 //     shallowest function it may. Any other goroutine that overruns its slot and
