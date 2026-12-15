@@ -748,6 +748,23 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   continue, which vet reports, builds as in Go, where specs.go said the
   refusal stood exactly where vet reports; a printf verb not suiting its
   argument missing from DIFFERENCES.md's refused list; 6983226) -- 2
+- dom143 (2026-12-15), a regional train's passenger announcements
+  (github.com/jfreymuth/oggvorbis and vorbis ported with their tests, a
+  Vorbis I decoder in float32, the clips in a flash of two banks, an
+  announcer cog and a DAC cog), the third round after dom140's failed one,
+  on master 929c137: failed: a silent fault (an unexported field of another
+  package reached past the chain's first step, read or written; 98db24a; a
+  value of another type stored where a call leads, a float truncated into
+  an int, and a call's value a place in a for's init; c680f65), a loud
+  fault fixed (a string's byte stepped or incremented, C neither compiler
+  builds; 35345e8), a loud gap fixed (a place a call leads to, stepped or
+  assigned in a header or a list, refused with no position; 618b116), a
+  false refusal fixed (a chain past another package's function's result,
+  "cannot assign to lib.PM"; c680f65), a difference stated (the sign of a
+  NaN an operation makes, and a float32 NaN's bits; 2837eeb), three listed
+  (a receiver's holdings kept whole, dom75's and dom77's row; a star over a
+  parenthesised dereference's field in a header; a star over a chain in a
+  receive clause) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1688,6 +1705,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   as another.** (dom129, rejwhy.sh). **A mutant's DIFF where one cog panics
   while another prints is asked of Go's own twin at GOMAXPROCS above 1: where
   Go's output varies too, the order is the scheduler's.** (dom130).
+  **A race Go's scheduler always wins one way is asked with the winner slowed:
+  m0271's twin gave the DAC's report first in 40 runs, and with the DAC's
+  metering as slow as the board's printed the board's lines.** (dom143,
+  round/race/m0271).
   **A mutant's hang is compared up to where it hangs: the host built unbuffered
   printed Go's 190 lines before the deadlock, which the shim's buffer had lost
   at the timeout.** (dom137, m0083). **A
@@ -1708,7 +1729,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   nothing else was wrong.** (dom133, tools/round/guard.py). **A difference a
   mutant shows is stated in DIFFERENCES.md before it is called by design: the
   prints of two cogs mixing was noise to the rounds of October, and no page
-  said so.** (dom110). **A mutator's comment is
+  said so.** (dom110). **A difference stated for one part of a value is asked
+  of the whole: the entry said a float32 NaN's sign was the C compiler's, and
+  the board's NaN was 0x7ff00000, bits no port of gc makes.** (dom143,
+  found/p-nan-bits). **A mutator's comment is
   the language's: a library translated from C writes /* */, and an apostrophe
   in one hid 943 lines of its code from every mutant while 49 of 400 changed
   nothing but a comment.** (dom132, mutate/mutate.py).
@@ -1726,7 +1750,9 @@ section. A new finding goes there; the rule it leaves goes here too.
   looped for ever on the BOM the scanner let stand.** (dom114). **A row of
   programs Go refuses is read for Go's reason: a generator's slip made a syntax
   error both refuse, and it counted as agreement until it was read.** (dom125,
-  sweeps/typed-heads).
+  sweeps/typed-heads). **A reject a sweep's compiler takes is asked of both C
+  compilers before it is called silent: dumpc wrote C for 181 of L2's rows, and
+  neither compiler built one.** (dom143, rej/builds.sh).
 - **A PROGRAM OF SIZE ASKS WHAT NO SWEEP ASKS**: **a build's TIME is a verdict**;
   **a line's length is a limit of the backend**.
 - **A refusal for what a construct costs asks what Go's compiler pays for it where
@@ -1815,6 +1841,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   boundary sweep crosses two packages and three**; **Every row swept in one package
   is swept across the boundary too, with the qualified spelling in every
   position**; **A row swept in one package is swept with the qualified spelling**.
+  **A rule asked of a chain's first steps is asked of every step: the export
+  rule was asked one field past another package's name, and every longer chain
+  read and wrote another package's unexported fields.** (dom143,
+  checkQualifiedChainExport; found/l1-header-call-target/rej2)
 - **A C NAME IS A ROW**: **A list read off what the headers declare misses what
   the compiler itself takes: a name C leaves to the implementation is asked by its
   form** (dom95). **NIL IS A ROW**: **A cursor that carries a type by its
@@ -2014,6 +2044,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   result was typed by nothing** (dom83). **A question answered for one head is
   answered for every head the language allows there: an assertion of an
   expression was typed by the renderer, of a name by a walk of fields** (dom98).
+  **A walk that types a target asks every head a chain is read from: the walks
+  typed a call's result where a value is read, and a value stored where a call
+  leads went in unasked, a float truncated into an int.** (dom143,
+  targetTypeNodeCalled; found/l1-header-call-target/rej3)
 - **A new helper following type definitions goes through typeIdentDecl.** **a file
   is found from a qualified name's QUALIFIER**. **A name the checker reads off
   another package's declaration is resolved there whether or not it is exported;
