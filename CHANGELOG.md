@@ -33,6 +33,18 @@ shipped section tells a reader on that version that they have behaviour they do 
   takes 20 bytes here and 16 in gc. specs.go said so; the page a Go programmer
   reads first did not. Its example is a test, run on the host and on the board.
   Found by dom127, can-go's TestFrame_Size.
+- **specs.go and [DIFFERENCES.md](DIFFERENCES.md) say where unreachable code is
+  refused**: after a terminating statement as Go's specification defines one --
+  a `return`, a `goto`, a `panic`, a `for` with no condition and no `break`, ...
+  -- where `go vet` reports it too. A statement after a `break` or a `continue`,
+  which vet reports as well, builds and runs as Go's does; specs.go said the
+  refusal stood "exactly where go vet reports it". Found by dom142, a mutant
+  that put a statement after a `continue`.
+- **[DIFFERENCES.md](DIFFERENCES.md) lists a `printf` verb that does not suit its
+  argument among what is refused**, `%s` of an `int32`, where `fmt.Printf` prints
+  `%!s(int32=7)` and `go vet` reports it. specs.go said so; the page a Go
+  programmer reads first did not. Found by dom142, a mutant that swapped two of
+  a printf's argument lines.
 
 ### Behaviour changes
 

@@ -159,13 +159,17 @@
 //     recover the concrete pointer. See internal/octogo/octogo.go.
 //
 // One refusal is not rooted in the hardware but in the toolchain: unreachable
-// code -- a statement after a "return", a "panic", a "for" with no condition and
-// no "break", or a "switch" or "if" whose every branch ends that way -- is a
-// compile error here, exactly where "go vet" reports it. Go's compiler accepts
-// it and leaves the report to vet; there is no vet here, and the compiler is the
-// one gate a program passes. What makes code reachable is Go's own rule, so the
-// spelling that keeps code past an early return while debugging is the same in
-// both: "if true { return }" is not a terminating statement.
+// code -- a statement after a terminating statement as Go's specification
+// defines one: a "return", a "goto", a "panic", a "for" with no condition and
+// no "break", an empty "select", or a "switch", "select" or "if" whose every
+// branch ends that way -- is a compile error here, where "go vet" reports it.
+// Go's compiler accepts it and leaves the report to vet; there is no vet here,
+// and the compiler is the one gate a program passes. What makes code reachable
+// is Go's own rule, so the spelling that keeps code past an early return while
+// debugging is the same in both: "if true { return }" is not a terminating
+// statement. A statement after a "break" or a "continue", which vet reports
+// too, is not refused: neither is a terminating statement, and such a program
+// builds and runs as Go's does.
 //
 // # Parentheses where the parser needs them
 //

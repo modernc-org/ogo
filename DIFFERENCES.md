@@ -635,7 +635,14 @@ supported.
 - **A channel nothing makes**: one declared without a value and never assigned, used
   in a send, a receive, a `close` or a `range`. Go takes it, and every operation on it
   blocks for ever.
-- **Unreachable code** is an error, which `go vet` only reports.
+- **Unreachable code**, a statement after a terminating statement as Go's
+  specification defines one (a `return`, a `goto`, a `panic`, a `for` with no
+  condition and no `break`, ...), is an error, which `go vet` only reports. A
+  statement after a `break` or a `continue`, which vet reports too, builds as in
+  Go.
+- **A `printf` verb that does not suit its argument**, `%s` of an `int32` or `%d`
+  of a string, at the top or in a field: `fmt.Printf` prints its complaint,
+  `%!s(int32=7)`, in the value's place, and `go vet` reports it.
 - **`defer` in a loop**, a `for` loop or one a goto back makes, and **`go` of a
   builtin**, `go println(x)`.
 - **`recover`** and **complex numbers** are planned. Generics are an open question.
