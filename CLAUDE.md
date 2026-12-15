@@ -765,6 +765,19 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   (a receiver's holdings kept whole, dom75's and dom77's row; a star over a
   parenthesised dereference's field in a header; a star over a chain in a
   receive clause) -- 0
+- dom144 (2026-12-15), a delivery truck's tachograph and its depot
+  (github.com/ulikunitz/xz's xz, lzma and internal/hash ported with their
+  tests, the sensor and the recorder on cogs, each day an xz file checked at
+  the depot against the EU's rules of driving and rest), the first round
+  after dom143's failed one, on master 486c1f6: failed: a silent fault (a
+  --gostack slot held to its goroutine's chains of direct calls alone, so a
+  goroutine whose deep frames are behind interfaces or function values
+  built in a slot too small and ran over the next, on the board; 779933d),
+  a loud fault fixed (a recursion's first check panicked where the build
+  said the stack fits, its margin charged to no hold, main's since
+  2026-10-18; 39b48bd), one false refusal listed (a method's result on a
+  local holding a composite literal taken to hold the literal, dom125's) --
+  0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -2399,7 +2412,15 @@ section. A new finding goes there; the rule it leaves goes here too.
   is a resource of the call graph: a thunk with no frame holds one of the
   cog's eight levels while its method runs, and a recursion through an
   interface ran past them where a direct one was given a frame.** (dom138,
-  internal/build/hwstack.go; doc/frameless-calls-nine-deep.c).
+  internal/build/hwstack.go; doc/frameless-calls-nine-deep.c). **A bound
+  kept in two places is asked in both: a goroutine's slot was sized by
+  every call through a register, and the floor a --gostack slot is held to
+  read direct calls alone, so a goroutine whose deep frames were behind
+  interfaces ran over the next slot.** (dom144, found/f1-gostack-iface).
+  **A hold is charged what the check it hands over to asks: a recursion's
+  check asks for its margin past its frame, and a stack held to the frame
+  alone panicked at its first check where the build said it fit.** (dom144,
+  found/f1-gostack-iface/rows/r13, r14).
 - **Two programs that should cost the same are compared by their BINARIES**.
 - **What the backend makes of a library call is read in the listing for what it
   holds while the arguments run**; **A goroutine's output is asked with main
