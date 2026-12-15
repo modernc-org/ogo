@@ -12833,6 +12833,7 @@ func (f *File) foundOrQualifier(s *Scope, name string) Declaration {
 // import-time diagnostic. Only the first selector qualifies the package; a deeper
 // selector operates on its result, which is not modelled.
 func (f *File) checkQualifiedRef(s *Scope, qual Token, suffix Node) {
+	defer f.checkQualifiedChainExport(s, qual, suffix)
 	for c := range it(suffix.ast) {
 		if c.sym != Selector {
 			continue
@@ -13351,6 +13352,7 @@ func (f *File) qualifiedMember(suffix Node) (member Token, call Node, isCall, ok
 // The member itself is resolved there, so a misspelling is left to the reads'
 // own report rather than being called unassignable.
 func (f *File) checkQualifiedAssign(s *Scope, qual Token, postfix Node) {
+	defer f.checkQualifiedChainExport(s, qual, postfix)
 	member, _, ok := f.qualifiedFirstMember(postfix)
 	if !ok {
 		return
@@ -13369,6 +13371,76 @@ func (f *File) checkQualifiedAssign(s *Scope, qual Token, postfix Node) {
 	case *ConstDeclaration, *FuncDeclaration, *TypeDeclaration:
 		f.err(member.Position(), "cannot assign to %s.%s", qual.Src(), member.Src())
 	}
+}
+
+// checkQualifiedChainExport applies the export rule along a chain from another
+// package's variable or function, `lib.M.Sub.n`, `lib.MS[0].wins[1]`,
+// `lib.PM(1).wins[2]`, `lib.M.Me(1).wins[0]`, read or written: each member past
+// the first is a member of a type the walk reaches (walkSteps), and an
+// unexported one of a type of that package is no member here. The walks that
+// asked it read one or two steps (crossPkgReachedField, qualifiedMember) or a
+// chain with a call read as a value (callChainWalk), and another package's
+// unexported field read and written through any other chain built (dom143,
+// found/l1-header-call-target/rej2). Deferred by its callers, it reports only
+// where nothing they asked has reported first.
+func (f *File) checkQualifiedChainExport(s *Scope, qual Token, suffix Node) {
+	steps := slices.Collect(it(suffix.ast))
+	for len(steps) != 0 && steps[len(steps)-1].sym == PostfixOp {
+		steps = steps[:len(steps)-1]
+	}
+	if len(steps) < 2 || steps[0].sym != Selector {
+		return
+	}
+	home, ok := f.importedPkgScope(qual)
+	if !ok {
+		return
+	}
+	member, has := f.selectorMember(steps[0])
+	if !has || !token.IsExported(member.Src()) {
+		return
+	}
+	var t typeAt
+	addr, i := false, 0
+	switch md := home.Declarations[member.Src()].(type) {
+	case *VarDeclaration:
+		vt, ok := f.varTypeAt(md)
+		if !ok {
+			return
+		}
+		t, addr, i = vt, true, 1
+	case *FuncDeclaration:
+		if steps[1].sym != CallSuffix || md.FuncDecl == nil || md.FuncDecl.Type == nil {
+			return
+		}
+		wf := f.fileOfToken(md.Token())
+		res := wf.flattenResults(wf.Scope, md.FuncDecl.Type.Signature)
+		if len(res) != 1 || res[0].typeNode == nil {
+			return
+		}
+		t, i = typeAt{res[0].typeNode, wf.Scope, wf}, 2
+	default:
+		return
+	}
+	w := newCallChain()
+	w.home, w.qual, w.at = home, qual, s
+	if w = f.walkSteps(t, addr, steps, i, len(steps), w); w.unexpAt < 0 {
+		return
+	}
+	m, has := f.selectorMember(steps[w.unexpAt])
+	if !has || f.errAt(m.Position()) {
+		return
+	}
+	f.err(m.Position(), "cannot refer to unexported %s %s of type %s", w.unexpWhat, m.Src(), w.unexpType)
+}
+
+// errAt reports whether an error stands at pos already.
+func (f *File) errAt(pos token.Position) bool {
+	for _, e := range f.errList {
+		if e.Pos == pos {
+			return true
+		}
+	}
+	return false
 }
 
 // qualifiedFirstMember reads the first selector of a qualified chain and reports

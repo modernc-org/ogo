@@ -48,6 +48,15 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Behaviour changes
 
+- **An unexported field of another package is refused wherever a chain reaches
+  it**: `n := lib.M.Sub.n`, `lib.MS[0].wins[1] = 7`, `lib.PMV.wins[1]++` and
+  `lib.M.Me(1).wins[0] = 7` read or wrote another package's unexported field
+  past the chain's first step, programs Go rejects ("cannot refer to unexported
+  field"). Only a field right after the package's variable or function was
+  asked, and a chain with a call read as a value. They are refused in Go's
+  words, read or written, in a statement and in a header. In every release
+  checked (v0.50.0, v1.0.0-rc.5). Found by dom143, sweeping what Go refuses
+  beside the targets a call heads.
 - **A `defer` between a label and a goto back to it is refused, as one in a
   `for` loop is**: the goto makes a loop, and Go defers a call for every pass.
   OctoGo keeps one slot of a defer's arguments, and the call ran once, with
