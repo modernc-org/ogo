@@ -118,6 +118,13 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A program Go refuses is refused in Go's words: a byte of a string stepped or
+  incremented**, `g.s[0] += 1`, `p.s[1]--`, `ss[0][1] |= 2`, `psp(1).s[0]++` or
+  `(*ps)[0] = 'x'` of a `ps *string`, in a statement or a header, went to the C
+  compilers, which refused an assignment to a cast, `ogo build` calling it a
+  fault of its own. Only `=` was asked, and a name's own byte, `s[0]++`. Loud: no
+  binary was ever wrong. In every release checked (v0.50.0, v1.0.0-rc.5). Found
+  by dom143, sweeping what Go refuses beside the targets a call heads.
 - **A field or an element of what another package's function returns,
   assigned**: `lib.PM(1).Wins[2] = 7`, `lib.PS(1)[1] = 7` and `lib.PM(1).Sub.A[1]
   += 7` were refused, "cannot assign to lib.PM", as if the function were

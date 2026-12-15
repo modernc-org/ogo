@@ -9769,6 +9769,24 @@ func (f *File) checkAssignment(s *Scope, head, postfix Node) {
 	if op == ASSIGN || op == INC || op == DEC || isCompoundAssign(op) {
 		f.checkCallValueTargets(s, head, postfix)
 	}
+	// An element of a string reached through steps, `h.name[1] += 'x'`, `p.s[0]++`,
+	// `psp(1).s[0]--`, is no place under a step or an increment either, as in an
+	// assignment (stringElemTarget); a name's own, `s[0]++`, is the checks' below.
+	// Asked nothing, it went to the C, which neither compiler builds (dom143,
+	// found/l2-string-elem-step).
+	if op == INC || op == DEC || isCompoundAssign(op) {
+		var steps []Node
+		for c := range it(postfix.ast) {
+			if c.sym == Selector || c.sym == Index || c.sym == CallSuffix {
+				steps = append(steps, c)
+			}
+		}
+		if base, stars, ok := f.targetHead(head); ok {
+			f.stringElemTarget(s, head, base, stars, steps, true)
+		} else if inner, isParen := f.parenHeadInner(head); isParen {
+			f.stringElemParenTarget(s, head, inner, steps)
+		}
+	}
 
 	// An increment "x++" or decrement "x--" statement: the operand must be an
 	// assignable variable (checked like a plain "=" target). It is both read and
@@ -21286,6 +21304,9 @@ func (f *File) checkCallValueTarget(s *Scope, id Token, at int32, steps []Node) 
 // step and a for's init asked neither, and the for's init of a call's value built,
 // a store into a temporary nobody reads (dom143, found/l1-header-call-target/rej5).
 func (f *File) headerPlaceErr(s *Scope, t Node) bool {
+	if inner, after, isParen := f.parenFactorTarget(t); isParen && f.stringElemParenTarget(s, t, inner, after) {
+		return true
+	}
 	if base, steps, stars, ok := f.exprTarget(t); ok && f.stringElemTarget(s, t, base, stars, steps, false) {
 		return true
 	}
@@ -21355,6 +21376,30 @@ func (f *File) stringElemTarget(s *Scope, ah Node, base Token, stars int, steps 
 		}
 		if known && kindCategory(k) == catString {
 			f.err(f.tok(ah.Pos()).Position(), "cannot assign to %s (neither addressable nor a map index expression)", f.sourceSpan(ah.Pos(), st.End()))
+			return true
+		}
+	}
+	return false
+}
+
+// stringElemParenTarget is stringElemTarget for a head in parentheses, inner what
+// is between them and steps the steps after: `(*p).s[0]`, `(g).s[0]`,
+// `(*ps)[0]` for a ps *string, each step before an index walked from what is
+// between them (parenTargetType). Read off a base and stars, `(*ps)[0]` was
+// Go's shorthand of a pointer to an array, `ps[0]`, and a string's byte was
+// taken under a step, an increment and in every header (dom143,
+// found/l2-string-elem-step).
+func (f *File) stringElemParenTarget(s *Scope, at, inner Node, steps []Node) bool {
+	for i, st := range steps {
+		if st.sym != Index || f.indexIsSlice(st) {
+			continue
+		}
+		tn, in := f.parenTargetType(s, inner, steps[:i])
+		if tn == nil {
+			continue
+		}
+		if rt := f.resultType(in, tn); rt.known && kindCategory(rt.kind) == catString {
+			f.err(f.tok(at.Pos()).Position(), "cannot assign to %s (neither addressable nor a map index expression)", f.sourceSpan(at.Pos(), st.End()))
 			return true
 		}
 	}
@@ -21432,6 +21477,9 @@ func (f *File) checkResultTargetBase(s *Scope, ah Node, steps []Node) {
 func (f *File) checkWalkedTarget(s *Scope, ah Node, steps []Node, value Node, sole bool) {
 	base, stars, ok := f.targetHead(ah)
 	if !ok {
+		if inner, isParen := f.parenHeadInner(ah); isParen && f.stringElemParenTarget(s, ah, inner, steps) {
+			return // `(*p).s[0] = 'x'`: no place
+		}
 		if f.checkConvTarget(s, ah, steps, value) {
 			return
 		}

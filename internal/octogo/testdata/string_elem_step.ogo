@@ -1,0 +1,113 @@
+// An element of a string is no place, wherever the string is reached from and
+// whatever stores into it. The checks asked it of `=` and of a name's own byte,
+// `s[0]++`; under a step or an increment of a byte reached through steps -- a
+// field, a pointer's field, an element of an array or a slice of strings, a
+// call's result, a method's -- and through a head in parentheses, `(*p).s[0]`,
+// `(*ps)[0]`, in a statement and in every header, it went to the C, an lvalue
+// neither compiler takes (dom143, found/l2-string-elem-step). And what a call's
+// value holds was asked in a for's init and an if's step by nothing: `for
+// sv(1).n = 7; ...` built, a store into a temporary nobody reads
+// (found/l1-header-call-target/rej5).
+
+type inner struct {
+	s string
+	b []byte
+}
+
+type sp struct {
+	s     string
+	b     []byte
+	n     int
+	inner inner
+}
+
+var g sp
+
+var gs = [2]string{"ab", "cd"}
+
+var ss = []string{"ab"}
+
+var str = "abc"
+
+func psp(k int) *sp { return &g }
+
+func sv(k int) sp { return g }
+
+func sa(k int) [3]int { return [3]int{} }
+
+func (x *sp) me(k int) *sp { return x }
+
+func steps() {
+	p := &g
+	ps := &str
+	// ERROR "cannot assign to g\.s\[0\] \(neither addressable nor a map index expression\)"
+	g.s[0] += 1
+	// ERROR "cannot assign to g\.s\[0\] \(neither addressable nor a map index expression\)"
+	g.s[0]++
+	// ERROR "cannot assign to p\.s\[1\] \(neither addressable nor a map index expression\)"
+	p.s[1]--
+	// ERROR "cannot assign to gs\[1\]\[0\] \(neither addressable nor a map index expression\)"
+	gs[1][0] <<= 1
+	// ERROR "cannot assign to ss\[0\]\[1\] \(neither addressable nor a map index expression\)"
+	ss[0][1] |= 2
+	// ERROR "cannot assign to g\.inner\.s\[1\] \(neither addressable nor a map index expression\)"
+	g.inner.s[1]++
+	// ERROR "cannot assign to psp\(1\)\.s\[0\] \(neither addressable nor a map index expression\)"
+	psp(1).s[0] += 1
+	// ERROR "cannot assign to g\.me\(1\)\.s\[0\] \(neither addressable nor a map index expression\)"
+	g.me(1).s[0]++
+	// ERROR "cannot assign to \(\*p\)\.s\[0\] \(neither addressable nor a map index expression\)"
+	(*p).s[0]++
+	// ERROR "cannot assign to \(g\)\.s\[0\] \(neither addressable nor a map index expression\)"
+	(g).s[0] = 'x'
+	// ERROR "cannot assign to \(\*ps\)\[0\] \(neither addressable nor a map index expression\)"
+	(*ps)[0] += 1
+	// The bytes of a slice are places.
+	g.b[0] += 1
+	p.b[0]++
+	psp(1).b[0]--
+	(*p).inner.b[0] = 'x'
+}
+
+func headers() {
+	p := &g
+	ps := &str
+	n := 0
+	// ERROR "cannot assign to g\.s\[0\] \(neither addressable nor a map index expression\)"
+	if g.s[0]++; n == 0 {
+		n++
+	}
+	// ERROR "cannot assign to psp\(1\)\.s\[0\] \(neither addressable nor a map index expression\)"
+	switch psp(1).s[0] += 2; n {
+	}
+	// ERROR "cannot assign to \(\*ps\)\[0\] \(neither addressable nor a map index expression\)"
+	if (*ps)[0] = 'x'; n == 0 {
+		n++
+	}
+	// ERROR "cannot assign to \(\*p\)\.s\[0\] \(neither addressable nor a map index expression\)"
+	for i := 0; i < 1; (*p).s[0]++ {
+		i++
+	}
+	// ERROR "cannot assign to sv\(1\)\.n \(neither addressable nor a map index expression\)"
+	for sv(1).n = 7; n < 1; n++ {
+	}
+	// ERROR "cannot assign to sa\(1\)\[0\] \(neither addressable nor a map index expression\)"
+	if sa(1)[0]++; n == 0 {
+		n++
+	}
+	// ERROR "cannot assign to g\.me\(1\)\.s\[0\] \(neither addressable nor a map index expression\)"
+	for g.me(1).s[0] = 'x'; n < 1; n++ {
+	}
+	// The places beside them.
+	if psp(1).n++; n == 0 {
+		n++
+	}
+	for psp(1).b[0] = 'x'; n < 2; n++ {
+	}
+	println(n)
+}
+
+func main() {
+	steps()
+	headers()
+}

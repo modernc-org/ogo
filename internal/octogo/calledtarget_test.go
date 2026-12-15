@@ -67,6 +67,7 @@ func TestCalledTargetType(t *testing.T) {
 		{`n := 0; if lib.SA(1)[0]++; n == 0 {}`, "cannot assign to lib.SA(1)[0] (neither addressable"},
 		{`n := 0; for lib.Str(1)[0] = 'x'; n < 1; n++ {}`, "cannot assign to lib.Str(1)[0] (neither addressable"},
 		{`n := 0; switch lib.Str(1)[0] = 'x'; n {}`, "cannot assign to lib.Str(1)[0] (neither addressable"},
+		{`lib.PM(1).S[0] += 1`, "cannot assign to lib.PM(1).S[0] (neither addressable"},
 		{`*pi(1) = 7`, ""},
 		{`n := 0; (*pm(1)).n, n = 7, 1; _ = n`, ""},
 		{`n := 0; if pm(1).wins[1] = 7; n == 0 {}`, ""},
