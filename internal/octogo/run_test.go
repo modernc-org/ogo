@@ -62555,6 +62555,86 @@ func main() {
 `,
 		want: "step 0\nwaiting 1\nwaiting 2\nwaiting 3\nstepped 4\n5\nstep 4\nstepped 5\n6\nstep 5\nstepped 6\n7\nstep 6\nstepped 7\n8\nstep 7\nstepped 8\n9\nstep 8\nstepped 9\n10\nstep 9\nstepped 10\n11\nstep 10\nstepped 11\n",
 	},
+	{
+		// A target a call heads, stepped, op-assigned and assigned in an if,
+		// a switch and a type switch header, a parenthesised dereference of
+		// one, and a star over a call in a header's list, a statement's and a
+		// receive clause: each refused with no position, "unsupported target
+		// in an init statement" or "in a multiple assignment" (dom143's L1,
+		// the announcement cell's DAC; found/l1-header-call-target).
+		name: "a target a call heads in a header and under a star in a list",
+		src: `type meter struct {
+	n    int
+	wins [3]int
+}
+
+var m meter
+var arr3 [3]int
+var calls int
+
+func pm(k int) *meter {
+	calls = calls*10 + k
+	return &m
+}
+
+func idx(k int) int {
+	calls = calls*10 + k
+	return k % 3
+}
+
+func pa(k int) *[3]int {
+	calls = calls*10 + k
+	return &arr3
+}
+
+func pi(k int) *int {
+	calls = calls*10 + k
+	return &m.wins[1]
+}
+
+func (x *meter) me(k int) *meter {
+	calls = calls*10 + k
+	return x
+}
+
+var get = pm
+
+func main() {
+	n := 0
+	if pm(1).n++; m.n > 0 {
+		n++
+	}
+	if pm(2).wins[idx(3)] += 4; m.wins[0] == 4 {
+		n += 10
+	}
+	switch pa(4)[2] = 7; {
+	case arr3[2] == 7:
+		n += 100
+	}
+	var a any = &m
+	switch get(5).n *= 3; v := a.(type) {
+	case *meter:
+		n += v.n
+	}
+	if (*pm(6)).n--; m.me(7).n == 2 {
+		n += 1000
+	}
+	if *pi(8), n = 9, n+1; m.wins[1] == 9 {
+		n += 10000
+	}
+	*pi(9), m.n = 3, 5
+	ch := make(chan int, 1)
+	ch <- 6
+	select {
+	case *pi(1) = <-ch:
+		n++
+	}
+	println(n, m.n, m.wins[0], m.wins[1], m.wins[2], arr3[2])
+	println(calls)
+}
+`,
+		want: "11116 5 4 6 0 7\n1234567891\n",
+	},
 }
 
 // TestEmitCRun compiles emitted C with a host compiler and runs it, checking what

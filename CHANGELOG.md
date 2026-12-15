@@ -118,6 +118,15 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A place a call leads to, stepped or assigned in a header**: `if pm(1).n++;
+  ...`, `switch *pi(1) += 2; ...`, `for pm(1).wins[0] = 0; ...`, a for's post
+  `(*pm(1)).n++`, a list's `*pi(1), n = 7, 1` and a receive clause's
+  `pm(1).n = <-ch` were refused by the C emitter, "unsupported target in an init
+  statement" and the like, with no position, where a statement of its own
+  built. They build, each call made once and in Go's order, on the host and on
+  the board. Loud: no binary was ever wrong. In every release checked (v0.50.0,
+  v1.0.0-rc.5). Found by dom143, probing its DAC cog's `if inWin++; inWin ==
+  meterN` over a call's result.
 - **A program Go refuses is refused in Go's words: a byte of a string stepped or
   incremented**, `g.s[0] += 1`, `p.s[1]--`, `ss[0][1] |= 2`, `psp(1).s[0]++` or
   `(*ps)[0] = 'x'` of a `ps *string`, in a statement or a header, went to the C

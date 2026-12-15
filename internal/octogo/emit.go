@@ -36650,9 +36650,15 @@ func (e *emitter) emitForInitMulti(h forHeader) {
 			targets[i] = assignTarget{name: name, tok: -1}
 			continue
 		}
+		// Bound ahead of the init as a statement's targets are (bindTarget): a
+		// call in one, `for pm(1).n, x = two(); ...`, was left to the
+		// destructuring, which refused it (dom143's L1).
 		t, ok := e.exprAssignTarget(lhs)
+		if ok {
+			t, ok = e.bindTarget(t)
+		}
 		if !ok {
-			e.fail("unsupported target in a for-loop init")
+			e.failAt(lhs, "unsupported target in a for-loop init")
 			return
 		}
 		targets[i] = t
@@ -36783,7 +36789,7 @@ func (e *emitter) emitSimultaneous(lhss, rhss [][]int32) {
 			t, ok = e.bindTarget(t)
 		}
 		if !ok {
-			e.fail("unsupported target in a for clause's assignment")
+			e.failAt(lhs, "unsupported target in a for clause's assignment")
 			return
 		}
 		targets[i] = t
@@ -36816,7 +36822,9 @@ func (e *emitter) clauseTarget(ast []int32) (assignTarget, bool) {
 	}
 	kids, ok := e.soleFactor(ast)
 	if !ok {
-		return assignTarget{}, false
+		// `*t.p`, `**ppi(1)`: stars over a chain, read as a header's target is
+		// (dom143).
+		return e.exprAssignTarget(ast)
 	}
 	if ptr, steps, isDeref := e.factorDerefChain(kids); isDeref {
 		return e.derefTarget(ptr, steps) // `(*s)[i]`, bound where it is stored
@@ -36825,6 +36833,9 @@ func (e *emitter) clauseTarget(ast []int32) (assignTarget, bool) {
 		if ptr, isDeref := e.derefOperand(kids[1].ast); isDeref {
 			return e.derefTarget(ptr, nil) // `(*p)`
 		}
+	}
+	if t, ok, isPtr := e.ptrFactorTarget(kids); isPtr {
+		return t, ok // `(*pm(1)).n`
 	}
 	kids = e.unparenKids(kids) // `(p).x` is p.x
 	// A target through a CALL, `getp().x`: read as written, bound where it is
@@ -40145,7 +40156,7 @@ func (e *emitter) ifStepParts(ast []int32) (head Node, op Symbol, value Node, ha
 // written as a statement of the block the header's tests run in.
 func (e *emitter) emitHeaderStep(head Node, op Symbol, value Node, hasValue bool) bool {
 	if _, ok := e.exprAssignTarget(head.ast); !ok {
-		e.fail("unsupported target in an init statement")
+		e.failAt(head.ast, "unsupported target in an init statement")
 		return false
 	}
 	text := e.captureC(func() {
@@ -40185,7 +40196,7 @@ func (e *emitter) emitHeaderStep(head Node, op Symbol, value Node, hasValue bool
 func (e *emitter) emitHeaderAssign(head Node, items, values []Node) bool {
 	first, ok := e.exprAssignTarget(head.ast)
 	if !ok {
-		e.fail("unsupported target in an init statement")
+		e.failAt(head.ast, "unsupported target in an init statement")
 		return false
 	}
 	// The targets of a list are bound ahead of it, left to right, as a statement's
@@ -40193,7 +40204,7 @@ func (e *emitter) emitHeaderAssign(head Node, items, values []Node) bool {
 	// never bound. One target is assigned as the expression it is written as.
 	if len(items) != 0 {
 		if first, ok = e.bindTarget(first); !ok {
-			e.fail("unsupported target in an init statement")
+			e.failAt(head.ast, "unsupported target in an init statement")
 			return false
 		}
 	}
@@ -40204,7 +40215,7 @@ func (e *emitter) emitHeaderAssign(head Node, items, values []Node) bool {
 			t, ok = e.bindTarget(t)
 		}
 		if !ok {
-			e.fail("unsupported target in an init statement")
+			e.failAt(item.ast, "unsupported target in an init statement")
 			return false
 		}
 		targets = append(targets, t)
@@ -40254,6 +40265,9 @@ func (e *emitter) exprAssignTarget(ast []int32) (assignTarget, bool) {
 		if ptr, steps, isDeref := e.factorDerefChain(fk); isDeref {
 			return e.derefTarget(ptr, steps) // `(*s)[i]`, bound where it is stored
 		}
+		if t, ok, isPtr := e.ptrFactorTarget(fk); isPtr {
+			return t, ok
+		}
 		if len(fk) == 3 && fk[0].sym == 0 && e.f.ch(fk[0].tok) == LPAREN && fk[1].sym == Expression {
 			if ptr, isDeref := e.derefOperand(fk[1].ast); isDeref {
 				return e.derefTarget(ptr, nil) // `(*p)`
@@ -40274,7 +40288,14 @@ func (e *emitter) exprAssignTarget(ast []int32) (assignTarget, bool) {
 			return assignTarget{}, false
 		}
 		if chain = slices.Collect(it(fk[1].ast)); !isAccessChain(chain) {
-			return assignTarget{}, false
+			// `if pm(1).n++; ...`, `switch *pi(1) = 5; ...`: a call in the
+			// chain, read as a statement's head reads one (headTarget) and bound
+			// where the target is (bindCallTarget). dom143's L1: every target a
+			// call heads was refused in a header, with no position.
+			if !containsSym(chain, CallSuffix) {
+				return assignTarget{}, false
+			}
+			return assignTarget{name: e.src(fk[0].tok), stars: stars, chain: chain, tok: -1}, true
 		}
 	}
 	return e.qualifiedTarget(assignTarget{name: e.src(fk[0].tok), stars: stars, chain: chain, tok: fk[0].tok}), true
@@ -53629,9 +53650,12 @@ func (e *emitter) headTarget(head Node, steps []Node) (assignTarget, bool) {
 			return assignTarget{name: name, chain: append(path, steps...), tok: -1}, true
 		}
 	}
+	// A call in the steps is bound where the target is (bindCallTarget), stars
+	// over it too: `*pi(1), n = 7, 1` stores through what the call hands back
+	// (dom143's L1).
 	name := e.soleIdent(head.ast)
-	if name != "" && e.derefStars(head.ast) == "" && containsSym(steps, CallSuffix) {
-		return assignTarget{name: name, chain: steps, tok: -1}, true
+	if name != "" && containsSym(steps, CallSuffix) {
+		return assignTarget{name: name, stars: e.derefStars(head.ast), chain: steps, tok: -1}, true
 	}
 	if name == "" || (len(steps) != 0 && !isAccessChain(steps)) {
 		return assignTarget{}, false
@@ -53646,16 +53670,34 @@ func (e *emitter) headTarget(head Node, steps []Node) (assignTarget, bool) {
 // bindCallTarget binds the CALL in a target's chain, `getp().x` and `mkw().q.y`, to
 // a temporary ahead of the statement -- where Go evaluates a target's operands,
 // before the values -- and answers the target as the rest of the chain from it
-// (callTargetBase). A target with no call is answered as it is.
+// (callTargetBase), the stars over it kept: `*pi(1)` is `*tmp` (dom143). A target
+// with no call is answered as it is.
 func (e *emitter) bindCallTarget(t assignTarget) (assignTarget, bool) {
-	if t.stars != "" || t.addr != "" || !containsSym(t.chain, CallSuffix) {
+	if t.addr != "" || !containsSym(t.chain, CallSuffix) {
 		return t, true
+	}
+	if t.stars != "" && t.chain[len(t.chain)-1].sym == CallSuffix {
+		// `*pi(1)`: the call hands back the pointer stored through, bound
+		// whole, as callTargetBase binds a call steps follow.
+		if e.declInit || e.deferReplay >= 0 {
+			return t, false
+		}
+		var ct string
+		var okc bool
+		e.capturePrologue(func() { _, ct, _, okc = e.chainCText(t.name, t.chain) })
+		if !okc || !e.isPointer(ct) {
+			return t, false
+		}
+		text, _, _, _ := e.chainCText(t.name, t.chain)
+		name := e.hoistResult(text, ct, t.chain[len(t.chain)-1].Pos())
+		e.locals[name] = ct
+		return assignTarget{name: name, stars: t.stars, tok: -1, srcName: t.name, srcChain: t.chain}, true
 	}
 	name, rest, ok := e.callTargetBase(t.name, t.chain)
 	if !ok {
 		return t, false
 	}
-	return assignTarget{name: name, chain: rest, tok: -1, srcName: t.name, srcChain: t.chain}, true
+	return assignTarget{name: name, stars: t.stars, chain: rest, tok: -1, srcName: t.name, srcChain: t.chain}, true
 }
 
 // bindTarget binds what a target needs bound ahead of the statement, where Go
@@ -53744,6 +53786,35 @@ func (e *emitter) ptrExprTarget(head Node, steps []Node) (t assignTarget, isPtr 
 	return assignTarget{name: e.firstIdent(x.ast), stars: stars, tok: -1, ptr: x}, true
 }
 
+// ptrFactorTarget reads a target written through a dereference of a pointer no
+// variable holds, `(*pm(1)).n` and `(*pi(1))`, from a factor's kids: the target
+// bound where it is stored (bindPtrTarget), as a statement's head reads it
+// (ptrExprTarget). isPtr says the factor is such a dereference. dom143's L1:
+// in a header and a for clause it was refused with no position.
+func (e *emitter) ptrFactorTarget(fk []Node) (t assignTarget, ok, isPtr bool) {
+	if len(fk) < 3 || len(fk) > 4 || fk[0].sym != 0 || e.f.ch(fk[0].tok) != LPAREN ||
+		fk[1].sym != Expression || fk[2].sym != 0 || e.f.ch(fk[2].tok) != RPAREN {
+		return assignTarget{}, false, false
+	}
+	x, isDeref := e.derefExprOperand(fk[1])
+	if !isDeref {
+		return assignTarget{}, false, false
+	}
+	if _, isName := e.exprIdent(e.unparenExpr(x.ast)); isName && x.sym != Expression {
+		return assignTarget{}, false, false // derefTarget's
+	}
+	var steps []Node
+	if len(fk) == 4 {
+		if fk[3].sym != FactorSuffix {
+			return assignTarget{}, false, true
+		}
+		if steps = slices.Collect(it(fk[3].ast)); !isAccessChain(steps) {
+			return assignTarget{}, false, true
+		}
+	}
+	return assignTarget{name: e.firstIdent(x.ast), chain: steps, tok: -1, ptr: x}, true, true
+}
+
 // bindPtrTarget binds the pointer a target is written through where no variable
 // holds it (ptrExprTarget) ahead of the statement, as the single target binds it:
 // Go evaluates the operand of a pointer indirection on the left before any store,
@@ -53782,15 +53853,16 @@ func (e *emitter) bindPtrTarget(t assignTarget) (assignTarget, bool) {
 func (e *emitter) emitMultiAssign(head Node, first, stars string, headChain []Node, op []Node) {
 	// A target through a CALL's pointer or slice, `getp().x, gp.y = 5, 6`: the call
 	// is bound ahead of the statement, where Go evaluates a target's operands, and
-	// the target is the rest of the chain from it (bindCallTarget).
-	calls := stars == "" && containsSym(headChain, CallSuffix)
+	// the target is the rest of the chain from it (bindCallTarget); stars over it
+	// too, `*pi(1), n = 7, 1` (dom143's L1).
+	calls := containsSym(headChain, CallSuffix)
 	if len(headChain) != 0 && !isAccessChain(headChain) && !calls {
 		e.fail("unsupported target in a multiple assignment")
 		return
 	}
 	targets := []assignTarget{e.qualifiedTarget(assignTarget{name: first, stars: stars, chain: headChain, tok: -1})}
 	if calls {
-		targets[0] = assignTarget{name: first, chain: headChain, tok: -1}
+		targets[0] = assignTarget{name: first, stars: stars, chain: headChain, tok: -1}
 	}
 	if tok, ok := e.soleToken(head.ast); ok && !calls {
 		targets[0].tok = tok
