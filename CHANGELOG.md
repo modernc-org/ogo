@@ -20,6 +20,16 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Language
 
+- **[DIFFERENCES.md](DIFFERENCES.md) says that the sign of a NaN an operation
+  makes is not gc's**: Go leaves it to the implementation, and gc's ports
+  differ themselves on `inf - inf`. OctoGo's `float64` sets the sign bit of the
+  NaN an invalid operation makes and keeps it through arithmetic, `nan * -1`
+  among it, where every port of gc flips it there; a `float32` NaN's bits
+  are the C compiler's, 0x7ff00000 on the board, a quiet NaN no port of gc
+  makes. Only a program
+  reading a NaN's bits sees it. Its example is a test, run on the host and on
+  the board. Found by dom143, a mutant of the Vorbis decoder whose float32
+  arithmetic made NaNs.
 - **[DIFFERENCES.md](DIFFERENCES.md) says that an operand beside a call is read in
   its turn**: OctoGo evaluates a call's arguments and an assignment's values left to
   right, so `println(c.n, c.get(), c.inc())` prints `7 7 8`, where gc runs the calls

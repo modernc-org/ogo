@@ -77,6 +77,50 @@ Go prints:
 -2147483648 4230196224
 ```
 
+### The sign of a NaN an operation makes is not gc's
+
+Go leaves the sign of a NaN to the implementation where an operation makes one:
+an infinity minus an infinity, zero times an infinity, zero over zero, or
+arithmetic on a NaN. gc's own ports differ: `math.Inf(1) - math.Inf(1)` has the
+sign bit set on 386 and amd64 and clear on arm and arm64. A NaN is a NaN all the
+same: `x != x` and `math.IsNaN` answer as in Go, and so does every comparison.
+
+OctoGo's `float64` is its own arithmetic in software, on the host and on the board
+alike: an invalid operation makes a NaN with the sign bit set, an operation on a
+NaN hands that NaN on, a NaN times -1 among them, where every port of gc flips the
+sign, and a negation flips it, as Go's does. A `float32` NaN an operation makes
+has the C compiler's bits: 0xffc00000 on the host, as on 386 and amd64, and
+0x7ff00000 on the board, a quiet NaN no port of gc makes. Only a program reading
+a NaN's bits, `math.Float64bits`, `math.Float32bits` or
+`math.Signbit`, sees any of it. What Go prints below is amd64's.
+
+<!-- go-varies: gc's ports give different signs -->
+
+```go
+import "math"
+
+func main() {
+	inf := math.Inf(1)
+	nan := inf - inf
+	println(nan != nan, math.IsNaN(nan))
+	println(math.Float64bits(nan)>>63, math.Float64bits(-nan)>>63, math.Float64bits(nan*-1)>>63)
+}
+```
+
+OctoGo prints:
+
+```
+true true
+1 0 1
+```
+
+Go prints:
+
+```
+true true
+1 0 0
+```
+
 ### `unsafe.Sizeof`, `Alignof` and `Offsetof` are the target's layout
 
 A struct is laid out as the target's C compiler lays it out: a field of four
