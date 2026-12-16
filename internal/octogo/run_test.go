@@ -54,6 +54,61 @@ const hangsFor = 3 * time.Second
 
 var emitRunCases = []emitRunCase{
 	{
+		// A pointer to an interface in a type switch's case and in an
+		// assertion: `case *I:` beside `case I:`, in a list, unbound, and
+		// `*error` and `*any`. The case was taken for the interface I itself,
+		// a clause for every type implementing it, so a *I went to the
+		// default and a *D to the *I clause; `case *error:` and `case *any:`
+		// were refused with no position (dom146's F2;
+		// found/f2-case-ptr-iface).
+		name: "a pointer to an interface in a type switch's case",
+		src: `type I interface{ M() int }
+
+type D struct{ n int }
+
+func (d *D) M() int { return d.n }
+
+type myErr struct{ s string }
+
+func (m *myErr) Error() string { return m.s }
+
+func show(tag string, a any) {
+	switch v := a.(type) {
+	case *I:
+		printf("%s *I %d\n", tag, (*v).M())
+	case I:
+		printf("%s I %d\n", tag, v.M())
+	case *error:
+		printf("%s *error %s\n", tag, (*v).Error())
+	case *any:
+		printf("%s *any %T\n", tag, *v)
+	default:
+		printf("%s other %T\n", tag, v)
+	}
+	switch a.(type) {
+	case *I, *error:
+		println(tag, "pointer to I or error")
+	}
+	p, ok := a.(*I)
+	printf("%s %T %v\n", tag, p, ok)
+}
+
+func main() {
+	d := D{7}
+	var i I = &d
+	m := myErr{"bad"}
+	var e error = &m
+	var x any = &d
+	show("pi", &i)
+	show("pd", &d)
+	show("i", i)
+	show("pe", &e)
+	show("px", &x)
+}
+`,
+		want: "pi *I 7\npi pointer to I or error\npi *main.I true\npd I 7\npd *main.I false\ni I 7\ni *main.I false\npe *error bad\npe pointer to I or error\npe *main.I false\npx *any *main.D\npx *main.I false\n",
+	},
+	{
 		// A value of one empty interface viewed as another, and a non-empty
 		// one's viewed as an empty one's: widened, a case's binding, an
 		// assertion with and without its ok, handed back. The view was nil

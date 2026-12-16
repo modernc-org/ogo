@@ -38831,24 +38831,34 @@ func sameArrDim(a, b arrDim) bool {
 		a.name == b.name && a.elemName == b.elemName && a.elemDims == b.elemDims
 }
 
-func (e *emitter) caseTypeC(ex Node) (concrete string, isNil, ok bool) {
+func (e *emitter) caseTypeC(ex Node) (concrete string, isNil, isIface, ok bool) {
 	// `case (*T):` is `case *T:`, as the checker reads it: unread, a case it
 	// took was refused here with no position (dom138's P1).
 	ex = Node{sym: Expression, ast: e.unparenExpr(ex.ast)}
 	if e.isNilExpr(ex.ast) {
-		return "", true, true
+		return "", true, false, true
 	}
 	// An INTERFACE named bare, `case T:`. Recognised before the pointer shape,
 	// which it does not have: `*T` would be a pointer to an interface, and this is
-	// the interface itself.
+	// the interface itself. It is the one case that is an interface: what
+	// casePointerC answers is the table a pointer is held under, which for `*I`
+	// is the interface's own name, I, and read by the name alone the case was
+	// taken for the interface (dom146's F2).
 	if name, isIface := e.caseIfaceC(ex); isIface {
-		return name, false, true
+		return name, false, true, true
 	}
+	concrete, ok = e.casePointerC(ex)
+	return concrete, false, false, ok
+}
+
+// casePointerC is caseTypeC's concrete type for a case of a pointer, or of an
+// unsafe.Pointer: the type its table names, the pointee's.
+func (e *emitter) casePointerC(ex Node) (concrete string, ok bool) {
 	// `case unsafe.Pointer:` -- held as it is, the pointer itself being the data
 	// word, so what it points at, void, is what its table is for, as a *T's is T's.
 	if fac, ok := e.soleFactorNode(ex.ast); ok {
 		if qual, member, isQual := e.qualifiedFactor(fac.ast); isQual && member == "Pointer" && e.unsafeQualifiers[qual] {
-			return strings.TrimSuffix(cUnsafePtr, "*"), false, true
+			return strings.TrimSuffix(cUnsafePtr, "*"), true
 		}
 	}
 	nodes := slices.Collect(it(ex.ast))
@@ -38856,20 +38866,20 @@ func (e *emitter) caseTypeC(ex Node) (concrete string, isNil, ok bool) {
 		nodes = slices.Collect(it(nodes[0].ast))
 	}
 	if len(nodes) != 1 || nodes[0].sym != UnaryExpr {
-		return "", false, false
+		return "", false
 	}
 	kids := slices.Collect(it(nodes[0].ast))
 	// `case **E:` -- a pointer to a pointer, held under the table of its pointee
 	// *E, as `any(&p)` for a p *E stores it and `x.(**E)` asks.
 	if len(kids) > 2 {
 		ct, ok := e.casePtrToPtrC(kids)
-		return ct, false, ok
+		return ct, ok
 	}
 	if len(kids) != 2 || kids[0].sym != UnaryOp || kids[1].sym != Factor {
-		return "", false, false
+		return "", false
 	}
 	if tok, isOp := e.unaryOpTok(kids[0].ast); !isOp || e.f.ch(tok) != MUL {
-		return "", false, false
+		return "", false
 	}
 	// `case *geo.Quad:` -- another package's type. A case reads as an expression, so
 	// the qualified spelling arrives as a SELECTOR, and it is asked FIRST: soleIdent
@@ -38880,13 +38890,13 @@ func (e *emitter) caseTypeC(ex Node) (concrete string, isNil, ok bool) {
 	if qual, member, isQual := e.qualifiedFactor(kids[1].ast); isQual {
 		if prefix, isImport := e.importQualifiers[qual]; isImport {
 			if ct, isLit := e.aliasLitCType(e.mangle(prefix, member)); isLit {
-				return ct, false, true
+				return ct, true
 			}
 			concrete = e.unaliased(e.mangle(prefix, member))
 			if !e.isMethodBase(concrete) {
-				return "", false, false
+				return "", false
 			}
-			return concrete, false, true
+			return concrete, true
 		}
 	}
 	// `case *int:` and `case *[4]uint32:` -- a pointer to a predeclared type or to a
@@ -38894,25 +38904,36 @@ func (e *emitter) caseTypeC(ex Node) (concrete string, isNil, ok bool) {
 	// table its pointee names: what `var i any = &x` stores for an int x is int's.
 	// A case names it as an assertion does, `i.(*int)`, which always worked.
 	if ct := e.starPredeclaredCAt(ex); ct != "" {
-		return ct, false, true
+		return ct, true
 	}
 	if ct := e.starLitCAt(ex); ct != "" {
-		return ct, false, true
+		return ct, true
 	}
 	name := e.soleIdent(kids[1].ast)
 	if name == "" {
-		return "", false, false
+		return "", false
+	}
+	// `case *error:` and `case *any:` -- a pointer to one of the universe's
+	// interfaces, held under the interface's own table as `any(&e)` stores it,
+	// named as caseIfaceC names them bare, a type of the package's by the name
+	// asked first: typeCName has no table for them, and the case was refused
+	// with no position (dom146's G2).
+	switch {
+	case name == "error" && !e.typeNames[e.typeMangle(e.curPkgPrefix, "error")]:
+		return e.errorIfaceCType(), true
+	case name == "any" && !e.typeNames[e.typeMangle(e.curPkgPrefix, "any")]:
+		return e.anonInterfaceOf(nil), true
 	}
 	if ct, isLit := e.aliasLitCType(e.typeCName(name)); isLit {
-		return ct, false, true
+		return ct, true
 	}
 	// A defined ARRAY type as well, `case *Row:`, whose typedef is its own and not in
 	// the registry the other defined types are in (isMethodBase).
 	concrete = e.unaliased(e.typeCName(name))
 	if !e.isMethodBase(concrete) {
-		return "", false, false
+		return "", false
 	}
-	return concrete, false, true
+	return concrete, true
 }
 
 // casePtrToPtrC is caseTypeC's concrete type for a case of two stars or more before
@@ -39012,7 +39033,7 @@ func (e *emitter) emitTypeSwitch(ts typeSwitch, cases []Node) {
 		concrete, single := "", len(exprs) == 1
 		caseIface, ifaceTypes := "", []string(nil)
 		for _, ex := range exprs {
-			ct, isNil, ok := e.caseTypeC(ex)
+			ct, isNil, isIface, ok := e.caseTypeC(ex)
 			if !ok {
 				e.fail("a type switch case names a pointer type, an interface type, or nil")
 				return
@@ -39021,7 +39042,7 @@ func (e *emitter) emitTypeSwitch(ts typeSwitch, cases []Node) {
 			case isNil:
 				conds = append(conds, e.varRef(ts.operand)+".vt == 0")
 				single = false // nil binds the interface value, not a concrete one
-			case e.isIfaceCType(ct):
+			case isIface:
 				cond, types, ok := e.ifaceCaseCond(ts.operand, ts.iface, ct)
 				if !ok {
 					return

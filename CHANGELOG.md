@@ -146,6 +146,14 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A wrong answer, silent: a pointer to an interface in a type switch's case
+  was taken for the interface**: `case *I:` of an interface `I` was a clause
+  for every type implementing `I`, so a `*I` went to the default and a `*D`
+  implementing `I` to the `*I` clause, the name bound to it; and a case or an
+  assertion of `*I` under an interface asking for a method, which Go finds
+  impossible, built. `case *error:` and `case *any:` were refused with no
+  position. In every release checked (v1.0.0-rc.5). Found by dom146, sweeping
+  the row of `case *error:`, which its first fix left refused.
 - **A program whose C runs past line 32,767 builds**: `ogo build` refused it
   as a fault of ogo's, "the C compiler warned about the C ogo wrote", for the
   backend's preprocessor's `Line number "32768" got beyond range`. 32,767 is

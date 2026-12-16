@@ -7618,12 +7618,22 @@ func (f *File) checkTypeCaseClause(cs *Scope, ts typeSwitchGuard, clause Node, s
 			// `case *byte, *uint8:` is a duplicate.
 			written = f.typeAtMessage(typeAt{&TypeNodeIdent{Name: nm}, cs, f})
 		}
-		if seen[written] {
+		// Keyed with its star, as a pointer to a type written out is: `case I:` is
+		// another case, and the two read as one (dom146's F2).
+		if seen["*"+written] {
 			f.err(nm.Position(), "duplicate case *%s in type switch", written)
 		}
-		seen[written] = true
+		seen["*"+written] = true
 		if _, isIface := f.interfaceMethodsNamed(cs, written); isIface {
-			continue // interface to interface, which the emitter reports for now
+			// A pointer TO an interface, `case *I:`, is a pointer like any other:
+			// it has no methods, so only an interface asking for none can hold
+			// one. Asked nothing, a case Go finds impossible built, and the
+			// emitter took the case for the interface I itself (dom146's F2).
+			if set, _ := f.interfaceMethodsNamed(cs, iface); len(set) != 0 {
+				f.err(nm.Position(), "impossible type switch case: %s.(type) case *%s: *%s does not implement %s (missing method %s)",
+					ts.src, written, written, iface, slices.Sorted(maps.Keys(set))[0])
+			}
+			continue
 		}
 		missing, _, wrong, have, want, ok := f.implements(cs, written, true, iface)
 		if ok {
@@ -12069,7 +12079,14 @@ func (f *File) checkTypeAssertion(s *Scope, id Token, suffix Node) bool {
 		return true
 	}
 	if _, isIface := f.interfaceMethodsNamed(s, baseName); isIface {
-		return true // interface to interface, which the emitter reports for now
+		// A pointer TO an interface, `v.(*I)`, has no methods: only an interface
+		// asking for none can hold one. Asked nothing, an assertion Go finds
+		// impossible built (dom146's F2).
+		if set, _ := f.interfaceMethodsNamed(s, iface); len(set) != 0 {
+			f.err(base.Position(), "impossible type assertion: %s.(*%s): *%s does not implement %s (missing method %s)",
+				id.Src(), baseName, baseName, iface, slices.Sorted(maps.Keys(set))[0])
+		}
+		return true
 	}
 	missing, _, wrong, have, want, ok := f.implements(s, baseName, true, iface)
 	if ok {

@@ -1,0 +1,56 @@
+// A pointer to an interface, `*I`, is a pointer like any other: it has no
+// methods, so a case or an assertion naming one under an interface asking for a
+// method is impossible, as Go says; under one asking for none it is a case of
+// its own, beside `case I:` (dom146's F2: the case was taken for I itself, and
+// these built). `*error` and `*any` are such pointers too.
+
+type I interface{ M() int }
+
+type J interface{ N() int }
+
+type D struct{ n int }
+
+func (d *D) M() int { return d.n }
+
+func (d *D) N() int { return -d.n }
+
+func both(a any) int {
+	switch v := a.(type) {
+	case I:
+		return v.M()
+	case *I:
+		return (*v).M()
+	case *error, *any:
+		return 0
+	}
+	return -1
+}
+
+func rejects(j J) {
+	switch j.(type) {
+	// ERROR "impossible type switch case: j.\(type\) case \*I: \*I does not implement J \(missing method N\)"
+	case *I:
+	// ERROR "impossible type switch case: j.\(type\) case \*error: \*error does not implement J \(missing method N\)"
+	case *error:
+	// ERROR "impossible type switch case: j.\(type\) case \*any: \*any does not implement J \(missing method N\)"
+	case *any:
+	}
+	// ERROR "impossible type assertion: j.\(\*I\): \*I does not implement J \(missing method N\)"
+	_, ok := j.(*I)
+	println(ok)
+}
+
+func dup(a any) {
+	switch a.(type) {
+	// ERROR "duplicate case \*I in type switch"
+	case *I, *I:
+	}
+}
+
+func main() {
+	d := D{7}
+	var i I = &d
+	println(both(&i), both(i))
+	rejects(&d)
+	dup(&i)
+}
