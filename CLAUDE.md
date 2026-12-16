@@ -785,6 +785,20 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   the first round after dom144's failed one, on master fb218de: clean, two
   listed rows met again (a statement opening with a composite literal,
   dom126's; a duplicate index refused with no position, dom108's) -- 1
+- dom146 (2026-12-16), a brewery's fermentation cellar (github.com/tinylib/msgp's
+  runtime and the code its generator writes for the cellar's types, and
+  github.com/philhofer/fwd, ported with their tests, the tank controllers
+  speaking MessagePack-RPC and a logger reading Fluentd's forward messages on
+  cogs), the second round after dom144's failed one, on master 5fe3138:
+  failed: a silent fault (a value of one empty interface viewed as another
+  held nothing where it held a type no name of the program's stands for, and
+  `case any:` and `.(any)` nothing whatever it held; a4ea6f5; a pointer to an
+  interface in a type switch's case taken for the interface, and Go's rejects
+  of it built; 25c9cb0), a false refusal fixed (an address of a basic type
+  appended to an interface slice; fee022a), a loud fault fixed (a program
+  whose C runs past line 32,767 refused as a fault of ogo's; 29f1d6c), two
+  listed (a struct field's tag; a case of a pointer to a channel or an
+  interface written out) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1729,6 +1743,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   m0271's twin gave the DAC's report first in 40 runs, and with the DAC's
   metering as slow as the board's printed the board's lines.** (dom143,
   round/race/m0271).
+  **A race slowed both ways is asked of the interleavings between: main's
+  write and the controllers' read, each whole in its order, printed two
+  outputs more, and the board's was the header written before the read and
+  the rest after.** (dom146, round/m0249).
   **A depth read off Go's trace counts the frames it elides: m0057's
   showed 46 levels of a recursion and "...356 frames elided...", 224
   levels in all, and read at the 46 shown, the board's overflow looked
@@ -1779,7 +1797,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   compilers before it is called silent: dumpc wrote C for 181 of L2's rows, and
   neither compiler built one.** (dom143, rej/builds.sh).
 - **A PROGRAM OF SIZE ASKS WHAT NO SWEEP ASKS**: **a build's TIME is a verdict**;
-  **a line's length is a limit of the backend**.
+  **a line's length is a limit of the backend**. **A limit of the C the backend
+  reads is asked of a program of size: mcpp warns at its first line past C90's
+  32,767, and every program whose C ran past was refused as a fault of
+  ogo's.** (dom146, dropLineLimit; found/l1-c-lines)
 - **A refusal for what a construct costs asks what Go's compiler pays for it where
   it stands: an allocation Go does not make is not one** (`switch string(word)`).
   **What Go's compiler copies is asked of it, `-gcflags=-m`, not remembered**
@@ -1965,7 +1986,13 @@ section. A new finding goes there; the rule it leaves goes here too.
   others, and the assertions test only the types that have a table** (dom105).
   **A check that finds a name's declaration asks each kind it may find: the
   interface's question was asked of a variable, and a constant of a defined type
-  went in unasked.** (dom119, checkImplements). **AN ALIAS OF A TYPE WRITTEN OUT IS THAT TYPE**: **a type
+  went in unasked.** (dom119, checkImplements). **A table chosen among the
+  program's named types is asked of every type a value can hold: a *int has no
+  name of the program's, and an empty interface viewed as another held
+  nothing.** (dom146, mintEmptyRebinds; found/f1-empty-rebind). **A name a
+  lowering gives one shape is asked of every shape it names: the table a *I is
+  held under is named I, and a case of *I was read as a case of the
+  interface.** (dom146, casePointerC; found/f2-case-ptr-iface). **AN ALIAS OF A TYPE WRITTEN OUT IS THAT TYPE**: **a type
   that names no defined type is stored under the literal's table, and every place
   naming a table asks the same name**. **A name in a type position is a row of every
   declaration that resolves to no package**.
@@ -1985,6 +2012,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   and an alias of a predeclared type is that type** (dom87). **A
   builtin that prints is asked of its arguments what each of its siblings asks:
   printf's took what println's refused** (dom88).
+  **An operand asked of append is asked as every other value going into an
+  interface is: exprType answers an address with its pointee's Kind, and
+  append alone took &x of an int for an int.** (dom146, checkAppendValues;
+  found/n1-append-addr).
   **A scope one form of function is checked in is asked of every form: a
   declared function's parameters were of its body's block and a literal's a
   block above it, so := at the literal's top declared a second variable over a
