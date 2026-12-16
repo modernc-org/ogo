@@ -146,6 +146,14 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **The address of a variable of a basic type appended to a slice of an
+  interface**, `append(all, &x)` of an `int` into a `[]any` or any other
+  interface slice, was refused "cannot use &x (int) as any value in append":
+  the address was taken for its pointee, a value of a basic type, which no
+  interface holds here. A struct's or an array's address went in, and an
+  `int`'s did everywhere else a value goes into an interface. In every
+  release checked (v1.0.0-rc.5). Found by dom146, msgp's tests appending
+  `&ints[i]` to a `[]interface{}`.
 - **A wrong answer, silent: a value of one empty interface viewed as another
   held nothing**: `var a any = p` of a `type P interface{}` holding a `*int`,
   a `**int`, a `*[2]int`, a pointer to a slice or to any type the program

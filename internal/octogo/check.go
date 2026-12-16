@@ -29095,7 +29095,10 @@ func (f *File) checkAppendValues(s *Scope, argList Node, args []Node) {
 			// A value of a BASIC type is no element of an interface slice: only a
 			// pointer goes in here, and a constant has no address to take, so
 			// checkImplements -- which asks about a named value -- says nothing.
-			if k, known := f.exprType(s, v); known {
+			// Not of an address, `&x` of an int, which exprType answers with its
+			// pointee's Kind: a pointer goes in (dom146's N1, msgp's tests'
+			// `append(all, &ints[i])`).
+			if k, known := f.exprType(s, v); known && !f.isAddrOperand(s, v) {
 				if _, isName := f.exprIdent(v); !isName {
 					f.err(f.tok(v.Pos()).Position(), "cannot use %s (%s) as %s value in append",
 						f.exprSource(v), kindName(k), p.name)

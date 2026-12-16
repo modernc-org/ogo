@@ -1,0 +1,56 @@
+// An address goes into an interface slice by append as it goes into an
+// interface anywhere else: `append(all, &x)` of an int was refused, the address
+// answered with its pointee's Kind and taken for an int (dom146's N1, msgp's
+// tests' `append(all, &ints[i])`). A constant still has no address to take, and
+// the address of a type lacking an interface's methods still does not implement
+// it.
+
+type P interface{}
+
+type M interface {
+	M()
+}
+
+type W int
+
+func (w *W) M() {}
+
+var (
+	i    int
+	i64  int64
+	b    byte
+	s    string
+	f    float64
+	ok   bool
+	ints = []int{1, 2}
+	w    W
+)
+
+func fill() []any {
+	all := make([]any, 0, 8)
+	all = append(all, &i, &i64, &b)
+	all = append(all, &s, &f, &ok)
+	all = append(all, &ints[1])
+	return all
+}
+
+func fillP() []P {
+	all := make([]P, 0, 2)
+	all = append(all, &i, &s)
+	return all
+}
+
+func fillM() []M {
+	all := make([]M, 0, 2)
+	all = append(all, &w)
+	// ERROR cannot use &i \(variable of type \*int\) as M value in append: int does not implement M \(missing method M\)
+	all = append(all, &i)
+	return all
+}
+
+func consts() []any {
+	all := make([]any, 0, 2)
+	// ERROR cannot use 1 \(int\) as any value in append
+	all = append(all, 1)
+	return all
+}
