@@ -547,7 +547,8 @@ func compileMarked(c []byte, plainer []func() ([]byte, error), cFile, out, inc, 
 		start := time.Now()
 		var said, saidErr bytes.Buffer
 		code, err := compileC(cFile, out, inc, &said, &saidErr)
-		all := append(said.Bytes(), saidErr.Bytes()...)
+		saidOut, saidErrOut := dropLineLimit(said.Bytes()), dropLineLimit(saidErr.Bytes())
+		all := append(slices.Clip(saidOut), saidErrOut...)
 		if err != nil && outgrewCog(all) || outgrewHub(all) {
 			next, nerr := plainerC(c, &plainer)
 			if nerr != nil {
@@ -558,8 +559,8 @@ func compileMarked(c []byte, plainer []func() ([]byte, error), cFile, out, inc, 
 				continue
 			}
 		}
-		stdout.Write(said.Bytes())
-		stderr.Write(saidErr.Bytes())
+		stdout.Write(saidOut)
+		stderr.Write(saidErrOut)
 		switch {
 		case err != nil && outgrewCog(all):
 			fmt.Fprintln(stderr, cogHint(listing, start, programFuncs(c)))
@@ -696,6 +697,64 @@ var harmlessWarnings = []string{
 	// value computed twice"). The GETQY twin of the line is the same code and
 	// has not been seen, so it is a fault until it is examined.
 	"found two GETQX during constant propagate",
+}
+
+// lineLimitWarning is the backend's preprocessor, mcpp, saying that the C runs
+// past line 32,767, "prog.c:32768: warning: Line number "32768" got beyond
+// range". 32,767 is the least line number C90 requires a translation unit to
+// count to (LINE90LIMIT), which mcpp holds a file to.
+var lineLimitWarning = regexp.MustCompile(`^\S+:[0-9]+: warning: Line number "[0-9]+" got beyond range$`)
+
+// preprocessorWarnings heads the backend's report of its preprocessor's
+// warnings: each of them on a line and the source line it is about after it,
+// indented, and a blank line after the last.
+const preprocessorWarnings = "warning: Preprocessor warnings:"
+
+// dropLineLimit takes out of what the backend said the warning that the C runs
+// past line 32,767, with the source line it shows, and the heading of the
+// preprocessor's warnings where none is left under it (dom146's L1: a program
+// of some 30,000 lines, the C of a domain program with the cell, was refused
+// as a fault of ogo's). It says nothing about the program: mcpp checks the
+// line it counts, a long, against the limit to warn, and nowhere else but in
+// a #line directive and in __LINE__, which ogo's C does not use; the numbers
+// past it are right, and so is the binary, which is the one
+// --allow-backend-warnings builds.
+func dropLineLimit(said []byte) []byte {
+	if !bytes.Contains(said, []byte("got beyond range")) {
+		return said
+	}
+	lines := strings.SplitAfter(string(said), "\n")
+	var b strings.Builder
+	for i := 0; i < len(lines); i++ {
+		if strings.TrimRight(lines[i], "\r\n") != preprocessorWarnings {
+			b.WriteString(lines[i])
+			continue
+		}
+		// The block: the heading, the warnings, a blank line.
+		j := i + 1
+		var kept []string
+		for ; j < len(lines) && strings.TrimSpace(lines[j]) != ""; j++ {
+			if !lineLimitWarning.MatchString(strings.TrimRight(lines[j], "\r\n")) {
+				kept = append(kept, lines[j])
+				continue
+			}
+			// The source line mcpp shows under the warning.
+			for j+1 < len(lines) && strings.TrimSpace(lines[j+1]) != "" && (lines[j+1][0] == ' ' || lines[j+1][0] == '\t') {
+				j++
+			}
+		}
+		if len(kept) != 0 {
+			b.WriteString(lines[i])
+			for _, k := range kept {
+				b.WriteString(k)
+			}
+			if j < len(lines) {
+				b.WriteString(lines[j])
+			}
+		}
+		i = j
+	}
+	return []byte(b.String())
 }
 
 // spin2Diag is a backend diagnostic about a Spin2 source, "path/obj.spin2:12: ...".

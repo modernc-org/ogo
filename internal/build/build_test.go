@@ -1166,6 +1166,76 @@ func TestBuildCogHint(t *testing.T) {
 	}
 }
 
+// TestDropLineLimit holds dropLineLimit to the backend's text: the
+// preprocessor's warning that the C runs past line 32,767, with the source line
+// it shows and the heading over it where it stood alone, is taken out, and
+// nothing else (dom146's L1).
+func TestDropLineLimit(t *testing.T) {
+	const (
+		head  = "warning: Preprocessor warnings:\n"
+		limit = "/tmp/ogo-build-3510467060/board.c:32768: warning: Line number \"32768\" got beyond range\n" +
+			"    \t\tprintf(\"\\texpected offset 800; got \");\n"
+		other = "/tmp/ogo-build-1/board.c:12: warning: Undefined symbol \"X\" in #if, regarded as 0\n" +
+			"    #if X\n"
+		backend = "/tmp/ogo-build-1/board.c:76: warning: incompatible types in comparison\n"
+	)
+	for _, test := range []struct{ name, said, want string }{
+		{"silent", "", ""},
+		{"the limit alone", head + limit + "\n", ""},
+		{"at the end", head + limit, ""},
+		{"before the backend's own", head + limit + "\n" + backend, backend},
+		{"after the backend's own", backend + head + limit + "\n", backend},
+		{"beside another of the preprocessor's", head + other + limit + "\n", head + other + "\n"},
+		{"after another of the preprocessor's", head + limit + other + "\n" + backend, head + other + "\n" + backend},
+		{"another alone", head + other + "\n", head + other + "\n"},
+		{"each compile's", head + limit + "\n" + head + limit + "\n", ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := string(dropLineLimit([]byte(test.said))); got != test.want {
+				t.Errorf("got\n%q\nwant\n%q", got, test.want)
+			}
+		})
+	}
+}
+
+// TestBuildLongC holds a program whose C runs past line 32,767 to building as
+// any other does, saying nothing (dom146's L1): the backend's preprocessor warns
+// there, at the least line number C90 asks a compiler to count to, and the
+// build took the warning for a fault of ogo's and wrote no binary.
+func TestBuildLongC(t *testing.T) {
+	const n = 4000
+	var b strings.Builder
+	for i := 0; i < n; i++ {
+		fmt.Fprintf(&b, "func f%d(x int) int {\n\tif x > %d {\n\t\treturn x - %d\n\t}\n\treturn x + %d\n}\n\n", i, i%7, i%7, i%7)
+	}
+	b.WriteString("func main() {\n\ts := 0\n")
+	for i := 0; i < n; i++ {
+		fmt.Fprintf(&b, "\ts += f%d(%d)\n", i, i%5)
+	}
+	b.WriteString("\tprintln(s)\n}\n")
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "prog", "main.ogo"), b.String())
+	pkg, err := octogo.Build(-1, []string{"main.ogo"}, os.DirFS(filepath.Join(dir, "prog")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var c bytes.Buffer
+	if err := octogo.EmitC(pkg, &c, octogo.Checked(), octogo.Inline()); err != nil {
+		t.Fatal(err)
+	}
+	if lines := bytes.Count(c.Bytes(), []byte("\n")); lines <= 32767 {
+		t.Fatalf("the C is %d lines, not past 32,767", lines)
+	}
+	out := filepath.Join(dir, "prog.binary")
+	var stdout, stderr bytes.Buffer
+	if code, err := Build([]string{"-o", out, filepath.Join(dir, "prog")}, nil, &stdout, &stderr); err != nil || code != 0 || stdout.Len() != 0 || stderr.Len() != 0 {
+		t.Fatalf("code=%d err=%v\n%s%s", code, err, stdout.String(), stderr.String())
+	}
+	if _, err := os.Stat(out); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // TestBackendFault holds a build to the standard the target-build tests hold the
 // emitter to: the backend says nothing about the C ogo wrote, or the build fails.
 // Every kind of warning that reached a build was wrong code, built in silence, so

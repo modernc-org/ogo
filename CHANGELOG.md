@@ -146,6 +146,16 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A program whose C runs past line 32,767 builds**: `ogo build` refused it
+  as a fault of ogo's, "the C compiler warned about the C ogo wrote", for the
+  backend's preprocessor's `Line number "32768" got beyond range`. 32,767 is
+  the least line number C90 asks a compiler to count to, and the preprocessor
+  checks the line it counts against it only to warn: the lines past it are
+  counted right, and the binary is the one `--allow-backend-warnings` built.
+  The warning is passed over now, and not shown. A program of about 30,000
+  lines met it. Loud: no binary is changed. In every release since v0.49.0,
+  which made a backend warning fail the build. Found by dom146, the round's
+  own program once its cell was written.
 - **The address of a variable of a basic type appended to a slice of an
   interface**, `append(all, &x)` of an `int` into a `[]any` or any other
   interface slice, was refused "cannot use &x (int) as any value in append":
