@@ -778,6 +778,13 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   2026-10-18; 39b48bd), one false refusal listed (a method's result on a
   local holding a composite literal taken to hold the literal, dom125's) --
   0
+- dom145 (2026-12-15/16), an orchard's harvest robots (gonum's spatial
+  r2, r3, kdtree, vptree, barneshut and curve, stat's mean and variance and
+  floats/scalar ported with their tests, a scout and the robots' motors on
+  cogs, the trees graded in a vantage point tree and sought in a k-d tree),
+  the first round after dom144's failed one, on master fb218de: clean, two
+  listed rows met again (a statement opening with a composite literal,
+  dom126's; a duplicate index refused with no position, dom108's) -- 1
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1722,6 +1729,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   m0271's twin gave the DAC's report first in 40 runs, and with the DAC's
   metering as slow as the board's printed the board's lines.** (dom143,
   round/race/m0271).
+  **A depth read off Go's trace counts the frames it elides: m0057's
+  showed 46 levels of a recursion and "...356 frames elided...", 224
+  levels in all, and read at the 46 shown, the board's overflow looked
+  like a check firing with more than half main's stack free.** (dom145,
+  round/m0057).
   **A mutant's hang is compared up to where it hangs: the host built unbuffered
   printed Go's 190 lines before the deadlock, which the shim's buffer had lost
   at the timeout.** (dom137, m0083). **A
