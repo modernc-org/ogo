@@ -146,6 +146,18 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A wrong answer, silent: a value of one empty interface viewed as another
+  held nothing**: `var a any = p` of a `type P interface{}` holding a `*int`,
+  a `**int`, a `*[2]int`, a pointer to a slice or to any type the program
+  gives no name, and the same handed on, returned or assigned, gave an `any`
+  a type switch took for nil, `%T` printed `<nil>` and an assertion failed;
+  and a `case any:` binding or a `v.(any)` of a value of any interface did so
+  whatever the value held. Go's holds the pointer. The view chose its table
+  among the types the program names, and `case any:` and `.(any)` among none.
+  A view of one empty interface as another now asks every table the program
+  makes for the first, and a view into an empty interface every type
+  implementing the source. In every release checked (v1.0.0-rc.5). Found by
+  dom146, sweeping a refusal met porting msgp's tests.
 - **A recursion's first check passes where the build said the stack fits**:
   a check at the entry of a function on a recursion asks for the deepest the
   function may go before the next check, past its own frame, a call through

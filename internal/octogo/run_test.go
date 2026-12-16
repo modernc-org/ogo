@@ -54,6 +54,110 @@ const hangsFor = 3 * time.Second
 
 var emitRunCases = []emitRunCase{
 	{
+		// A value of one empty interface viewed as another, and a non-empty
+		// one's viewed as an empty one's: widened, a case's binding, an
+		// assertion with and without its ok, handed back. The view was nil
+		// wherever the source held a pointer to a type no name of the
+		// program's stands for, a *int, a **int, a *[2]int, the candidates
+		// read off the named types; and nil for every type at `case any:`
+		// and `.(any)`, whose test listed none (dom146's F1, msgp's tests'
+		// numbers in an any; found/f1-empty-rebind).
+		name: "a value of one empty interface viewed as another",
+		src: `type P interface{}
+
+type E any
+
+type I interface {
+	Get() int
+}
+
+type D int
+
+func (d *D) Get() int { return int(*d) }
+
+type S struct {
+	n int
+}
+
+func (s *S) Get() int { return s.n }
+
+func show(tag string, v any) {
+	switch p := v.(type) {
+	case *int:
+		println(tag, "int", *p)
+	case *string:
+		println(tag, "string", *p)
+	case **int:
+		println(tag, "*int", **p)
+	case *[2]int:
+		println(tag, "[2]int", p[1])
+	case *D:
+		println(tag, "D", *p)
+	case *S:
+		println(tag, "S", p.n)
+	case nil:
+		println(tag, "nil")
+	default:
+		println(tag, "other")
+	}
+}
+
+func back(v any) P {
+	return v
+}
+
+var (
+	x    = 3
+	s    = "s"
+	y0   = 7
+	px   = &y0
+	a2   = [2]int{1, 2}
+	d  D = 4
+	st   = S{6}
+)
+
+func views(v P) {
+	var a any = v
+	show("widen", a)
+	switch t := v.(type) {
+	case any:
+		show("case", t)
+	}
+	show("assert", v.(any))
+	b, ok := v.(E)
+	show("assert ok", b)
+	show("back", back(a))
+	printf("%T %v\n", a, ok)
+}
+
+func viewsI(v I) {
+	switch t := v.(type) {
+	case any:
+		show("case I", t)
+	}
+	show("assert I", v.(any))
+	c, ok := v.(P)
+	show("assert ok I", c)
+	println(ok)
+}
+
+func main() {
+	views(&x)
+	views(&s)
+	views(&px)
+	views(&a2)
+	views(&d)
+	views(&st)
+	var n P
+	var a any = n
+	show("nil", a)
+	viewsI(&d)
+	viewsI(&st)
+}
+`,
+		want: "widen int 3\ncase int 3\nassert int 3\nassert ok int 3\nback int 3\n*int true\nwiden string s\ncase string s\nassert string s\nassert ok string s\nback string s\n*string true\nwiden *int 7\ncase *int 7\nassert *int 7\nassert ok *int 7\nback *int 7\n**int true\nwiden [2]int 2\ncase [2]int 2\nassert [2]int 2\nassert ok [2]int 2\nback [2]int 2\n*[2]int true\nwiden D 4\ncase D 4\nassert D 4\nassert ok D 4\nback D 4\n*main.D true\nwiden S 6\ncase S 6\nassert S 6\nassert ok S 6\nback S 6\n*main.S true\nnil nil\ncase I D 4\nassert I D 4\nassert ok I D 4\ntrue\ncase I S 6\nassert I S 6\nassert ok I S 6\ntrue\n",
+	},
+	{
 		// dom127's F1: a call heading a chain through an INTERFACE's method,
 		// `m.D().xs[1]`, `x := m.D().xs`, `len(m.D().arr)`, was made twice
 		// where Go makes it once: the readers that take a base by name bind

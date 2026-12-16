@@ -7242,6 +7242,11 @@ func emitProgram(pkg *Package, w io.Writer, opts []EmitOption, rename map[string
 	// program makes for that interface, and a store into it may be written anywhere
 	// -- after the print as easily as before. So the printers are minted here, once
 	// every body has been emitted and no pair can still arrive.
+	// A view of one empty interface as another asks every table of the first
+	// (mintEmptyRebinds), and makes tables of the second the printers then test.
+	if e.mintEmptyRebinds(); e.err != nil {
+		return nil, e.err
+	}
 	if e.mintIfacePrinters(); e.err != nil {
 		return nil, e.err
 	}
@@ -8278,6 +8283,7 @@ type emitter struct {
 	printIfaces         map[string]string       // interface C types printed by %v -> where the first such print is written, for a refusal minting its helper earns
 	panicIfaces         map[string]bool         // interface C types a panic is given, each needing its ogo_panicv_<T> helper (mintPanicIfaces)
 	assertMiss          map[[2]string]bool      // (interface, interface asserted) pairs a failed assertion names a missing method of (mintAssertMiss)
+	emptyRebinds        map[[2]string]bool      // (interface, interface) pairs, both empty, a value is viewed across (mintEmptyRebinds)
 	usesPanicEnd        bool                    // a panic of a value that is no plain string ends in ogo_panic_end
 	usesPanicText       bool                    // a panic writes a string as Go's runtime writes one: ogoPanicTextDef
 	usesPanicStr        bool                    // a panic of a plain string ogo_panic cannot write: ogoPanicStrDef
@@ -9935,11 +9941,16 @@ func (e *emitter) ifaceWidenC(target, iface, src, from string) string {
 		e.markHolder(target, origin)
 	}
 	var types []string
-	for _, ct := range e.ifaceImplementors(from) {
-		if !e.needVTable(iface, ct) {
-			return ""
+	if len(e.ifaceMethods[iface]) != 0 || len(e.ifaceMethods[from]) != 0 {
+		// Between two empty interfaces the view is a helper of the tables the
+		// program makes (ifaceRebindC, mintEmptyRebinds): a table made here for
+		// every named type would be read by nothing.
+		for _, ct := range e.ifaceImplementors(from) {
+			if !e.needVTable(iface, ct) {
+				return ""
+			}
+			types = append(types, ct)
 		}
-		types = append(types, ct)
 	}
 	// The first line is indented where the text is written, by the caller or
 	// the prologue, and the rest here, at the statement's depth. They were
@@ -39213,6 +39224,48 @@ func assertMissName(iface, target string) string {
 	return "ogo_assert_miss_" + sanitizeElem(iface) + "__" + sanitizeElem(target)
 }
 
+// emptyRebindName names the helper viewing a value of the empty interface iface
+// as one of the empty interface target.
+func emptyRebindName(iface, target string) string {
+	return "ogo_rebind_" + sanitizeElem(iface) + "__" + sanitizeElem(target)
+}
+
+// mintEmptyRebinds writes, into the vtable section, each helper ifaceRebindC asked
+// for to view a value of one empty interface as another: per table the program
+// made for the source, the target's table of the same type. Every type implements
+// an empty interface, so each table has its twin, and writing the twins makes
+// tables of the targets, which may be another helper's sources: written until no
+// table is new. Run before the printers and the other helpers reading an
+// interface's tables, which then know the twins.
+func (e *emitter) mintEmptyRebinds() {
+	if len(e.emptyRebinds) == 0 {
+		return
+	}
+	pairs := slices.SortedFunc(maps.Keys(e.emptyRebinds), func(a, b [2]string) int {
+		return strings.Compare(a[0]+"|"+a[1], b[0]+"|"+b[1])
+	})
+	for n := -1; n != len(e.ifaceVTables); {
+		n = len(e.ifaceVTables)
+		for _, pair := range pairs {
+			for _, concrete := range e.ifaceConcretes(pair[0]) {
+				if !e.needVTable(pair[1], concrete) {
+					return
+				}
+			}
+		}
+	}
+	for _, pair := range pairs {
+		iface, target := pair[0], pair[1]
+		var b strings.Builder
+		fmt.Fprintf(&b, "static const void* %s(const void* vt) {\n", emptyRebindName(iface, target))
+		for _, concrete := range e.ifaceConcretes(iface) {
+			fmt.Fprintf(&b, "\tif (vt == (const void*)&%s) { return &%s; }\n", e.ifaceVTVar(iface, concrete), e.ifaceVTVar(target, concrete))
+		}
+		b.WriteString("\t(void)vt;\n\treturn 0;\n}\n")
+		e.vtables.WriteString(b.String())
+	}
+}
+
 // mintAssertMiss writes, into the vtable section, each helper assertIfacePanicC asked
 // for: per table the program made for the operand's interface, the first method of
 // the target -- by name, as Go's runtime takes them -- the table's type lacks.
@@ -39316,6 +39369,31 @@ func (e *emitter) ifaceRebindC(dst, dstIface, src, srcIface string, types []stri
 	}
 	ind()
 	fmt.Fprintf(&b, "%s.data = %s.data;\n", dst, e.varRef(src))
+	if len(e.ifaceMethods[dstIface]) == 0 {
+		if len(e.ifaceMethods[srcIface]) == 0 {
+			// Both EMPTY: the source may hold a type no name of the program's
+			// stands for, a *int, a pointer, a slice, an array, which the
+			// candidates read off the named types never listed, and its view
+			// as the other had no table, nil (dom146's F1: a P holding &x of an
+			// int, handed to an any). What it may hold is every table the
+			// program makes for it, known after the last body: the view is a
+			// helper minted then (mintEmptyRebinds).
+			if e.emptyRebinds == nil {
+				e.emptyRebinds = map[[2]string]bool{}
+			}
+			e.emptyRebinds[[2]string{srcIface, dstIface}] = true
+			ind()
+			fmt.Fprintf(&b, "%s.vt = %s(%s.vt);\n", dst, emptyRebindName(srcIface, dstIface), e.varRef(src))
+			return b.String(), true
+		}
+		// Into an empty interface, a case's binding or an assertion's value:
+		// the clause's test, `.vt != 0`, lists no type, and the view was nil
+		// whatever the source held (dom146's F1, `case any:` of an error). The
+		// candidates are every type implementing the source.
+		if types == nil {
+			types = e.ifaceImplementors(srcIface)
+		}
+	}
 	for _, ct := range types {
 		// The test compares the SOURCE's table, which exists only where something
 		// put that type into the source's interface: widening a Probe to a Named
