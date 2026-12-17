@@ -153,7 +153,8 @@ shipped section tells a reader on that version that they have behaviour they do 
   `-Werror`; the target built it. The C says now that nothing follows such
   a select, to the host's compiler alone; the target's binaries are
   unchanged. In every release checked (v1.0.0-rc.5). Found by dom147, the
-  round's cell on the host.
+  sweep of its silent fault's rows on the host, a select's clause hiding a
+  named result.
 - **A wrong answer, silent: a named result hidden by an inner declaration was
   not what a deferred call changed**: where a declaration of an inner block
   hides a named result, `if err := check(); err != nil { return err }` under

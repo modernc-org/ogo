@@ -799,6 +799,22 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   whose C runs past line 32,767 refused as a fault of ogo's; 29f1d6c), two
   listed (a struct field's tag; a case of a pointer to a channel or an
   interface written out) -- 0
+- dom147 (2026-12-17), an airport's baggage handling system's PLC software
+  distribution (golang.org/x/mod's semver, module, sumdb/tlog, sumdb/note
+  and sumdb/dirhash ported with their tests, the distribution server on
+  main, the sorter's and the screening line's PLCs on cogs checking each
+  release's signed note, its proofs and its files' hash), the first round
+  after dom146's failed one, on master 55c69d2: failed: a silent fault (a
+  named result hidden by an inner declaration written by its name, so a
+  return under a deferred call stored the inner variable and the deferred
+  call changed a result the caller never saw; a bare return where a name
+  hides a result, which gc refuses, built; b0926f9), a loud host fault
+  fixed (a function ending in a select every clause of which ends it, no
+  build under gcc -Werror; a270b17), four listed (an element of an array
+  through a dereference in parentheses, with no position; a deferred
+  method of a struct holding a result's address, dom75's row; a named
+  slice result once a view of a local; an array only written by element,
+  unused in the host's C, dom79's) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1684,9 +1700,16 @@ section. A new finding goes there; the rule it leaves goes here too.
   release of an arena asks what outlives it of what the walk made: a time
   holds a pointer to its Location, which Go's collector keeps alive.**
   (dom131, the cell).
+  **A rewind of an arena asks what the pass keeps past its mark: TestTree's
+  tile map kept its tiles' data above what ReadTileData read, and the rewind
+  freed 389 of 1,778 hashes until the map and its data had their room before
+  the loop.** (dom147, tools/testedits.py).
   **An arena's high mark is an output: a call made twice that hands back the
   same value prints nothing else wrong, and the mark stood 960 bytes over
-  Go's.** (dom136, blockVecs). **A
+  Go's.** (dom136, blockVecs). **A pool's high mark is an output where the
+  tests ask only that a call fails: x/mod's tests passed on the host, and
+  the pool of InvalidPathError stood at 120 where Go's made 200, 80 errors a
+  deferred call wraps handed back unwrapped.** (dom147, F1). **A
   runner's list is counted against the tests it is listed from: a pattern blind
   to gofmt's alignment of one-line functions left three unrun, in the twin as in
   the program.** (dom121, testlist.py). **A runner's list is read off the Go
@@ -2273,7 +2296,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   clause is written: rendered, a range's key was a constant's value** (dom101).
   **A block Go nests that the C folds into another is asked what both declare: a
   range clause's variables and its body's were one C block, and `v := v` declared
-  v twice** (dom104). **A value bound ahead of a statement for its order is
+  v twice** (dom104). **A store the C writes by a Go name is asked what C's
+  scope makes of the name: a return under `defer wrap(&err)` was `err =
+  err;`, and C read both sides as the variable an if's header declared.**
+  (dom147, found/f1-hidden-result). **A value bound ahead of a statement for its order is
   rendered as what it is there, the argument of nothing around it: an owner a walk
   keeps for the literal it stands in is the literal's, not the value's.** (dom112,
   bindLitValues). **A binding a walk makes for an occurrence is read back by every
