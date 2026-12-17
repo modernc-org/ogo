@@ -54,6 +54,97 @@ const hangsFor = 3 * time.Second
 
 var emitRunCases = []emitRunCase{
 	{
+		// A select every clause of which ends in a return, a goto or a
+		// nested select of the same, ending a function: the host's compiler
+		// took the poll for a loop that may end and the function for one
+		// falling off its end, "control reaches end of non-void function",
+		// no build under -Werror (dom147's L1; found/l1-select-end).
+		name: "a select ending a function in its clauses",
+		src: `var a, b, c = make(chan int, 1), make(chan int, 1), make(chan int, 1)
+
+type S struct{ x, y int }
+
+type R struct{ ch chan int }
+
+func first(p, q chan int) int {
+	select {
+	case v := <-p:
+		return v
+	case v := <-q:
+		return v + 100
+	}
+}
+
+func nested(p, q chan int) int {
+	select {
+	case v := <-p:
+		select {
+		case w := <-q:
+			return v + w
+		}
+	}
+}
+
+func (r *R) take() S {
+	select {
+	case v := <-r.ch:
+		return S{v, v + 1}
+	}
+}
+
+func pick(p chan int, k int) int {
+	switch k {
+	case 1:
+		select {
+		case v := <-p:
+			return v
+		}
+	default:
+		return -k
+	}
+}
+
+func again(p chan int) int {
+	n := 0
+L:
+	n++
+	select {
+	case v := <-p:
+		if n < 3 {
+			p <- v * 2
+			goto L
+		}
+		return v
+	}
+}
+
+func main() {
+	a <- 3
+	println(first(a, b))
+	b <- 4
+	println(first(a, b))
+	a <- 5
+	b <- 6
+	println(nested(a, b))
+	c <- 7
+	r := R{c}
+	s := r.take()
+	println(s.x, s.y)
+	a <- 8
+	println(pick(a, 1), pick(nil, 2))
+	a <- 1
+	println(again(a))
+}
+`,
+		want: `3
+104
+11
+7 8
+8 -2
+4
+`,
+	},
+	{
 		// A named result hidden by a declaration of an inner block where a
 		// return hands it back under a defer that changes it: an if's, a
 		// for's, a range's and a type switch's clause, a block, a pair, a

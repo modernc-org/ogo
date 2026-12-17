@@ -146,6 +146,14 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A function ending in a select whose every clause returns builds on the
+  host**: `select { case v := <-ch: return v }` as a function's last
+  statement, which Go takes for a terminating statement, wrote C the host's
+  compiler refused, "control reaches end of non-void function", under
+  `-Werror`; the target built it. The C says now that nothing follows such
+  a select, to the host's compiler alone; the target's binaries are
+  unchanged. In every release checked (v1.0.0-rc.5). Found by dom147, the
+  round's cell on the host.
 - **A wrong answer, silent: a named result hidden by an inner declaration was
   not what a deferred call changed**: where a declaration of an inner block
   hides a named result, `if err := check(); err != nil { return err }` under

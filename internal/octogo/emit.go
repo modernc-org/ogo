@@ -3445,6 +3445,32 @@ func (e *emitter) emitSelect(ast []int32) {
 	e.indent--
 	e.ind()
 	e.emit("}\n")
+	// A select every clause of which ends in a terminating statement is one
+	// itself, and nothing runs after it; the host's compiler cannot see that
+	// the poll ends only in a clause, and a function ending in one was "control
+	// reaches end of non-void function", no build under -Werror (dom147).
+	if e.selectTerminates(ast) {
+		e.usesUnreachable = true
+		e.ind()
+		e.emit("ogo_unreachable();\n")
+	}
+}
+
+// unreachableMacro defines ogo_unreachable, which says to the host's compiler
+// that nothing reaches where it stands, and to the target's nothing.
+const unreachableMacro = "#ifdef __FLEXC__\n#define ogo_unreachable()\n#else\n#define ogo_unreachable() __builtin_unreachable()\n#endif\n\n"
+
+// selectTerminates reports whether the select ast is a terminating statement
+// in Go's sense, by the checker's rule (selectIsTerminating) and with no break
+// in it at all: a break in a clause, a labeled one among them, leaves it.
+func (e *emitter) selectTerminates(ast []int32) bool {
+	lo, hi := firstIndex(ast), lastIndex(ast)
+	for t := lo; t <= hi; t++ {
+		if e.f.ch(t) == BREAK {
+			return false
+		}
+	}
+	return e.f.selectIsTerminating(Node{ast: ast}, "")
 }
 
 // sepIf is a space after a statement that is not empty.
@@ -7301,6 +7327,9 @@ func emitProgram(pkg *Package, w io.Writer, opts []EmitOption, rename map[string
 	if e.usesInline {
 		out.WriteString(inlineMacro)
 	}
+	if e.usesUnreachable {
+		out.WriteString(unreachableMacro)
+	}
 	if len(e.fvTypes) != 0 {
 		// A call through a function value spelled with the value's type for the
 		// build's reading (funcclasses.go): the callee, and nothing else.
@@ -8366,6 +8395,7 @@ type emitter struct {
 	switchChains        bool                         // write every switch as a chain of compares (set by SwitchChains)
 	calledNames         map[string]int               // how many times each name is written with a "(" after it, in the whole program: its calls and its declarations (see inlineCandidate)
 	usesInline          bool                         // a function was marked, so the C defines the mark (inlineMacro)
+	usesUnreachable     bool                         // a terminating select was written, so the C defines ogo_unreachable (unreachableMacro)
 	checks              bool                         // emit runtime bounds / divide-by-zero checks (set by Checked; ogo build enables it by default)
 	locals              map[string]string            // current function's parameter/local name -> C type, for typing `x := y`
 	curFunc             string                       // name of the function whose body is being emitted (for its result-struct type)
