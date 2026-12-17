@@ -54,6 +54,155 @@ const hangsFor = 3 * time.Second
 
 var emitRunCases = []emitRunCase{
 	{
+		// A named result hidden by a declaration of an inner block where a
+		// return hands it back under a defer that changes it: an if's, a
+		// for's, a range's and a type switch's clause, a block, a pair, a
+		// forwarded call, a struct holding an array, an array, an error and a
+		// literal's result. The store was written by the name, `r = r;`, the
+		// inner variable's, and the deferred call's change was lost; the type
+		// switch's was refused, its lifetime asked of the inner pointer
+		// (dom147's F1; found/f1-hidden-result).
+		name: "a named result hidden at a return under a defer",
+		src: `type S struct {
+	a, b int
+}
+
+type H struct {
+	v [3]int
+	n int
+}
+
+type E struct {
+	s string
+}
+
+func (e *E) Error() string { return e.s }
+
+var bad = E{"bad"}
+var wrapped = E{"wrapped"}
+
+func fixInt(p *int)    { *p += 100 }
+func fixS(p *S)        { p.a += 100 }
+func fixH(p *H)        { p.v[1] += 100 }
+func fixArr(p *[3]int) { p[1] += 100 }
+func fixErr(p *error) {
+	if *p != nil {
+		*p = &wrapped
+	}
+}
+
+func two() (int, int) { return 5, 6 }
+
+func ifHeader() (r int) {
+	defer fixInt(&r)
+	if r := 3; r > 0 {
+		return r
+	}
+	return 0
+}
+
+func block() (r S) {
+	defer fixS(&r)
+	{
+		r := S{1, 2}
+		return r
+	}
+}
+
+func rangeValue() (r [3]int) {
+	defer fixArr(&r)
+	for _, r := range [][3]int{{1, 2, 3}} {
+		return r
+	}
+	return [3]int{}
+}
+
+func typeSwitch() (r int) {
+	defer fixInt(&r)
+	y := 7
+	var i any = &y
+	switch r := i.(type) {
+	case *int:
+		return *r
+	}
+	return 0
+}
+
+func holdsArray() (r H) {
+	defer fixH(&r)
+	{
+		r := H{[3]int{1, 2, 3}, 4}
+		return r
+	}
+}
+
+func pair() (a, r int) {
+	defer fixInt(&r)
+	for r := 9; ; {
+		return 1, r
+	}
+}
+
+func forwarded() (a, r int) {
+	defer fixInt(&r)
+	{
+		r := 0
+		_ = r
+		return two()
+	}
+}
+
+func inner(path string) error {
+	if path == "" {
+		return &bad
+	}
+	return nil
+}
+
+func check(path string) (err error) {
+	defer fixErr(&err)
+	if err := inner(path); err != nil {
+		return err
+	}
+	return nil
+}
+
+func main() {
+	println(ifHeader())
+	s := block()
+	println(s.a, s.b)
+	a := rangeValue()
+	println(a[0], a[1], a[2])
+	println(typeSwitch())
+	h := holdsArray()
+	println(h.v[0], h.v[1], h.v[2], h.n)
+	x, y := pair()
+	println(x, y)
+	x, y = forwarded()
+	println(x, y)
+	println(check("").Error(), check("ok") == nil)
+	g := func() (r int) {
+		defer fixInt(&r)
+		{
+			r := 5
+			return r
+		}
+	}
+	println(g())
+}
+`,
+		want: `103
+101 2
+1 102 3
+107
+1 102 3 4
+1 109
+5 106
+wrapped true
+105
+`,
+	},
+	{
 		// A pointer to an interface in a type switch's case and in an
 		// assertion: `case *I:` beside `case I:`, in a list, unbound, and
 		// `*error` and `*any`. The case was taken for the interface I itself,

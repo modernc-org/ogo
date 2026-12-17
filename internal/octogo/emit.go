@@ -8375,6 +8375,7 @@ type emitter struct {
 	curResultToks       []int32                      // the tokens naming the current function's named results, which a bare return returns (checkNamedReturns)
 	curAddressed        map[string]bool              // the names the current function's body addresses (addressedNames), when it defers: what a deferred call may store into
 	curArrayResult      string                       // the NAME its single array result was declared with, which a return copies into the caller's storage
+	curResultPtrs       *resultPtrs                  // how a return reaches a named result an inner declaration hides (resultC)
 	curResultTypes      []string                     // current function's result C types, for typing a `return nil` in a slice-returning function
 	tmp                 int                          // per-function counter for generated temporaries (destructuring)
 	makeN               int                          // translation-unit counter for make() backing arrays
@@ -12860,6 +12861,97 @@ func (e *emitter) shadow(name string) {
 type blockShadows struct {
 	entry map[string]bool
 	marks map[string]shadowedMarks
+	// hidden is the names visible entering the block that a declaration of it
+	// has shadowed since (shadowKinds), whatever it set aside of their marks:
+	// an array copy, a select clause's or a range value's, declares the name
+	// without them.
+	hidden map[string]bool
+	// views is what the emitter knew of each hidden name's outer variable when
+	// a declaration of the block first hid it (outerView).
+	views map[string]nameView
+	// parent is the block around this one, whose shadows are the next asked
+	// (hides).
+	parent *blockShadows
+}
+
+// nameView is what the emitter knows of a variable by its name: its kind and
+// its frame marks, each entry present or absent.
+type nameView struct {
+	local, slice, holder    string
+	arr                     arrDim
+	backed                  int
+	isLocal, isArr, isSlice bool
+	isBacked                bool
+}
+
+// viewOf is what e knows of name now.
+func (e *emitter) viewOf(name string) (v nameView) {
+	v.local, v.isLocal = e.locals[name]
+	v.arr, v.isArr = e.arrays[name]
+	v.slice, v.isSlice = e.sliceVars[name]
+	v.backed, v.isBacked = e.frameBacked[name]
+	v.holder = e.frameHolder[name]
+	return v
+}
+
+// setView makes v what e knows of name.
+func (e *emitter) setView(name string, v nameView) {
+	set := func(ok bool, put, del func()) {
+		if ok {
+			put()
+		} else {
+			del()
+		}
+	}
+	set(v.isLocal, func() { e.locals[name] = v.local }, func() { delete(e.locals, name) })
+	set(v.isArr, func() { e.arrays[name] = v.arr }, func() { delete(e.arrays, name) })
+	set(v.isSlice, func() { e.sliceVars[name] = v.slice }, func() { delete(e.sliceVars, name) })
+	set(v.isBacked, func() { e.frameBacked[name] = v.backed }, func() { delete(e.frameBacked, name) })
+	set(v.holder != "", func() { e.frameHolder[name] = v.holder }, func() { delete(e.frameHolder, name) })
+}
+
+// hide records that a declaration of the block shadows name, a name visible
+// entering it, and what the emitter knew of the outer variable: its kind, which
+// the declaration is about to replace, and its marks, set aside by shadow
+// (marks) or still standing.
+func (s *blockShadows) hide(name string, e *emitter) {
+	if s == nil || !s.entry[name] || s.hidden[name] {
+		return
+	}
+	if s.hidden == nil {
+		s.hidden, s.views = map[string]bool{}, map[string]nameView{}
+	}
+	s.hidden[name] = true
+	v := e.viewOf(name)
+	if m, ok := s.marks[name]; ok {
+		v.backed, v.isBacked, v.holder = m.depth, m.backed, m.holder
+	}
+	s.views[name] = v
+}
+
+// outerView is what the emitter knew of the variable name is outside every
+// open block that hides it: a named result's own, where a declaration hides
+// the result at a return (checkNamedReturns).
+func (s *blockShadows) outerView(name string) (v nameView, ok bool) {
+	for ; s != nil; s = s.parent {
+		if s.hidden[name] {
+			v, ok = s.views[name], true
+		}
+	}
+	return v, ok
+}
+
+// hides says whether a declaration of an open block, s or one around it, has
+// shadowed name: a name visible where the function began, a named result
+// above all, that C reads as the inner variable from there to the block's end
+// (resultC).
+func (s *blockShadows) hides(name string) bool {
+	for ; s != nil; s = s.parent {
+		if s.hidden[name] {
+			return true
+		}
+	}
+	return false
 }
 
 // shadowedMarks are an outer variable's frame marks: the depth of the storage it
@@ -12896,6 +12988,7 @@ func (e *emitter) shadowKinds(name string) {
 	if name == "" || name == "_" {
 		return
 	}
+	e.shadows.hide(name, e)
 	delete(e.locals, name)
 	delete(e.arrays, name)
 	delete(e.sliceVars, name)
@@ -21279,6 +21372,7 @@ func (e *emitter) emitFuncDecl(ast []int32) {
 	}
 	e.w = saved
 	e.emitDeferDecls()
+	e.emitResultPtrDecls(bodyBuf.Bytes())
 	if marked {
 		e.w.Write(singleExit(bodyBuf.Bytes(), protoResult(proto)))
 	} else {
@@ -21362,6 +21456,7 @@ func (e *emitter) liftFuncLit(lit Node) (string, bool) {
 		tmp, indent, deferReplay       int
 		defers                         []deferredCall
 		curFunc, curArrayResult        string
+		curResultPtrs                  *resultPtrs
 		curResultNames, curResultTypes []string
 		curResultToks                  []int32
 		curAddressed                   map[string]bool
@@ -21414,6 +21509,7 @@ func (e *emitter) liftFuncLit(lit Node) (string, bool) {
 		scopeNames:     e.scopeNames,
 		shadows:        e.shadows,
 		curArrayResult: e.curArrayResult,
+		curResultPtrs:  e.curResultPtrs,
 		prologue:       e.prologue, w: e.w,
 		hoistedArrayCalls: e.hoistedArrayCalls, pkgScope: e.pkgScope,
 		aliasedLocals: e.aliasedLocals,
@@ -21507,6 +21603,7 @@ func (e *emitter) liftFuncLit(lit Node) (string, bool) {
 		}
 		e.w = inner
 		e.emitDeferDecls()
+		e.emitResultPtrDecls(bodyBuf.Bytes())
 		e.w.Write(bodyBuf.Bytes())
 		e.indent--
 		e.emit("}\n")
@@ -21527,7 +21624,7 @@ func (e *emitter) liftFuncLit(lit Node) (string, bool) {
 	e.curResultToks, e.curAddressed, e.gotoLast = saved.curResultToks, saved.curAddressed, saved.gotoLast
 	e.gotoSuffix = savedGotoSuffix
 	e.scopeNames, e.shadows = saved.scopeNames, saved.shadows
-	e.curArrayResult = saved.curArrayResult
+	e.curArrayResult, e.curResultPtrs = saved.curArrayResult, saved.curResultPtrs
 	e.aliasedLocals = saved.aliasedLocals
 	e.prologue, e.w = saved.prologue, saved.w
 	e.hoistedArrayCalls, e.pkgScope = saved.hoistedArrayCalls, saved.pkgScope
@@ -23134,6 +23231,7 @@ func (e *emitter) bodyEndsInReturn(body []int32) bool {
 // unused-variable warning ("(q, r int) { return a, b }" is idiomatic Go). Its
 // values are supplied directly by each explicit return.
 func (e *emitter) declareNamedResults(sig, body []int32) (declared map[string]bool) {
+	e.curResultPtrs = &resultPtrs{decls: map[string]func(string) string{}}
 	// A single ARRAY result is written through the caller's storage, so resultInfo
 	// names nothing for it. A NAME the signature gives it is a variable of this
 	// frame all the same -- `func mk() (r [2]int) { r[0] = 1; return r }` -- and a
@@ -23151,8 +23249,17 @@ func (e *emitter) declareNamedResults(sig, body []int32) (declared map[string]bo
 		// Recorded only where it is declared: a return holds its value in it ahead
 		// of the defers, and one nothing names is not in the C at all.
 		e.curArrayResult = e.localIdent(nm) // C text, which a return copies from
+		e.curResultPtrs.arraySrc = nm
+		e.curResultPtrs.noteArray(e, nm, a)
 		e.ind()
 		e.emit(a.elem + " " + e.localIdent(nm) + a.declSuffix() + " = {0};\n")
+		// As a scalar result's below: what the body names may be another
+		// variable of the name, and an array C never reads is refused by the
+		// host's compiler (dom147).
+		if !e.bodyHasNakedReturn(body) && e.bodyRedeclares(body, nm) {
+			e.ind()
+			e.emit("(void)" + e.localIdent(nm) + ";\n")
+		}
 		return map[string]bool{nm: true}
 	}
 	names, types := e.resultInfo(sig)
@@ -23169,9 +23276,14 @@ func (e *emitter) declareNamedResults(sig, body []int32) (declared map[string]bo
 			if !naked && !e.resultMentioned(body, nm) {
 				continue
 			}
+			e.curResultPtrs.noteArray(e, nm, a)
 			e.ind()
 			e.emit(a.elem + " " + e.localIdent(nm) + a.declSuffix() + " = {0};\n")
 			declared[nm] = true
+			if !naked && e.bodyRedeclares(body, nm) {
+				e.ind()
+				e.emit("(void)" + e.localIdent(nm) + ";\n")
+			}
 			continue
 		}
 		e.locals[nm] = types[i]
@@ -23183,6 +23295,8 @@ func (e *emitter) declareNamedResults(sig, body []int32) (declared map[string]bo
 		// zero for an aggregate, and "= 0" is an invalid initializer there.
 		e.emit(types[i] + " " + e.localIdent(nm) + " = " + e.zeroInitC(types[i]) + ";\n")
 		declared[nm] = true
+		ct, cn := types[i], e.localIdent(nm)
+		e.curResultPtrs.note(nm, func(ptr string) string { return ct + "* " + ptr + " = &" + cn + ";\n" })
 		// What the body mentions may be another variable of the name, `state, _,
 		// err := header(sec)` in a loop of a function whose result is err, every
 		// return listing its values: Go leaves a named result unused, and the
@@ -24783,7 +24897,7 @@ func (e *emitter) enterScope() func() {
 	entry := e.visibleLocals()
 	e.scopeNames = append(e.scopeNames, entry)
 	outerShadows := e.shadows
-	e.shadows = &blockShadows{entry: entry}
+	e.shadows = &blockShadows{entry: entry, parent: outerShadows}
 	locals, arrays, sliceVars := maps.Clone(e.locals), maps.Clone(e.arrays), maps.Clone(e.sliceVars)
 	localConsts, localConstSpecs := maps.Clone(e.localConsts), maps.Clone(e.localConstSpecs)
 	frameBacked, frameHolder := maps.Clone(e.frameBacked), maps.Clone(e.frameHolder)
@@ -42119,7 +42233,7 @@ func (e *emitter) emitReturn(nodes []Node) {
 	// multi-dimensional result travels as one block.
 	if a, ok := e.funcArrayRet[e.curFunc]; ok {
 		size := e.cSizeof(a.elem) + arrayCountC(a)
-		if len(exprs) == 0 && e.curArrayResult != "" {
+		if len(exprs) == 0 && e.arrayResultC() != "" {
 			// A bare `return` in a function with a NAMED array result: what the
 			// caller gets is that variable, copied into its storage as `return r`
 			// copies it.
@@ -42128,7 +42242,7 @@ func (e *emitter) emitReturn(nodes []Node) {
 				e.emitDeferred()
 			}
 			e.ind()
-			e.emit("memcpy(" + arrayResultParam + ", " + e.curArrayResult + ", " + size + ");\n")
+			e.emit("memcpy(" + arrayResultParam + ", " + e.arrayResultC() + ", " + size + ");\n")
 			e.ind()
 			e.emit("return;\n")
 			return
@@ -42162,7 +42276,7 @@ func (e *emitter) emitReturn(nodes []Node) {
 		hold := ""
 		if len(e.defers) != 0 {
 			e.includes["string.h"] = true
-			if hold = e.curArrayResult; hold == "" {
+			if hold = e.arrayResultC(); hold == "" {
 				hold = e.newTmp()
 				e.ind()
 				e.emit(a.elem + " " + hold + a.declSuffix() + ";\n")
@@ -42476,7 +42590,79 @@ func (e *emitter) resultC(name string) string {
 	if name == "0" {
 		return name
 	}
+	if p := e.curResultPtrs; p != nil && p.decls[name] != nil && e.shadows.hides(name) {
+		return "(*" + e.resultPtrName(name) + ")"
+	}
 	return e.localIdent(name)
+}
+
+// resultPtrs is how the returns of the function being emitted reach a named
+// result where a declaration of an inner block hides it: through a pointer
+// declared at the function's top, `T* _ogo_res_r = &r;`, whose `(*_ogo_res_r)`
+// resultC writes where `r` would read the inner variable. A return under a
+// defer stores its values into the named results, runs the deferred calls,
+// which may change one through its address, and hands back what they leave
+// there; written by name, the store `r = r;` and the `return r;` after the
+// calls were the inner variable's, and the change the deferred call made was
+// lost, `if r := 3; r > 0 { return r }` handing back 3 where Go's hands back
+// what the call left (dom147, module's `defer wrapPathErr(path, &err)` after
+// `if err := checkElem(...); err != nil { return err }`).
+type resultPtrs struct {
+	names []string                       // the named results, in the signature's order
+	decls map[string]func(string) string // a result's pointer's declaration, given the pointer's name
+	// arraySrc is the source name of the single array result curArrayResult
+	// spells in C.
+	arraySrc string
+}
+
+// note records the declaration of the pointer to the named result name.
+func (p *resultPtrs) note(name string, decl func(string) string) {
+	p.names = append(p.names, name)
+	p.decls[name] = decl
+}
+
+// noteArray records the pointer to the named result name, an array of a's
+// shape: a pointer to the whole array, `T (*p)[N] = &r;`, whose `(*p)` stands
+// wherever r stands.
+func (p *resultPtrs) noteArray(e *emitter, name string, a arrDim) {
+	cn := e.localIdent(name)
+	p.note(name, func(ptr string) string { return a.elem + " (*" + ptr + ")" + a.declSuffix() + " = &" + cn + ";\n" })
+}
+
+// resultPtrName is the C name of the pointer to the named result name
+// (resultPtrs).
+func (e *emitter) resultPtrName(name string) string {
+	return "_ogo_res_" + e.localIdent(name)
+}
+
+// emitResultPtrDecls declares, ahead of the body, the pointer to each named
+// result the body reaches through one (resultPtrs). What a render asked and
+// threw away declares nothing: the question is asked of the body's text.
+func (e *emitter) emitResultPtrDecls(body []byte) {
+	p := e.curResultPtrs
+	if p == nil {
+		return
+	}
+	for _, name := range p.names {
+		ptr := e.resultPtrName(name)
+		if bytes.Contains(body, []byte("(*"+ptr+")")) {
+			e.ind()
+			e.emit(p.decls[name](ptr))
+		}
+	}
+}
+
+// arrayResultC is the C text naming the function's single named array result
+// (curArrayResult), through its pointer where a declaration hides it
+// (resultC), or "".
+func (e *emitter) arrayResultC() string {
+	if e.curArrayResult == "" {
+		return ""
+	}
+	if p := e.curResultPtrs; p != nil && p.arraySrc != "" {
+		return e.resultC(p.arraySrc)
+	}
+	return e.curArrayResult
 }
 
 // emitStructOutReturn writes a return of a function whose single result is a
@@ -64684,7 +64870,20 @@ func (e *emitter) checkNamedReturns(ret Node, bare bool) {
 			continue
 		}
 		ident := encodeNode(Expression, encodeNode(SimpleExpr, encodeNode(Term, encodeNode(UnaryExpr, encodeNode(Factor, []int32{t})))))
-		if r, ok := e.frameRefOf(ident); ok {
+		// A result a declaration of an inner block hides is asked as the
+		// result, not as the variable its name reads here: the inner one's
+		// pointer into a local, `switch r := i.(type)`, refused `return *r`
+		// (dom147).
+		r, ok := frameRef{}, false
+		if v, hidden := e.shadows.outerView(name); hidden {
+			inner := e.viewOf(name)
+			e.setView(name, v)
+			r, ok = e.frameRefOf(ident)
+			e.setView(name, inner)
+		} else {
+			r, ok = e.frameRefOf(ident)
+		}
+		if ok {
 			e.fail("%v: cannot return %s in result %s: its storage does not outlive the function; %s",
 				e.f.tok(ret.Pos()).Position(), r.what, name, r.returnAdvice())
 			return

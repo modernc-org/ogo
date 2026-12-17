@@ -1171,8 +1171,9 @@ type retResult struct {
 	name     string   // source type name, for messages (e.g. "int")
 	typeNode TypeNode // the written type, for the checks a Kind cannot express
 	kind     Kind
-	known    bool // kind is a predeclared type we can check literals against
-	named    bool // the result has a name, so a bare "return" can supply it
+	known    bool  // kind is a predeclared type we can check literals against
+	named    bool  // the result has a name, so a bare "return" can supply it
+	nameTok  Token // the name's token, where named
 }
 
 // flattenResults expands a signature's result list into one retResult per
@@ -1184,11 +1185,12 @@ func (f *File) flattenResults(s *Scope, sig *SignatureNode) (r []retResult) {
 	for _, p := range sig.Results.List {
 		rt := f.resultType(s, p.TypeNode)
 		rt.named = len(p.Names) > 0
-		n := len(p.Names)
-		if n == 0 {
-			n = 1 // an unnamed result contributes one value
+		if !rt.named {
+			r = append(r, rt) // an unnamed result contributes one value
+			continue
 		}
-		for range n {
+		for _, nm := range p.Names {
+			rt.nameTok = nm
 			r = append(r, rt)
 		}
 	}
@@ -3066,6 +3068,20 @@ func (f *File) checkReturn(s *Scope, results []retResult, stmt Node) {
 			if !rr.named {
 				f.err(retTok.Position(), "not enough arguments to return")
 				return
+			}
+		}
+		// What a bare return hands back is the results, and Go refuses it where
+		// a declaration of an inner block hides one: a variable, a constant or
+		// a type of its name (the spec's implementation restriction, which gc
+		// makes). Built, it handed back the result as the C read the name,
+		// the inner variable's (dom147).
+		for _, rr := range results {
+			name := rr.nameTok.Src()
+			if name == "" || name == "_" {
+				continue
+			}
+			if d := s.findQuiet(name); d != nil && d.Token() != rr.nameTok {
+				f.err(retTok.Position(), "result parameter %s not in scope at return\n\t%v: inner declaration of %s", name, d.Token().Position(), name)
 			}
 		}
 		return

@@ -1,0 +1,125 @@
+// A bare return hands back the named results, and Go refuses it where a
+// declaration of an inner block hides one: a variable, a constant or a type of
+// its name, in the function and in a literal (dom147's F2: these built, and
+// handed back what C read by the name, the inner variable). A return listing
+// its values is no such return, and a bare one before the inner declaration,
+// after its block, under a label or beside a literal's parameter of the name
+// hands back the result.
+
+type E struct{ s string }
+
+func (e *E) Error() string { return e.s }
+
+var bad = E{"bad"}
+
+func inner() error { return &bad }
+
+func hiddenVar() (r int) {
+	r = 1
+	{
+		r := 2
+		_ = r
+		// ERROR "result parameter r not in scope at return"
+		return
+	}
+}
+
+func hiddenConst() (r int) {
+	{
+		const r = 2
+		// ERROR "result parameter r not in scope at return"
+		return
+	}
+}
+
+func hiddenType() (r int) {
+	{
+		type r int
+		// ERROR "result parameter r not in scope at return"
+		return
+	}
+}
+
+func hiddenHeader() (err error) {
+	if err := inner(); err != nil {
+		// ERROR "result parameter err not in scope at return"
+		return
+	}
+	return
+}
+
+func hiddenNested() (r int) {
+	{
+		r := 2
+		_ = r
+		if true {
+			// ERROR "result parameter r not in scope at return"
+			return
+		}
+	}
+	return
+}
+
+func hiddenLit() int {
+	g := func() (r int) {
+		{
+			r := 2
+			_ = r
+			// ERROR "result parameter r not in scope at return"
+			return
+		}
+	}
+	return g()
+}
+
+func fine() (r int) {
+	{
+		r := 2
+		_ = r
+	}
+	if true {
+		return
+	}
+	{
+		if true {
+			return
+		}
+		r := 3
+		_ = r
+	}
+	{
+		if true {
+			return
+		}
+		type r int
+		var z r
+		_ = z
+	}
+	return
+}
+
+func listed() (r int) {
+	{
+		r := 2
+		return r
+	}
+}
+
+func label() (r int) {
+r:
+	for {
+		break r
+	}
+	return
+}
+
+func litParam() (r int) {
+	g := func(r int) { _ = r }
+	g(1)
+	return
+}
+
+func main() {
+	println(hiddenVar(), hiddenConst(), hiddenType(), hiddenHeader() != nil, hiddenNested(), hiddenLit())
+	println(fine(), listed(), label(), litParam())
+}

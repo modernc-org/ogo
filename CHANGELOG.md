@@ -146,6 +146,18 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A wrong answer, silent: a named result hidden by an inner declaration was
+  not what a deferred call changed**: where a declaration of an inner block
+  hides a named result, `if err := check(); err != nil { return err }` under
+  `defer wrap(&err)`, the return stored its value into the inner variable,
+  and the deferred call changed a result that still held its old value; the
+  caller got the value as listed, not what the deferred call left. Every kind
+  of result, every declaration form that hides one. And a bare `return` where
+  a variable, a constant or a type hides a result, which Go refuses ("result
+  parameter err not in scope at return"), built; it is refused now. A type
+  switch's clause hiding the result, `return *r`, was refused, its lifetime
+  asked of the inner pointer. In every release checked (v1.0.0-rc.5). Found by
+  dom147, golang.org/x/mod's module.CheckPath.
 - **A wrong answer, silent: a pointer to an interface in a type switch's case
   was taken for the interface**: `case *I:` of an interface `I` was a clause
   for every type implementing `I`, so a `*I` went to the default and a `*D`
