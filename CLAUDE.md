@@ -815,6 +815,17 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   method of a struct holding a result's address, dom75's row; a named
   slice result once a view of a local; an array only written by element,
   unused in the host's C, dom79's) -- 0
+- dom148 (2026-12-18), a land border crossing's e-gates (golang.org/x/text's
+  transform, unicode/norm, width and runes ported with their tests, a
+  passport reader and an officer's screen on cogs), the first round after
+  dom147's failed one, on master 9ef30c8: failed: a silent fault (a for
+  clause's names given a list of values read in its condition as the
+  variables outside the loop are typed, `b/2` of an int unsigned beside an
+  outer uint32, and an error's nil compared with 0, C no compiler builds;
+  80f0812), two listed (a method on a local whose members keep a view of it
+  and hand it on through a field's function, refused with no position; a
+  variable read only by len of an array, unused in the host's C, dom129's
+  row) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1743,6 +1754,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   **A loud fault's path through the emitter is read for what else it writes:
   tracing L2's chain asked what a nil source sets, and it set nothing.**
   (dom139, found/f1-widen-nil).
+  **A loud fault the host's compiler refuses is swept where the same
+  rendering compiles: `err == nil` written `err == 0` failed gcc, and the
+  condition read by an outer variable's type was a wrong answer wherever C
+  converted the types instead of refusing them.** (dom148,
+  found/f1-for-header-names).
   A sweep's
   accessors record ORDER, `calls = calls*10 + k`, not a count ("Process rules
   learned the hard way").
@@ -2299,7 +2315,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   v twice** (dom104). **A store the C writes by a Go name is asked what C's
   scope makes of the name: a return under `defer wrap(&err)` was `err =
   err;`, and C read both sides as the variable an if's header declared.**
-  (dom147, found/f1-hidden-result). **A value bound ahead of a statement for its order is
+  (dom147, found/f1-hidden-result). **A declaration form of several names is
+  asked what the form of one asks: a for clause's one name was recorded
+  before its condition since a shadowed string's fault, and a list's names
+  after it, read as the variables outside.** (dom148, emitForInitDefine;
+  found/f1-for-header-names). **A value bound ahead of a statement for its order is
   rendered as what it is there, the argument of nothing around it: an owner a walk
   keeps for the literal it stands in is the literal's, not the value's.** (dom112,
   bindLitValues). **A binding a walk makes for an occurrence is read back by every
