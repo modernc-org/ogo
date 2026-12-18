@@ -37111,6 +37111,20 @@ func (e *emitter) emitFor(nodes []Node) {
 		e.indent++
 		e.emitForInitMulti(h)
 		h.initLHS, h.initLHSs, blockInit = nil, nil, true
+	} else if h.hasClause && len(h.initLHSs) > 1 && h.initOp == DEFINE {
+		// Several names given several values, `for n, err := 0, error(nil); err
+		// == nil; {`: declared here too, ahead of the condition that names them
+		// (emitForInitDefine). The first name alone went by the single name's
+		// path below, and the others were declared after the condition was
+		// rendered, as what they meant outside the loop: `err == nil` of an
+		// error was `err == 0`, which no C compiler builds, and where an outer
+		// uint32 b has the name, `b/2 == -3` of the loop's int b was `(b / 2u)
+		// == -3`, unsigned, false (dom148's F1).
+		e.ind()
+		e.emit("{\n")
+		e.indent++
+		e.emitForInitDefine(h)
+		h.initLHS, h.initLHSs, blockInit = nil, nil, true
 	} else if h.hasClause && h.initLHS != nil && h.initOp == DEFINE {
 		// The SOURCE name, which is what locals is keyed by everywhere else --
 		// exprC renders a name for EMISSION, and a name renamed there (a variable

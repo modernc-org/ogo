@@ -146,6 +146,18 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A wrong answer, silent: a for clause declaring several names read
+  them in its condition as the variables outside the loop are typed**:
+  `for a, b := 0, -7; b/2 == -3; {` where an outer `b` is a `uint32`
+  divided unsigned, and the loop ran no pass where Go runs one; so did a
+  remainder, and an `int8`'s sum wrapped by the outer variable's width or
+  not at all. Where the outer name is of another kind, or no variable
+  outside has it, `for n, err := 0, error(nil); err == nil; {`, the C was
+  one no compiler builds. The condition is written after the names are
+  declared now, as it was for one name and for a call's several results;
+  every run case and fuzzer seed compiles to the same C as before. In
+  every release checked (v1.0.0-rc.5). Found by dom148, x/text's
+  unicode/norm on the host.
 - **A function ending in a select whose every clause returns builds on the
   host**: `select { case v := <-ch: return v }` as a function's last
   statement, which Go takes for a terminating statement, wrote C the host's

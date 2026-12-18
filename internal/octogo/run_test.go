@@ -54,6 +54,80 @@ const hangsFor = 3 * time.Second
 
 var emitRunCases = []emitRunCase{
 	{
+		// A for clause declaring several names, an outer variable of another
+		// type named like one of them: the condition was rendered before the
+		// names were declared, as the outer variable is typed -- `b/2` of an
+		// int computed unsigned where the outer b is a uint32, an int8's sum
+		// unwrapped where the outer b is an int -- and an error's nil
+		// compared with 0, which no C compiler builds (dom148's F1;
+		// found/f1-for-header-names).
+		name: "a for clause's several names in its condition",
+		src: `import "errors"
+
+func divs() {
+	b := uint32(7)
+	for a, b := 0, -7; b/2 == -3 && b%4 == -3; {
+		println(a, b/2, b%4)
+		break
+	}
+	println(b)
+}
+
+func wraps() {
+	b := 1
+	for a, b := 0, int8(100); b+100 == -56; {
+		println(a, b+100)
+		break
+	}
+	c := uint8(1)
+	for a, c, d := 0, 1, 2; c+300 == 301 && d > a; {
+		println(a, c+300, d)
+		break
+	}
+	println(b, c)
+}
+
+var errDone = errors.New("done")
+
+func errs() int {
+	n := 0
+	for k, err := 0, error(nil); err == nil; {
+		k++
+		n += k
+		if k == 3 {
+			err = errDone
+		}
+	}
+	return n
+}
+
+func posts() {
+	b := uint32(7)
+	ok := false
+	for a, b := 0, -7; a < 1; a, ok = a+1, b/2 == -3 {
+		println(a, b/2)
+	}
+	println(ok, b)
+}
+
+func main() {
+	divs()
+	wraps()
+	println(errs())
+	posts()
+}
+`,
+		want: `0 -3 -3
+7
+0 -56
+0 301 2
+1 1
+6
+0 -3
+true 7
+`,
+	},
+	{
 		// A select every clause of which ends in a return, a goto or a
 		// nested select of the same, ending a function: the host's compiler
 		// took the poll for a loop that may end and the function for one
