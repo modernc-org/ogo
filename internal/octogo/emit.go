@@ -35057,6 +35057,72 @@ func (e *emitter) starPtr(ast []int32) (string, bool) {
 	return name, true
 }
 
+// starChainOperand answers for a read through a star over an operand that is no
+// name -- `*o.in`, `(*o.in).ex`, `**pp.q` -- the operand, `o.in` and `*pp.q`, as an
+// Expression, and the steps after the star in parentheses, none for a star alone.
+// A name under the stars is starPtr's.
+func (e *emitter) starChainOperand(ast []int32) (x []int32, steps []Node, ok bool) {
+	ast = e.unparenExpr(ast)
+	if kids, isFac := e.soleFactor(ast); isFac {
+		if len(kids) != 4 || kids[0].sym != 0 || e.f.ch(kids[0].tok) != LPAREN || kids[1].sym != Expression ||
+			kids[2].sym != 0 || e.f.ch(kids[2].tok) != RPAREN || kids[3].sym != FactorSuffix {
+			return nil, nil, false
+		}
+		x, inner, ok := e.starChainOperand(kids[1].ast)
+		if !ok || len(inner) != 0 {
+			return nil, nil, false
+		}
+		return x, slices.Collect(it(kids[3].ast)), true
+	}
+	nodes := slices.Collect(it(ast))
+	for len(nodes) == 1 && (nodes[0].sym == Expression || nodes[0].sym == SimpleExpr || nodes[0].sym == Term) {
+		nodes = slices.Collect(it(nodes[0].ast))
+	}
+	if len(nodes) != 1 || nodes[0].sym != UnaryExpr {
+		return nil, nil, false
+	}
+	un := slices.Collect(it(nodes[0].ast))
+	if len(un) < 2 || un[0].sym != UnaryOp {
+		return nil, nil, false
+	}
+	if tok, ok := e.unaryOpTok(un[0].ast); !ok || e.f.ch(tok) != MUL {
+		return nil, nil, false
+	}
+	var b []int32
+	for _, k := range un[1:] {
+		b = append(b, encodeNode(k.sym, k.ast)...)
+	}
+	x = encodeNode(Expression, encodeNode(SimpleExpr, encodeNode(Term, encodeNode(UnaryExpr, b))))
+	if _, isName := e.exprIdent(e.unparenExpr(x)); isName {
+		return nil, nil, false
+	}
+	return x, nil, true
+}
+
+// addrOfStarChain answers for `&(*X)`, X no name (starChainOperand), the operand X:
+// the address of what a pointer points at is the pointer.
+func (e *emitter) addrOfStarChain(ast []int32) ([]int32, bool) {
+	nodes := slices.Collect(it(e.unparenExpr(ast)))
+	for len(nodes) == 1 && (nodes[0].sym == Expression || nodes[0].sym == SimpleExpr || nodes[0].sym == Term) {
+		nodes = slices.Collect(it(nodes[0].ast))
+	}
+	if len(nodes) != 1 || nodes[0].sym != UnaryExpr {
+		return nil, false
+	}
+	un := slices.Collect(it(nodes[0].ast))
+	if len(un) != 2 || un[0].sym != UnaryOp || un[1].sym != Factor {
+		return nil, false
+	}
+	if tok, ok := e.unaryOpTok(un[0].ast); !ok || e.f.ch(tok) != AND {
+		return nil, false
+	}
+	x, steps, ok := e.starChainOperand(encodeNode(Expression, encodeNode(SimpleExpr, encodeNode(Term, encodeNode(UnaryExpr, encodeNode(Factor, un[1].ast))))))
+	if !ok || len(steps) != 0 {
+		return nil, false
+	}
+	return x, true
+}
+
 // factorStarChain is factorDerefChain through any number of stars (starPtr):
 // `(**zz).ex`, the pointer the stars before the last reach and the steps after.
 func (e *emitter) factorStarChain(kids []Node) (string, []Node, bool) {
@@ -62946,6 +63012,50 @@ func (e *emitter) frameRefAny(ast []int32) (frameRef, bool) {
 			}
 		}
 	}
+	// Through a star over an operand that is no name, `*o.in`, `(*o.in).ex`,
+	// `(*(*oo).o).in`: the value read through the pointer the operand is carries
+	// what the operand reaches, where it can carry a reference, as the shorthand
+	// `o.in.ex` is read through o. starPtr reads a name under the stars, and each
+	// such read kept a local array's view past the frame where `o.in.ex` was refused
+	// (rc.6's measurement, SF-E). `*x` is read as `p := x; *p` is, by the storage x
+	// reaches (pointeeMarks, litPointee): a named local's value carries what the
+	// local holds, an element what the slice's elements reach, and a literal's, or
+	// any other storage, what its elements may reach (the holder rule). Read as a
+	// pointer into the local, a receiver's slice header read as a []byte,
+	// `*(*[]byte)(unsafe.Pointer(&a))`, was refused (dom120). A call's result is
+	// read as its summary says, `*second(&x)` as `p := second(&x); *p`: what x
+	// reaches through two pointers, a view of a local array among them.
+	if x, steps, ok := e.starChainOperand(ast); ok && !containsSym(steps, CallSuffix) && e.readMayCarry(ast) {
+		if fr, reaches := e.frameRefAny(x); reaches {
+			read := e.f.exprSource(Node{sym: Expression, ast: ast})
+			v, isLocal := strings.CutPrefix(fr.origin, "local ")
+			ev, isElem := strings.CutPrefix(fr.origin, elemOriginPrefix)
+			switch {
+			case isLocal:
+				if !e.isFrameVar(v) {
+					break
+				}
+				if o := e.frameHolder[v]; o != "" {
+					return readHolderRef(read, o), true
+				}
+				if e.isBacked(v) {
+					return sliceRef(v), true
+				}
+			case isElem:
+				if o := e.frameHolder[ev]; o != "" && e.isFrameVar(ev) {
+					return readHolderRef(read, o), true
+				}
+			default:
+				return readHolderRef(read, fr.origin), true
+			}
+		}
+	}
+	// And its address, `&(*o.in)`, the pointer the operand is.
+	if x, ok := e.addrOfStarChain(ast); ok {
+		if fr, reaches := e.frameRefAny(x); reaches {
+			return fr, true
+		}
+	}
 	// Through a pointer or a slice a holder's steps reach, `&h.p.n`: what h holds.
 	if root, crosses := e.addrCrossing(ast); crosses {
 		if origin := e.frameHolder[root]; origin != "" {
@@ -63202,10 +63312,80 @@ func (e *emitter) frameRefAny(ast []int32) (frameRef, bool) {
 				return e.callContentsRef(mc.recv.ask)
 			}
 		}
+	} else if isCall {
+		if r, ok := e.callFrameRef(recv, suffix); ok {
+			return r, true
+		}
+	}
+	return e.methodOnHeadRef(ast)
+}
+
+// methodOnHeadRef is frameRefAny's last answer, for a method handing back its
+// receiver, or what its receiver holds, called on a head no other rule reads: a
+// chain of them on an address in parentheses, `(&l).Self().Self()`, a call's
+// result in parentheses, `((&Sym{...}).Self()).Self()`, and a star over a chain,
+// `(*o.c).Buf()`, `(*o.in).Ex()`. The receiver is the head's pointer, or the
+// pointer under the star, and what the call hands back reaches what that pointer
+// does; of what the receiver holds, what a value read through it carries, as the
+// shorthand's is read. Each handed back nothing, and kept a literal's or a local's
+// storage past the frame (rc.6's measurement, SF-C and SF-E).
+func (e *emitter) methodOnHeadRef(ast []int32) (frameRef, bool) {
+	kids, ok := e.soleFactor(e.unparenExpr(ast))
+	if !ok || len(kids) < 2 || kids[len(kids)-1].sym != FactorSuffix {
 		return frameRef{}, false
 	}
-	if isCall {
-		return e.callFrameRef(recv, suffix)
+	steps := slices.Collect(it(kids[len(kids)-1].ast))
+	n := len(steps)
+	if n < 2 || steps[n-2].sym != Selector || steps[n-1].sym != CallSuffix {
+		return frameRef{}, false
+	}
+	prefix := factorStepsExpr(kids[:len(kids)-1], steps[:n-2])
+	pct, typed := e.inferCType(prefix)
+	if !typed || pct == "" {
+		return frameRef{}, false
+	}
+	// A struct literal's address is litHeadRef's, which reads what the literal's
+	// elements reach: `(&Q{b: garr[:]}).vone()` hands back package storage, and the
+	// holder rule refused it here (sweeps/lit-heads, dom125's rows).
+	if inner := e.factorKids(e.unparenExpr(prefix)); len(inner) == 2 && inner[0].sym == UnaryOp && e.opText(inner[0].ast) == "&" && inner[1].sym == Factor {
+		if lct, _, isLit := e.factorCompositeLit(slices.Collect(it(inner[1].ast))); isLit && e.isStruct(lct) && !e.isIfaceCType(lct) {
+			return frameRef{}, false
+		}
+	}
+	ptr := prefix
+	if !e.isPointer(pct) {
+		x, st, isStar := e.starChainOperand(prefix)
+		if !isStar || len(st) != 0 {
+			return frameRef{}, false
+		}
+		ptr = x
+	}
+	base, method := methodBaseType(pct), e.soleIdent(steps[n-2].ast)
+	cname := e.methodCName(base, method)
+	if _, declared := e.funcRet[cname]; !declared {
+		cn, path, _, found := e.promotedMethod(base, method)
+		if !found || e.pathThroughPointer(base, path) {
+			return frameRef{}, false
+		}
+		cname = cn
+	}
+	rts := e.funcRet[cname]
+	if !e.resultsCanCarry(rts) {
+		return frameRef{}, false
+	}
+	switch {
+	case e.retRecv[cname] && e.methodPtr[cname]:
+		r, ok := e.frameRefAny(ptr)
+		if ok {
+			r.whole = r.whole || len(rts) > 1
+		}
+		return r, ok
+	case e.retRecvCont[cname]:
+		if fr, ok := e.frameRefAny(ptr); ok {
+			r := readHolderRef(e.f.exprSource(Node{sym: Expression, ast: ast}), fr.origin)
+			r.whole = len(rts) > 1
+			return r, true
+		}
 	}
 	return frameRef{}, false
 }

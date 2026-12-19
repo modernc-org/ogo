@@ -146,6 +146,17 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A wrong answer, silent: a value read through a star over a chain**:
+  `gex = (*o.in).ex`, `gw = *o.in`, `gwp = &(*o.in)`, `gex = (*o.in).Ex()`
+  and `keep = (*o.c).Buf()` of an `o` whose field holds a literal's or a
+  local's address kept a local array's view or the literal past the frame,
+  where `o.in.ex` is refused, and so did `v := *second(&x)` of a local array's
+  view two pointers past x: a star over a name was asked, and over anything
+  else nothing was. Refused now as the shorthand is; and so is a local slice's
+  header read through a pointer conversion, `g = *(*[]byte)(unsafe.Pointer(&s))`
+  of an `s` viewing a local array, which kept the view too. In every release
+  checked (v1.0.0-rc.5). Found by rc.6's measurement of the listed gaps, the
+  row of rc.5's fix of `(*z).ex`.
 - **A wrong answer, silent: an interface holding a literal's address, handed
   to a method that keeps it**: `var i Reger = &Sym{...}; i.Reg()` built, the
   package variable the method stores its receiver in pointing into a dead

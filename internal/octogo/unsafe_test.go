@@ -32,6 +32,14 @@ var gq *int
 
 var gx int
 
+var gbuf [4]byte
+
+var g []byte
+
+type W struct{ ex []byte }
+
+type Vals []byte
+
 `
 	for _, test := range []struct {
 		name, src string
@@ -299,6 +307,61 @@ func main() { println(run(), bits(1)) }
 	*(*int)(unsafe.Pointer(u)) = 3
 	println(gx)
 }
+`, false},
+		// A value read through a star over a conversion of a local's address is the
+		// local's, and carries what the local holds (rc.6's measurement, SF-E's
+		// rule): a slice header of a local viewing a local array, read as a []byte,
+		// kept the view in every release; one of a parameter, which views the
+		// caller's storage, was refused by the rule's first form (dom120,
+		// `func (a infectiousGfVals) unsafeBytes() []byte`).
+		{"a local slice's header read as a slice", `func run() {
+	var b [4]byte
+	s := b[:]
+	g = *(*[]byte)(unsafe.Pointer(&s))
+}
+
+func main() { run() }
+`, true},
+		{"a local struct read as itself, its view kept", `func run() {
+	var b [4]byte
+	w := W{ex: b[:]}
+	g = (*(*W)(unsafe.Pointer(&w))).ex
+}
+
+func main() { run() }
+`, true},
+		{"a parameter's slice header read as a slice", `func (a Vals) bytes() []byte { return *(*[]byte)(unsafe.Pointer(&a)) }
+
+func run() {
+	v := Vals(gbuf[:])
+	g = v.bytes()
+}
+
+func main() { run() }
+`, false},
+		{"a parameter's slice header over a local array", `func (a Vals) bytes() []byte { return *(*[]byte)(unsafe.Pointer(&a)) }
+
+func run() {
+	var b [4]byte
+	x := Vals(b[:]).bytes()
+	println(len(x))
+}
+
+func main() { run() }
+`, false},
+		{"a local slice of package storage read as a slice", `func run() {
+	s := gbuf[:]
+	g = *(*[]byte)(unsafe.Pointer(&s))
+}
+
+func main() { run() }
+`, false},
+		{"a local struct of package storage read as itself", `func run() {
+	w := W{ex: gbuf[:]}
+	g = (*(*W)(unsafe.Pointer(&w))).ex
+}
+
+func main() { run() }
 `, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
