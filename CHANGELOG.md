@@ -146,6 +146,13 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A program Go rejects, built: a typed float constant's step past its
+  type**: `float32(1e38) * 10 / 10`, `float64(1e308) * 10 / 10` and `F(1e308)
+  * 10 / 10` of a `type F float64` fold back into range, and built, where Go
+  refuses the step past the type as it refuses an integer constant's; an
+  array's length, `[int8(100) * 2 / 2]int`, asked neither. Refused now at the
+  step. In every release checked (v1.0.0-rc.5). Found by rc.6's measurement
+  of the listed gaps.
 - **A program Go rejects, built: a conversion to a type in parentheses was no
   constant**: `(byte)(255) + 1`, `-(int8)(-128)`, `(int8)(m)` of a constant
   past an int8, `case (int8)(200):` in a switch on an int8, `case (int)(1):`

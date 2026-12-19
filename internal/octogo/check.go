@@ -32371,8 +32371,17 @@ func (f *File) arrayBound(s *Scope, n Node) ExpressionNode {
 	save := f.inArrayBound
 	f.inArrayBound = true
 	n0 := len(f.errList)
-	e := f.expression(s, n)
+	// Each step of a typed constant is asked whether it fits its type, as
+	// wherever else a constant stands: `[int(float64(1e308)*10/1e308)]int`
+	// built, the step past the float64s asked nothing (rc.6's measurement,
+	// SF-F).
+	var e ExpressionNode
+	o, overflowed := f.trackedFold(func() { e = f.expression(s, n) })
 	f.inArrayBound = save
+	if overflowed && len(f.errList) == n0 {
+		f.err(o.pos, "%s", o.msg)
+		return constVal{cv: constant.MakeUnknown()}
+	}
 	reported := len(f.errList) > n0
 
 	pos := f.tok(n.Pos()).Position()
@@ -33937,10 +33946,33 @@ func (f *File) foldBinary(lhs ExpressionNode, op Symbol, opTok Token, rhs Expres
 					f.foldOvf = append(f.foldOvf, foldOverflow{opTok.Position(), fmt.Sprintf("constant %s overflows %s", v.ExactString(), kindName(r.typ))})
 				}
 			}
+			// And a typed float constant, whose step past its type's largest value
+			// is no value of it: `float64(1e308) * 10 / 10` built and printed
+			// 1e+308, where Go refuses "float64(1e308) * 10 (constant 1e+309 of
+			// type float64) overflows float64" (rc.6's measurement, SF-F).
+			if f.trackFold && r.typed && isFloatKind(r.typ) && floatConstOverflows(v, r.typ) {
+				f.foldOvf = append(f.foldOvf, foldOverflow{opTok.Position(), fmt.Sprintf("constant %s overflows %s", v, kindName(r.typ))})
+			}
 			return r
 		}
 	}
 	return &BinaryExpressionNode{LHS: lhs, Op: op, RHS: rhs}
+}
+
+// floatConstOverflows reports a constant no value of the float type k holds: one
+// whose magnitude rounds past the type's largest, to an infinity.
+func floatConstOverflows(v constant.Value, k Kind) bool {
+	switch v.Kind() {
+	case constant.Int, constant.Float:
+	default:
+		return false
+	}
+	if k == PredeclaredFloat32 {
+		x, _ := constant.Float32Val(constant.ToFloat(v))
+		return math.IsInf(float64(x), 0)
+	}
+	x, _ := constant.Float64Val(constant.ToFloat(v))
+	return math.IsInf(x, 0)
 }
 
 // foldConstBinaryOp folds "lhs op rhs" over two constants, reporting a diagnostic

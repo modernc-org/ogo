@@ -1,0 +1,29 @@
+// A typed float constant's step past its type is refused at the step, as an
+// integer's is, in an array's length too: `float32(1e38) * 10 / 10` folds
+// back into range and built, Go refusing its first step (rc.6's measurement
+// of the listed gaps, SF-F).
+
+type F float64
+
+func run(x float64) {
+	// ERROR "constant 1e\+39 overflows float32"
+	y := float32(1e38) * 10 / 10
+	// ERROR "constant 1e\+309 overflows float64"
+	x = float64(1e308) * 10 / 10
+	// ERROR "constant 2e\+308 overflows float64"
+	if float64(1e308)+float64(1e308) > 0 {
+		println("big")
+	}
+	// ERROR "constant 1e\+309 overflows float64"
+	z := F(1e308) * 10 / 10
+	// ERROR "constant 200 overflows int8"
+	var a [int8(100) * 2 / 2]int
+	// ERROR "constant 1e\+309 overflows float64"
+	var c [int(float64(1e308)*10/1e308)]int
+	println(x, y, z, len(a), len(c))
+}
+
+func main() {
+	run(1)
+	println(float32(1e38)/10*10, float64(1e307)*10/10)
+}
