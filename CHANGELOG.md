@@ -146,6 +146,12 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A wrong answer, silent: a chain of methods handing back their receiver,
+  on a literal's or a local's address**: `gsym = (&Sym{...}).Self().Self()`,
+  `(&Sym{...}).Self().Reg()` and `(&l).Self().Self().Reg()` kept the literal or
+  the local past the frame, where one call is refused. Each call of the chain
+  is asked as the first is now. In every release checked (v1.0.0-rc.5). Found
+  by rc.6's measurement of the listed gaps.
 - **A wrong answer, silent: a value read through a star over a chain**:
   `gex = (*o.in).ex`, `gw = *o.in`, `gwp = &(*o.in)`, `gex = (*o.in).Ex()`
   and `keep = (*o.c).Buf()` of an `o` whose field holds a literal's or a

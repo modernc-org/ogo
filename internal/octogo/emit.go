@@ -34757,6 +34757,13 @@ func (e *emitter) emitParenMethod(kids []Node) bool {
 			if i == 0 && !e.checkParenPtrRecv(cname, kids[1], e.callArgExprs(steps[i+1].ast)) {
 				return true
 			}
+			// And what the calls before it hand back, `(&Sym{...}).Self().Reg()`: the
+			// chain so far, asked what it reaches as a value is (litHeadRef).
+			// Asked of the first call alone, the second kept the literal (rc.6's
+			// measurement, SF-C).
+			if i > 0 && !e.checkParenPtrRecv(cname, Node{sym: Expression, ast: factorStepsExpr(kids[:3], steps[:i])}, e.callArgExprs(steps[i+1].ast)) {
+				return true
+			}
 		case isPtr:
 			recv = "(*" + text + ")"
 		default:
@@ -63447,6 +63454,27 @@ func (e *emitter) litHeadRef(ast []int32) (frameRef, bool) {
 		}
 		return readHolderRef(src, inLit.origin), true
 	}
+	// A chain of pointer methods each handing back its receiver, `(&Sym{...}).Self()
+	// .Self()`: each call is handed the literal's address the one before it was,
+	// and the chain is the last call on the literal. Read for one call alone, a
+	// chain of two kept the literal past the frame (rc.6's measurement, SF-C).
+	for addr && n > 2 && containsSym(steps[:n-2], CallSuffix) {
+		if steps[0].sym != Selector || steps[1].sym != CallSuffix {
+			return frameRef{}, false
+		}
+		hct, typed := e.inferCType(factorStepsExpr(head, nil))
+		if !typed || hct == "" {
+			return frameRef{}, false
+		}
+		cname := e.methodCName(methodBaseType(hct), e.soleIdent(steps[0].ast))
+		// hct is the literal's type, its address the receiver: the method hands
+		// back a pointer to it.
+		if rts, declared := e.funcRet[cname]; !declared || !e.methodPtr[cname] || !e.retRecv[cname] || len(rts) != 1 || !e.isPointer(rts[0]) || e.elemType(rts[0]) != hct {
+			return frameRef{}, false
+		}
+		steps = steps[2:]
+		n = len(steps)
+	}
 	if n < 2 || steps[n-2].sym != Selector || steps[n-1].sym != CallSuffix || containsSym(steps[:n-2], CallSuffix) {
 		return frameRef{}, false
 	}
@@ -65654,15 +65682,29 @@ func (e *emitter) opaqueRecvExpr(base string, steps []Node) []int32 {
 	}
 	at := steps[0].Pos() - 1
 	var sfx []int32
+	qualified := false
 	if _, isImport := e.importQualifiers[base]; isImport && at >= 2 && e.f.ch(at) == IDENT && e.f.ch(at-1) == PERIOD && e.src(at-2) == base {
 		sfx = encodeNode(Selector, []int32{at - 1, at})
 		at -= 2
-	}
-	if at < 0 || e.f.ch(at) != IDENT || e.src(at) != base {
-		return nil
+		qualified = true
 	}
 	for _, st := range steps {
 		sfx = append(sfx, encodeNode(st.sym, st.ast)...)
+	}
+	// The address written out, `(&l).Self().Self()`, which a call on it lowers as
+	// `l.Self().Self()` (factorAddrCall): the chain under its own head. Rebuilt
+	// from the name alone, it was no chain, and a method keeping its receiver,
+	// called past the first, kept l past the frame (rc.6's measurement, SF-C).
+	if !qualified && at >= 3 && e.f.ch(at) == RPAREN && e.f.ch(at-1) == IDENT && e.src(at-1) == base &&
+		e.f.ch(at-2) == AND && e.f.ch(at-3) == LPAREN {
+		addr := append(encodeNode(UnaryOp, []int32{at - 2}), encodeNode(Factor, []int32{at - 1})...)
+		inner := encodeNode(Expression, encodeNode(SimpleExpr, encodeNode(Term, encodeNode(UnaryExpr, addr))))
+		kids := append(append([]int32{at - 3}, inner...), at)
+		fac := encodeNode(Factor, append(kids, encodeNode(FactorSuffix, sfx)...))
+		return encodeNode(Expression, encodeNode(SimpleExpr, encodeNode(Term, encodeNode(UnaryExpr, fac))))
+	}
+	if at < 0 || e.f.ch(at) != IDENT || e.src(at) != base {
+		return nil
 	}
 	fac := encodeNode(Factor, append([]int32{at}, encodeNode(FactorSuffix, sfx)...))
 	return encodeNode(Expression, encodeNode(SimpleExpr, encodeNode(Term, encodeNode(UnaryExpr, fac))))
