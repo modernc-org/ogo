@@ -1,0 +1,45 @@
+// An element of an array, a slice or a pointer to an array a variable takes
+// from a call is of the element's type, as `var t [4]R` has it: typed by the
+// underlying type's Kind alone, `t := mk(); var b byte = t[1]` of a [4]R
+// built where Go refuses it, and so did a case of another type in a switch on
+// an R (rc.6's measurement of the listed gaps, SF-H).
+
+type R uint8
+
+var gr = [4]R{1, 2, 3, 4}
+
+func mk() [4]R { return gr }
+
+func mkp() *[4]R { return &gr }
+
+func mks() []R { return gr[:] }
+
+func mkn() ([]R, int) { return gr[:], 4 }
+
+func run() {
+	t := mk()
+	// ERROR "cannot use t\[1\] of type R as type byte"
+	var b byte = t[1]
+	p := mkp()
+	// ERROR "cannot use p\[1\] of type R as type byte"
+	var c byte = p[1]
+	s := mks()
+	// ERROR "cannot use s\[0\] of type R as type byte"
+	var d byte = s[0]
+	u, n := mkn()
+	// ERROR "cannot use u\[0\] of type R as type byte"
+	var e byte = u[0]
+	q := &t
+	// ERROR "cannot use q\[2\] of type R as type byte"
+	var h byte = q[2]
+	switch t[0] {
+	// ERROR "invalid case byte\(2\) in switch on t\[0\]"
+	case byte(2):
+		println("two")
+	}
+	println(b, c, d, e, h, n)
+}
+
+func main() {
+	run()
+}

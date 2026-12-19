@@ -1,0 +1,28 @@
+// COMPILE
+
+// An element of an array, a slice or a pointer to an array a call hands back
+// is of the element's type (rc.6's measurement of the listed gaps, SF-H).
+
+type R uint8
+
+var gr = [4]R{1, 2, 3, 4}
+
+func mk() [4]R { return gr }
+
+func mkp() *[4]R { return &gr }
+
+func mks() []R { return gr[:] }
+
+func main() {
+	t := mk()
+	p := mkp()
+	s := mks()
+	var r R = t[1]
+	r = p[2]
+	r = s[3]
+	switch t[0] {
+	case R(2), 3:
+		println("hit")
+	}
+	println(r, t[0] == 1, p[1] == R(2), byte(s[0]))
+}

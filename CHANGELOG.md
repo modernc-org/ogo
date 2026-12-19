@@ -146,6 +146,14 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A program Go rejects, built: an element of an array a call hands back
+  was typed by its Kind**: `t := mk(); var b byte = t[1]` of a `func mk()
+  [4]R`, `type R uint8`, built where Go refuses it, and so did the same
+  through a pointer to an array or a slice a call returns, one of a call's
+  several results and another package's call, and `case byte(2):` in a switch
+  on an R. The element is of the type the result is written with now, as
+  `var t [4]R` has it. In every release checked (v1.0.0-rc.5). Found by rc.6's
+  measurement of the listed gaps, dom114's listed rows.
 - **A program Go rejects, built: a typed float constant's step past its
   type**: `float32(1e38) * 10 / 10`, `float64(1e308) * 10 / 10` and `F(1e308)
   * 10 / 10` of a `type F float64` fold back into range, and built, where Go

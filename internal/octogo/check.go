@@ -3689,6 +3689,18 @@ func (f *File) typeFromResult(s *Scope, vd *VarDeclaration, res retResult, qual 
 			vd.inferredType = &typeAt{tn, wf.Scope, wf}
 		}
 	}
+	// An array, a slice or a pointer to an array written out, `t, n := mk2()` of
+	// a ([4]R, int): the type whole, as `t := mk()` takes it (inferElemsFrom),
+	// and spelled as this file writes it where the call is into another package,
+	// `t, n := lib.Mk2()` (inferElemsAcross).
+	if f.inferElemsFrom(s, vd) {
+		return
+	}
+	if tn := res.typeNode; tn != nil && qual.IsValid() {
+		if wf := f.fileOfToken(tokOfTypeNode(tn)); wf != nil && wf.Package != f.Package && f.inferElemsAcross(s, vd, typeAt{tn, wf.Scope, wf}) {
+			return
+		}
+	}
 	if tn := res.typeNode; tn != nil {
 		if rnm, named := namedTypeToken(tn); named {
 			vd.typeName, vd.isPtr = rnm, f.isPointerType(s, tn)
@@ -6659,6 +6671,11 @@ func (f *File) inferVarFrom(s *Scope, vd *VarDeclaration, init Node) {
 		// and `for *pp != nil` refused; recorded as nothing, `(*pp).m(1)` of a
 		// method m nobody declared was asked nothing.
 		vd.takeType(f.typedVar(vd.inferredType.s, vd.token, vd.inferredType.tn))
+	case isPtr && f.inferElemsFrom(s, vd):
+		// `p := &t` of a [4]R and `p := mkp()` of a *[4]R: the pointer to an
+		// array whole, its element's name with it, as `var p *[4]R` has it;
+		// read by its Kind alone below, `var b byte = p[1]` built (rc.6's
+		// measurement, SF-H).
 	case isPtr:
 		// `p := &x`: p is a pointer to x's type, recorded like `var p *T` so
 		// `*p` reads and writes are admitted and checked.
@@ -6761,6 +6778,9 @@ func (f *File) inferVarFrom(s *Scope, vd *VarDeclaration, init Node) {
 			vd.elemKind, vd.hasElemKind, vd.elemTypeNode = ek, hasEk, tn
 			return
 		}
+		if f.inferElemsFrom(s, vd) {
+			return
+		}
 		if nm, ql, ptr, ok := f.exprNamedType(s, init); ok {
 			// `p := P{1, 2}` / `p := &P{1, 2}` / `q := p` / `p := mk()`: p
 			// carries P, so its fields and methods are checked as an explicitly
@@ -6801,6 +6821,134 @@ func (f *File) inferVarFrom(s *Scope, vd *VarDeclaration, init Node) {
 			vd.kind, vd.hasKind = k, true
 		}
 	}
+}
+
+// inferElemsFrom gives vd, a variable whose initializer the walk typed, the
+// type whole where it is an array, a slice or a pointer to an array written
+// out, `t := mk()` of a `[2]I`, as `var t [2]I` records it: the element's name
+// and its type node beside its Kind. Only the Kind was recorded, the
+// underlying one, so an element of a defined type was taken for the type it is
+// defined over wherever a value is asked against a type: `var n int = t[1]`,
+// `b = t[1]` of a byte, `return t[1]` built, which Go refuses (rc.6's
+// measurement, SF-H). Asked of a type written in this package's scopes, as the
+// pointer to a pointer is above, and after every shape that records its own:
+// a literal, a make, a slice of a variable.
+func (f *File) inferElemsFrom(s *Scope, vd *VarDeclaration) bool {
+	t := vd.inferredType
+	if t == nil || t.f == nil || t.f.Package == nil || t.tn == nil || t.s == nil {
+		return false
+	}
+	if t.f.Package != f.Package {
+		return f.inferElemsAcross(s, vd, *t)
+	}
+	elem := t.tn
+	switch x := elem.(type) {
+	case *TypeNodePointer:
+		if _, isArr := x.TypeNode.(*TypeNodeArray); !isArr {
+			return false
+		}
+	case *TypeNodeArray, *TypeNodeSlice:
+	default:
+		return false
+	}
+	// The innermost element, past every level of arrays, slices and pointers:
+	// its name is read where the variable is, and it must name there what it
+	// names where the type was written -- a result type is written in its
+	// function's scope, which no scope of the caller's reaches.
+	for {
+		switch x := elem.(type) {
+		case *TypeNodePointer:
+			elem = x.TypeNode
+			continue
+		case *TypeNodeArray:
+			elem = x.TypeNode
+			continue
+		case *TypeNodeSlice:
+			elem = x.TypeNode
+			continue
+		}
+		break
+	}
+	// Resolved where the variable is declared, as a written type is, once its
+	// names are known to mean there what they mean where it was written: every
+	// rule naming a type reads it in a scope of the variable's, and the callee's
+	// is none of them.
+	ds := vd.declScope
+	if ds == nil {
+		ds = s
+	}
+	switch x := elem.(type) {
+	case *TypeNodeIdent:
+		if x.Qualifier.IsValid() {
+			if t.f != f {
+				return false // another file's import names
+			}
+		} else if ds.find(x.Name.Src()) != t.s.find(x.Name.Src()) {
+			return false
+		}
+	default:
+		if t.s != f.Package.Scope && !onScopeChain(s, t.s) {
+			return false
+		}
+		ds = t.s
+	}
+	vd.takeType(f.typedVar(ds, vd.token, t.tn))
+	return true
+}
+
+// inferElemsAcross is inferElemsFrom for a type written in another package,
+// `t := lib.Mk()` of a [4]lib.R: the type spelled as this file writes it
+// (requalifiedType), where this file imports the package, and taken whole.
+// A name the other package does not declare stays as it is, which is right
+// only where it is predeclared here too.
+func (f *File) inferElemsAcross(s *Scope, vd *VarDeclaration, t typeAt) bool {
+	switch x := t.tn.(type) {
+	case *TypeNodePointer:
+		if _, isArr := x.TypeNode.(*TypeNodeArray); !isArr {
+			return false
+		}
+	case *TypeNodeArray, *TypeNodeSlice:
+	default:
+		return false
+	}
+	qual, ok := f.importQualTok(t.f.Package)
+	if !ok || t.f.Package.Scope == nil {
+		return false
+	}
+	tn, ok := f.requalifiedType(t.f.Package.Scope, qual, t.tn)
+	if !ok {
+		return false
+	}
+	ds := vd.declScope
+	if ds == nil {
+		ds = s
+	}
+	elem := tn
+	for {
+		switch x := elem.(type) {
+		case *TypeNodePointer:
+			elem = x.TypeNode
+			continue
+		case *TypeNodeArray:
+			elem = x.TypeNode
+			continue
+		case *TypeNodeSlice:
+			elem = x.TypeNode
+			continue
+		}
+		break
+	}
+	id, isID := elem.(*TypeNodeIdent)
+	if !isID {
+		return false
+	}
+	if !id.Qualifier.IsValid() {
+		if _, predeclared := ds.find(id.Name.Src()).(*PredeclaredType); !predeclared {
+			return false
+		}
+	}
+	vd.takeType(f.typedVar(ds, vd.token, tn))
+	return true
 }
 
 // indexedStringKind answers the Kind of an expression that INDEXES or SLICES a
@@ -8573,6 +8721,12 @@ func (f *File) checkCasesAgainstTag(s *Scope, clause, tag Node, tagKind Kind, ta
 				f.err(pos, "cannot convert nil to type %s", want)
 			case xknown:
 				f.err(pos, "invalid case %s in switch%s (mismatched types): %s is %s", src, on, src, xw)
+			case tag.sym != 0 && xok && assignableKind(tagKind, xk) && f.definedTypeMismatch(s, tag, x):
+				// Two defined types over one Kind, asked as `tag == x` asks them
+				// (checkRelOp): the Kinds alone were asked, and `case byte(2):` in
+				// a switch on an R, a `type R byte`, built (rc.6's measurement,
+				// SF-H's switch on an element, and every tag beside it).
+				f.err(pos, "invalid case %s in switch%s (mismatched types %s and %s)", src, on, f.operandTypeName(s, x, xk), f.operandTypeName(s, tag, tagKind))
 			}
 			continue
 		}
