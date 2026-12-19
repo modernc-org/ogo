@@ -826,6 +826,17 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   and hand it on through a field's function, refused with no position; a
   variable read only by len of an array, unused in the host's C, dom129's
   row) -- 0
+- dom149 (2026-12-19), an ROV's video tether (github.com/pion/rtcp ported
+  with its tests, the camera and the tether's modem on cogs, the pilot's
+  console reading the stream and sending receiver reports, NACKs, PLIs,
+  REMBs and transport-wide feedback), the first round after dom148's
+  failed one, on master 28697f8: failed: a silent fault (a method a type
+  declares itself lost to the method of its name of an interface it
+  embeds, the checker and the emitter asking Go's one search by a lookup
+  per kind; 8c47e3b), one loud gap listed (a method promoted from an
+  embedded interface taken as a method value, deferred, called on a
+  field's chain or a call's result, or as a method expression, refused,
+  two with no position) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -2067,6 +2078,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   **A rule asked of a for loop is asked of the loop a goto back makes: a
   defer was refused in one and built in the other, its call run once with
   the last pass's arguments.** (dom140, checkGotos; found/f1-defer-goto).
+  **A question Go answers by one search is asked by one search: a declared
+  method, an embedded interface's method and a field were three lookups,
+  each finding its own kind alone, and the interface's took the place of
+  the method the type declares itself.** (dom149, selectorHitsOf;
+  found/f1-shadowed-promoted).
 - **A question a walk answers is answered by the walk wherever it is asked: a field
   asked one step away read only the written type, and a table of test cases has
   none** (dom97, sweeps/anon-fields). **A walk that types a literal's variable
