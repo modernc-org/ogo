@@ -34938,7 +34938,7 @@ func (e *emitter) bindDeref(name string) string {
 	if u := e.underlyingCType(pt); e.isSliceCType(u) {
 		e.sliceVars[tmp] = e.sliceElemFromCName(u)
 	}
-	origin, backed := e.pointeeMarks(name)
+	origin, backed := e.derefMarks(name, pt)
 	if origin != "" {
 		e.markHolder(tmp, origin)
 	}
@@ -34950,6 +34950,30 @@ func (e *emitter) bindDeref(name string) string {
 	}
 	e.tmpShown[tmp] = "*" + e.displayName(name)
 	return tmp
+}
+
+// derefMarks is pointeeMarks for the value `*ptr` bound to a temporary of type pt:
+// and where ptr holds a composite literal's address (litPointee), the literal's
+// value -- a slice literal's view of its backing array, a temporary of the frame,
+// and what a value able to carry a reference holds of it. pointeeMarks follows a
+// mark naming a local alone, and `s := &[]Sym{{...}}; (*s)[0].Reg()` handed the
+// method an element of the dead backing unasked (rc.6's measurement, SF-A).
+func (e *emitter) derefMarks(ptr, pt string) (origin, backed string) {
+	if origin, backed = e.pointeeMarks(ptr); origin != "" || backed != "" {
+		return origin, backed
+	}
+	lo := e.litPointee(ptr)
+	if lo == "" {
+		return "", ""
+	}
+	u := e.underlyingCType(pt)
+	if e.isSliceCType(u) {
+		backed = lo
+	}
+	if e.carriesReference(pt) {
+		origin = lo
+	}
+	return origin, backed
 }
 
 // pointeeMarks answers what the value `*ptr` carries of this frame, read off the
@@ -35105,7 +35129,7 @@ func (e *emitter) asDerefName(name string, fn func(tmp string)) {
 	if u := e.underlyingCType(pt); e.isSliceCType(u) {
 		e.sliceVars[tmp] = e.sliceElemFromCName(u)
 	}
-	origin, backed := e.pointeeMarks(name)
+	origin, backed := e.derefMarks(name, pt)
 	if origin != "" {
 		e.markHolder(tmp, origin)
 	}
@@ -62916,6 +62940,16 @@ func (e *emitter) frameRefAny(ast []int32) (frameRef, bool) {
 			return frameRef{origin: elemOriginPrefix + x, name: x, backing: true,
 				what: e.f.exprSource(Node{sym: Expression, ast: ast}) + ", which points into the elements of local " + x}, true
 		}
+		// Through a pointer holding a literal's address, `h := &H{y: 4}; gp =
+		// &h.y`: a pointer into the literal's storage, a temporary of the frame,
+		// as `(*h).y` read through it is asked (litPointee) -- and where the
+		// steps go through a pointer the literal holds, into what its elements
+		// reach, which h's mark does not name: refused as a field read out of
+		// the holder is. Unasked, the field's address, an element's and a
+		// promoted field's kept the dead frame (rc.6's measurement, SF-A).
+		if origin := e.litPointee(ptr); origin != "" {
+			return readHolderRef(e.f.exprSource(Node{sym: Expression, ast: ast}), origin), true
+		}
 	}
 	// A COMPOSITE LITERAL carries its elements into the value it makes: `Box{a[:]}`
 	// is a struct holding a slice of this frame, so handing the struct on hands the
@@ -63360,13 +63394,21 @@ func (e *emitter) callFrameRef(recv string, suffix []Node) (frameRef, bool) {
 		// (opaqueRecvAsk); it handed back nothing.
 		if cname != "" && e.retRecv[cname] && e.methodPtr[cname] && len(suffix) >= 2 {
 			steps := suffix[:len(suffix)-2]
-			switch r := e.recvStorage(recv, steps, e.promotionPath(recv, steps, e.soleIdent(suffix[len(suffix)-2].ast))); {
+			r := e.recvStorage(recv, steps, e.promotionPath(recv, steps, e.soleIdent(suffix[len(suffix)-2].ast)))
+			switch {
 			case r.local:
 				return addrRef(r.storage), true
 			case r.opaque && r.ask != nil && r.askHeld:
 				return e.contentsRef(r.ask)
 			case r.opaque && r.ask != nil:
 				return e.frameRefOf(r.ask)
+			}
+			// Called on a literal's storage through a pointer holding its
+			// address, `h := &H{...}; gsym = h.y.Self()`: the address of a part
+			// of the literal, as `&h.y` is (recvHeldRef; rc.6's measurement,
+			// SF-A).
+			if fr, held := e.recvHeldRef(r); held {
+				return fr, true
 			}
 		}
 		// A method handing back what its receiver holds (retRecvCont), `h.get()`:
@@ -65580,21 +65622,31 @@ func (e *emitter) checkRecvRef(cname string, fr frameRef, shown, pos string, arg
 // storageBehind and recvStorage follow only a mark naming a local, and took any
 // other for storage outliving the frame, so a method keeping its receiver kept the
 // literal's address past the return where the same call on a local was refused
-// (rc.5's measurement of the listed gaps).
+// (rc.5's measurement of the listed gaps). A literal of main's outermost block
+// outlives every cog (outlivesCogs), and is no reference.
 func (e *emitter) recvHeldRef(r recvRef) (frameRef, bool) {
 	if r.opaque || r.local {
 		return frameRef{}, false
 	}
 	if !r.viaPtr {
-		if ct, ok := e.varType(r.root); ok && len(r.steps) == 0 && e.isPointer(ct) {
+		// The pointer itself, `p.Reg()`, and a field or an element read through
+		// it, `h.y.Reg()`, `a[0].Reg()`, `e.H.Keep()` of an `h := &H{...}`: storage
+		// of the literal, as the field's address is (frameRefAny). Asked of the
+		// pointer alone, a method keeping its receiver kept a part of the literal
+		// past the frame (rc.6's measurement, SF-A).
+		if ct, ok := e.varType(r.root); ok && e.isPointer(ct) {
 			if origin := e.litPointee(r.root); origin != "" {
-				return e.holderRef(r.root, origin), true
+				if fr := e.holderRef(r.root, origin); !e.outlivesCogs(fr) {
+					return fr, true
+				}
 			}
 		}
 		return frameRef{}, false
 	}
 	if e.isFrameVar(r.storage) && e.frameHolder[r.storage] == tempOrigin {
-		return e.holderRef(r.storage, tempOrigin), true
+		if fr := e.holderRef(r.storage, tempOrigin); !e.outlivesCogs(fr) {
+			return fr, true
+		}
 	}
 	return frameRef{}, false
 }

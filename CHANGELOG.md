@@ -146,6 +146,16 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A wrong answer, silent: a part of a composite literal a local pointer
+  holds, kept past the frame**: `h := &H{y: Sym{...}}; h.y.Reg()` of a method
+  keeping its receiver, `gsym = &h.y`, `gsym = h.y.Self()`, `a := &[1]Sym{...};
+  a[0].Reg()` and `s := &[]Sym{...}; (*s)[0].Reg()` built, where the same on a
+  local is refused, and the package variable pointed into a dead frame; so did
+  a literal's address a field holds, `o := O{c: &Code{...}}; keep =
+  o.c.Buf()`. Refused now as a local's part is; main's outermost block, which
+  outlives every cog, may still. In every release checked (v1.0.0-rc.5). Found
+  by rc.6's measurement of the listed gaps, the rows of rc.5's fix of a
+  literal a local pointer holds.
 - **A program Go rejects, built: an element of an array a call hands back
   was typed by its Kind**: `t := mk(); var b byte = t[1]` of a `func mk()
   [4]R`, `type R uint8`, built where Go refuses it, and so did the same
