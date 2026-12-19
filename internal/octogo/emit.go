@@ -56809,6 +56809,13 @@ func (e *emitter) elemType(ctype string) string {
 // at the same depth are ambiguous rather than one of them -- so this searches by
 // depth and reports nothing when a depth holds two.
 func (e *emitter) fieldPath(ctype, field string) ([]string, bool) {
+	// A field alone at the shallowest depth the name is found (selectorHitsC): a
+	// method declared there or an embedded interface's takes the selector. Asked
+	// of fields alone, a function field two levels down was called where an
+	// interface one level down has the method (dom149's F1 sweep, S7a).
+	if fields, methods, ifaces, found := e.selectorHitsC(e.elemType(ctype), field); !found || fields != 1 || methods+ifaces != 0 {
+		return nil, false
+	}
 	type step struct {
 		ctype string
 		path  []string
@@ -56884,6 +56891,11 @@ func (e *emitter) structFieldType(ctype, field string) (string, bool) {
 //
 // The type's OWN method comes back with an empty path, so one lookup answers both.
 func (e *emitter) promotedMethod(ctype, method string) (cname string, path []string, recvType string, ok bool) {
+	// A declared method alone at the shallowest depth the name is found
+	// (selectorHitsC).
+	if fields, methods, ifaces, found := e.selectorHitsC(ctype, method); !found || methods != 1 || fields+ifaces != 0 {
+		return "", nil, "", false
+	}
 	type step struct {
 		ctype string
 		path  []string
@@ -56961,6 +56973,12 @@ func (e *emitter) pathThroughPointer(ctype string, path []string) bool {
 // through embedded structs. The call it types dispatches through the field's held
 // value, which is what makes it different from promotedMethod's direct binding.
 func (e *emitter) promotedIfaceMethodPath(ctype, method string) (ifaceCt string, path []string, ok bool) {
+	// An interface's method alone at the shallowest depth the name is found
+	// (selectorHitsC): a type's own method shadows an embedded interface's of
+	// its name, and was not asked here.
+	if fields, methods, ifaces, found := e.selectorHitsC(ctype, method); !found || ifaces != 1 || fields+methods != 0 {
+		return "", nil, false
+	}
 	type step struct {
 		ctype string
 		path  []string
@@ -56992,6 +57010,48 @@ func (e *emitter) promotedIfaceMethodPath(ctype, method string) (ifaceCt string,
 		level = next
 	}
 	return "", nil, false
+}
+
+// selectorHitsC is the checker's selectorHitsOf over C types: at the shallowest
+// depth a name is reachable from ctype through embedding, how many fields of that
+// name there are, how many methods declared on the types there, and how many
+// methods of the interfaces embedded there. Go's selector rule is this one search
+// over all three: the shallowest wins, and two at its depth are ambiguous.
+// promotedMethod and promotedIfaceMethodPath each answer only where their kind is
+// alone at that depth: each searched for its own kind alone, and a call path
+// asking the interface's first called it where the type's own method shadows it
+// (dom149's F1, pion/rtcp's RunLengthChunk.Unmarshal beside the embedded
+// PacketStatusChunk's).
+func (e *emitter) selectorHitsC(ctype, name string) (fields, methods, ifaces int, found bool) {
+	level := []string{methodBaseType(ctype)}
+	for depth := 0; depth < 16 && len(level) != 0; depth++ {
+		fields, methods, ifaces = 0, 0, 0
+		var next []string
+		for _, ct := range level {
+			if e.isIfaceCType(ct) {
+				if e.hasIfaceMethod(ct, name) {
+					ifaces++
+				}
+				continue // an interface embeds no fields to walk further
+			}
+			if cn := e.methodCName(ct, name); e.funcRet[cn] != nil || e.funcHasName(cn) {
+				methods++
+			}
+			for _, fld := range e.structs[ct] {
+				switch {
+				case fld.name == name:
+					fields++
+				case fld.embedded:
+					next = append(next, methodBaseType(fld.ctype))
+				}
+			}
+		}
+		if fields+methods+ifaces != 0 {
+			return fields, methods, ifaces, true
+		}
+		level = next
+	}
+	return 0, 0, 0, false
 }
 
 // funcHasName reports whether a function or method of that C name was declared, for

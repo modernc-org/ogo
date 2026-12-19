@@ -1,0 +1,120 @@
+// A selector reaching a name two ways is resolved as Go resolves it: one
+// breadth-first search over fields, the methods declared on the types it meets
+// and the methods of the interfaces they embed, the shallowest winning and two
+// at its depth ambiguous. Each kind was searched for alone, so a method an
+// embedded interface has took the place of the type's own, of one promoted from
+// above it and of a function field, and two at one depth were no ambiguity
+// (dom149's F1).
+
+type sink interface{ put(b []byte) int }
+
+type dev struct{}
+
+func (d *dev) put(b []byte) int { return len(b) }
+
+// A method declared on the type itself beside the interface's.
+type own struct {
+	sink
+}
+
+func (o *own) put(b []byte) string { return "own" }
+
+// A declared method two levels down, the interface's one: the interface's.
+type inner struct{}
+
+func (i *inner) put(b []byte) string { return "inner" }
+
+type mid struct{ inner }
+
+type outer struct {
+	sink
+	mid
+}
+
+// The interface two levels down, a declared method one: the method.
+type smid struct{ sink }
+
+type upper struct {
+	inner
+	smid
+}
+
+// A function field two levels down, the interface one: the interface's.
+type hook struct{ put func(b []byte) string }
+
+type hmid struct{ hook }
+
+type hooked struct {
+	sink
+	hmid
+}
+
+// A declared method and the interface's at one depth: ambiguous.
+type both struct {
+	sink
+	inner
+}
+
+// Two interfaces at one depth: ambiguous.
+type pipe interface{ put(b []byte) int }
+
+type twice struct {
+	sink
+	pipe
+}
+
+var gd dev
+
+func uses() {
+	b := []byte{1}
+
+	w := own{sink: &gd}
+	var s1 string = w.put(b)
+	println(s1)
+	// ERROR cannot use w.put\(b\) of type string as type int
+	var n1 int = w.put(b)
+	println(n1)
+
+	o := outer{sink: &gd}
+	var n2 int = o.put(b)
+	println(n2)
+	// ERROR cannot use o.put\(b\) of type int as type string
+	var s2 string = o.put(b)
+	println(s2)
+
+	u := upper{smid: smid{&gd}}
+	var s3 string = u.put(b)
+	println(s3)
+	// ERROR cannot use u.put\(b\) of type string as type int
+	var n3 int = u.put(b)
+	println(n3)
+
+	h := hooked{sink: &gd}
+	var n4 int = h.put(b)
+	println(n4)
+	// ERROR cannot use h.put\(b\) of type int as type string
+	var s4 string = h.put(b)
+	println(s4)
+
+	x := both{sink: &gd}
+	// ERROR ambiguous selector x.put
+	println(x.put(b))
+
+	y := twice{sink: &gd, pipe: &gd}
+	// ERROR ambiguous selector y.put
+	println(y.put(b))
+
+	// The method sets: what the selector finds, and nothing where it finds two.
+	var k1 sink = &o
+	var k2 sink = &h
+	println(k1.put(b), k2.put(b))
+	// ERROR own does not implement sink \(wrong type for method put\)
+	var k3 sink = &w
+	// ERROR upper does not implement sink \(wrong type for method put\)
+	var k4 sink = &u
+	// ERROR both does not implement sink \(missing method put\)
+	var k5 sink = &x
+	// ERROR twice does not implement sink \(missing method put\)
+	var k6 sink = &y
+	println(k3, k4, k5, k6)
+}

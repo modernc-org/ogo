@@ -54,6 +54,130 @@ const hangsFor = 3 * time.Second
 
 var emitRunCases = []emitRunCase{
 	{
+		// A name a selector reaches two ways, resolved as Go resolves it: one
+		// breadth-first search over fields, declared methods and an embedded
+		// interface's methods, the shallowest winning. Each kind was searched
+		// for alone: a type's own method lost to the method of the interface
+		// it embeds, on the variable, on a pointer and through an interface;
+		// a method declared two levels down was called where the interface
+		// one level down has the method; a method one level down was typed
+		// as the interface's two levels down, C no compiler builds; and a
+		// type whose function field one level down shadows the interface's
+		// method was taken to implement the interface (dom149's F1;
+		// found/f1-shadowed-promoted).
+		name: "a type's own method beside an embedded interface's of its name",
+		src: `type sink interface{ put(b []byte) int }
+
+type dev struct{ n int }
+
+func (d *dev) put(b []byte) int { return 100 + len(b) }
+
+// A method of its own beside an embedded interface's of its name.
+type chunk struct {
+	sink
+	x int
+}
+
+func (c *chunk) put(b []byte) int {
+	c.x = int(b[0])
+	return 7
+}
+
+// The same by a value receiver.
+type vchunk struct {
+	sink
+	x int
+}
+
+func (c vchunk) put(b []byte) int { return 8 + c.x }
+
+// The interface one level down, a declared method two.
+type inner struct{ x int }
+
+func (i *inner) put(b []byte) int {
+	i.x = int(b[0])
+	return 9
+}
+
+type mid struct{ inner }
+
+type outer struct {
+	sink
+	mid
+}
+
+// A declared method one level down, of another result, the interface's two.
+type sinner struct{}
+
+func (s *sinner) put(b []byte) string { return "sinner" }
+
+type smid struct{ sink }
+
+type souter struct {
+	sinner
+	smid
+}
+
+// A function field one level down, the interface two.
+type hook struct{ put func(b []byte) int }
+
+type hmid struct{ sink }
+
+type houter struct {
+	hook
+	hmid
+}
+
+func fput(b []byte) int { return 40 + len(b) }
+
+var d dev
+
+func main() {
+	b := []byte{3, 4}
+	c := chunk{sink: &d}
+	p := &c
+	println(c.put(b), p.put(b))
+	println(c.x)
+	var s sink = &c
+	println(s.put(b))
+
+	v := vchunk{sink: &d, x: 1}
+	println(v.put(b))
+
+	o := outer{sink: &d}
+	println(o.put(b))
+	println(o.mid.inner.x)
+	s = &o
+	println(s.put(b))
+
+	so := souter{smid: smid{&d}}
+	str := so.put(b)
+	println(str)
+	var a any = &so
+	_, ok := a.(sink)
+	println(ok)
+
+	h := houter{hook{fput}, hmid{&d}}
+	println(h.put(b))
+	a = &h
+	_, ok = a.(sink)
+	println(ok)
+}
+`,
+		want: `7 7
+3
+7
+9
+102
+0
+102
+sinner
+false
+42
+false
+`,
+	},
+	{
 		// A for clause declaring several names, an outer variable of another
 		// type named like one of them: the condition was rendered before the
 		// names were declared, as the outer variable is typed -- `b/2` of an

@@ -146,6 +146,23 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A wrong answer, silent: a method a type declares itself lost to the
+  method of an interface it embeds**: `t.M(b)` of a struct embedding an
+  interface `I`, with `func (t *T) M` of its own, called `I`'s, on the
+  variable, on a pointer and through an interface the struct was put in, and
+  panicked "nil pointer dereference" where `I` was nil. Go's selector rule is
+  one search over fields, declared methods and an embedded interface's
+  methods, the shallowest winning, and each kind was searched for alone: a
+  method declared two levels down was called where an interface one level
+  down has the method, a function field two levels down likewise; a method
+  one level down was typed as an interface's two levels down, C no compiler
+  builds; a type whose field shadows an interface's method was taken to
+  implement the interface; and a declared method and an interface's, or two
+  interfaces', at one depth, which Go refuses as an "ambiguous selector",
+  built and called the first. They are resolved by Go's one search now, and
+  the ambiguous ones refused. In every release checked (v1.0.0-rc.5). Found
+  by dom149, pion/rtcp's RunLengthChunk beside the PacketStatusChunk
+  interface it embeds.
 - **A wrong answer, silent: a for clause declaring several names read
   them in its condition as the variables outside the loop are typed**:
   `for a, b := 0, -7; b/2 == -3; {` where an outer `b` is a `uint32`

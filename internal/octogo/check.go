@@ -15158,17 +15158,48 @@ func (f *File) embeddedFields(s *Scope, typeName string) []embRef {
 // AND methods together: the shallowest wins, and two at that depth make the
 // selector ambiguous rather than picking one.
 func (f *File) selectorDepth(s *Scope, typeName Token, name string) (count int) {
-	level := []embRef{{name: typeName.Src(), scope: s}}
+	h, _ := f.selectorHitsOf(s, typeName.Src(), name)
+	return h.fields + h.methods + h.ifaces
+}
+
+// selectorHits is what Go's selector rule finds at the shallowest depth a name is
+// reachable at: the fields of that name, the methods declared on the types there,
+// and the methods of the interfaces embedded there.
+type selectorHits struct {
+	fields, methods, ifaces int
+}
+
+// selectorHitsOf is the one breadth-first search Go's selector rule makes, over
+// fields, declared methods and an embedded interface's methods together. Each
+// lookup that answers one kind -- methodOwnerPath a declared method,
+// promotedIfaceMethod an interface's -- asks it first, and answers only where its
+// kind is alone at the shallowest depth. Each searched for its own kind alone, a
+// type's own method lost to an embedded interface's of its name at the depth
+// below, and two at one depth were no ambiguity (dom149's F1).
+func (f *File) selectorHitsOf(s *Scope, typeName, name string) (h selectorHits, found bool) {
+	level := []embRef{{name: typeName, scope: s}}
 	for depth := 0; depth < 16 && len(level) != 0; depth++ {
-		count = 0
+		h = selectorHits{}
 		var next []embRef
 		for _, t := range level {
 			td, home, ok := f.typeDeclNamed(t.scope, t.name)
 			if !ok || td.TypeSpec == nil {
 				continue
 			}
+			if _, isIface := td.TypeSpec.TypeNode.(*TypeNodeInterface); isIface {
+				// As promotedIfaceMethod reads one: its method set, and no
+				// fields to walk further.
+				base := t.name
+				if _, member, isQual := strings.Cut(t.name, "."); isQual {
+					base = member
+				}
+				if set, is := f.interfaceMethodsNamed(home, base); is && set[name] != nil {
+					h.ifaces++
+				}
+				continue
+			}
 			if td.methods[name] != nil {
-				count++
+				h.methods++
 			}
 			st, home, isStruct := f.definedStruct(td, home)
 			if !isStruct {
@@ -15177,7 +15208,7 @@ func (f *File) selectorDepth(s *Scope, typeName Token, name string) (count int) 
 			for _, fld := range st.Fields {
 				for _, nm := range fld.Names {
 					if nm.Src() == name {
-						count++
+						h.fields++
 					}
 				}
 				if emb, isEmb := embeddedFieldName(fld); isEmb && emb.Src() != name {
@@ -15186,12 +15217,12 @@ func (f *File) selectorDepth(s *Scope, typeName Token, name string) (count int) 
 				}
 			}
 		}
-		if count != 0 {
-			return count
+		if h.fields+h.methods+h.ifaces != 0 {
+			return h, true
 		}
 		level = next
 	}
-	return 0
+	return selectorHits{}, false
 }
 
 // reportAmbiguousSelector reports a name reachable two ways at the same embedding
@@ -15235,6 +15266,12 @@ func (f *File) methodOwnerScoped(s *Scope, typeName, method string) (*TypeDeclar
 // the method set of the embedding type's value, which Go's method expression reads
 // -- `W.Scale` for a W embedding *Point.
 func (f *File) methodOwnerPath(s *Scope, typeName, method string) (*TypeDeclaration, *Scope, bool, bool) {
+	// A declared method alone at the shallowest depth the name is found: a field
+	// or an embedded interface's method there takes the selector, or makes it
+	// ambiguous (selectorHitsOf).
+	if h, ok := f.selectorHitsOf(s, typeName, method); !ok || h.methods != 1 || h.fields+h.ifaces != 0 {
+		return nil, nil, false, false
+	}
 	level := []embRef{{name: typeName, scope: s}}
 	for depth := 0; depth < 16 && len(level) != 0; depth++ {
 		var next []embRef
@@ -15271,6 +15308,12 @@ func (f *File) checkPromotedExport(s, home *Scope, member Token) bool {
 // declared in -- what the export rule compares against. A call it answers for
 // dispatches through the interface-typed field.
 func (f *File) promotedIfaceMethod(s *Scope, typeName, method string) (*MethodSpecNode, *Scope, bool) {
+	// An interface's method alone at the shallowest depth the name is found: a
+	// type's own method or a promoted one there, or a field, takes the selector
+	// or makes it ambiguous (selectorHitsOf).
+	if h, ok := f.selectorHitsOf(s, typeName, method); !ok || h.ifaces != 1 || h.fields+h.methods != 0 {
+		return nil, nil, false
+	}
 	level := []embRef{{name: typeName, scope: s}}
 	for depth := 0; depth < 16 && len(level) != 0; depth++ {
 		var next []embRef
@@ -17585,7 +17628,17 @@ func (f *File) fieldLookup(u typeAt, st *TypeNodeStruct, name string) (typeAt, T
 	}
 	cur := []level{{u: u, st: st}}
 	seen := map[*TypeNodeStruct]int{}
+	// methods counts, by depth, the methods of the name declared on the types
+	// embedded there and those of the interfaces embedded there: Go's selector
+	// rule searches them with the fields, and one at a field's depth or above
+	// it takes the selector (selectorHitsOf). Asked of fields alone, `t.M` of a
+	// function field two levels down was typed where an interface one level
+	// down has the method (dom149's F1 sweep, S7a).
+	methods := map[int]int{}
 	for depth := 0; depth < 16 && len(cur) != 0; depth++ {
+		if methods[depth] != 0 {
+			return typeAt{}, Token{}, false, false
+		}
 		var found []level
 		var next []level
 		for _, l := range cur {
@@ -17603,6 +17656,9 @@ func (f *File) fieldLookup(u typeAt, st *TypeNodeStruct, name string) (typeAt, T
 						}
 						found = append(found, level{u: typeAt{tn, l.u.s, l.u.f}, via: l.via, ptr: l.ptr})
 						continue
+					}
+					if l.u.f.embeddedHasMethod(l.u.s, fld, name) {
+						methods[depth+1]++
 					}
 					eu := f.underlyingTypeAt(typeAt{id, l.u.s, l.u.f})
 					est, ok := eu.tn.(*TypeNodeStruct)
@@ -17626,16 +17682,42 @@ func (f *File) fieldLookup(u typeAt, st *TypeNodeStruct, name string) (typeAt, T
 				}
 			}
 		}
-		switch len(found) {
-		case 0:
+		switch {
+		case len(found) == 0:
 			cur = next
-		case 1:
+		case len(found) == 1:
 			return found[0].u, found[0].via, found[0].ptr, true
 		default:
 			return typeAt{}, Token{}, false, false
 		}
 	}
 	return typeAt{}, Token{}, false, false
+}
+
+// embeddedHasMethod reports whether the type an embedded field names, resolved in
+// s, has a method of that name: one declared on it, or, for an interface, one of
+// its method set (selectorHitsOf's two kinds of method).
+func (f *File) embeddedHasMethod(s *Scope, fld ParameterDeclNode, name string) bool {
+	written, ok := embeddedTypeName(fld)
+	if !ok {
+		return false
+	}
+	td, home, ok := f.typeDeclNamed(s, written)
+	if !ok || td.TypeSpec == nil {
+		return false
+	}
+	if td.methods[name] != nil {
+		return true
+	}
+	if _, isIface := td.TypeSpec.TypeNode.(*TypeNodeInterface); isIface {
+		base := written
+		if _, member, isQual := strings.Cut(written, "."); isQual {
+			base = member
+		}
+		set, is := f.interfaceMethodsNamed(home, base)
+		return is && set[name] != nil
+	}
+	return false
 }
 
 // structFieldType is the written type of the field named like field of the struct
