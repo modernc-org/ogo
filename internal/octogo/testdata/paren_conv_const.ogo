@@ -1,0 +1,47 @@
+// A conversion to a type in parentheses, `(byte)(255)`, is the constant
+// conversion `byte(255)` is, and every check Go asks of a constant is asked of
+// it. It was no constant to the checker, so an overflow, a duplicate case and
+// an index out of range built (rc.6's measurement of the listed gaps, SF-D).
+
+const m int16 = 300
+
+func f(b byte) { println(b) }
+
+func g() byte {
+	// ERROR "constant 256 overflows uint8"
+	return (byte)(255) + 1
+}
+
+func run(x int, y int8) {
+	// ERROR "constant 256 overflows uint8"
+	f((byte)(255) + 1)
+	// ERROR "constant 256 overflows uint8"
+	u := (uint8)(255) + (uint8)(1)
+	println(u)
+	// ERROR "constant 128 overflows int8"
+	n := -(int8)(-128)
+	println(n)
+	// ERROR "constant 300 overflows int8"
+	var b = (int8)(m)
+	println(b)
+	switch y {
+	// ERROR "constant 200 overflows int8"
+	case (int8)(200):
+		println("no")
+	}
+	switch x {
+	case (int)(1):
+		println("a")
+	// ERROR "duplicate case 1 in switch"
+	case int(1):
+		println("b")
+	}
+	// ERROR "index 3 out of bounds"
+	a := [3]int{(int)(3): 5}
+	println(a[0])
+}
+
+func main() {
+	run(1, 2)
+	println(g())
+}

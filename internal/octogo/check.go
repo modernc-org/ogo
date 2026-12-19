@@ -34332,6 +34332,9 @@ func unsignedKindBits(k Kind) uint {
 // exactly representable, as in Go: `int32(2.5)` is an error, `int32(4.0)` is 4.
 func (f *File) constConversion(s *Scope, n Node) (ExpressionNode, bool) {
 	kids := slices.Collect(it(n.ast))
+	if conv, ok := f.parenConvKids(kids); ok {
+		kids = conv
+	}
 	if len(kids) != 2 || kids[0].sym != 0 || f.ch(kids[0].tok) != IDENT || kids[1].sym != FactorSuffix {
 		return nil, false
 	}
@@ -34423,6 +34426,40 @@ func (f *File) constConversion(s *Scope, n Node) (ExpressionNode, bool) {
 	// constant, not an untyped one that happens to have been written that way, and
 	// everything folded from it keeps that type.
 	return constVal{cv: cv}.typedAs(k), true
+}
+
+// parenConvKids reads `(T)(x)`, a conversion to a type in parentheses, as the
+// Factor `T(x)` it is to Go, its head a name, `(int)(0)`, or another package's,
+// `(lib.T)(0)`, in any run of parentheses. Read as written it was no conversion
+// to constConversion, so the constant it makes was no constant: `const k =
+// (int)(3)` was "int is not a constant" (dom127's N1), and an expression holding
+// one was asked none of Go's constant checks, `var b byte = (byte)(255) + 1`
+// building to 0 and `10 / (int)(0)` to a panic at run time (rc.6's
+// measurement, SF-D). Any other shape answers false.
+func (f *File) parenConvKids(kids []Node) ([]Node, bool) {
+	if len(kids) != 4 || kids[0].sym != 0 || f.ch(kids[0].tok) != LPAREN || kids[1].sym != Expression ||
+		kids[2].sym != 0 || f.ch(kids[2].tok) != RPAREN || kids[3].sym != FactorSuffix {
+		return nil, false
+	}
+	fac, ok := f.soleFactorOf(f.unparenOperand(kids[1]))
+	if !ok {
+		return nil, false
+	}
+	in := slices.Collect(it(fac.ast))
+	if len(in) == 0 || in[0].sym != 0 || f.ch(in[0].tok) != IDENT {
+		return nil, false
+	}
+	switch len(in) {
+	case 1:
+		return []Node{in[0], kids[3]}, true
+	case 2:
+		steps := slices.Collect(it(in[1].ast))
+		if in[1].sym != FactorSuffix || len(steps) != 1 || steps[0].sym != Selector {
+			return nil, false
+		}
+		return []Node{in[0], {sym: FactorSuffix, ast: append(encodeNode(Selector, steps[0].ast), kids[3].ast...)}}, true
+	}
+	return nil, false
 }
 
 // constLenCap folds `len(x)` and `cap(x)` where Go makes the call a constant: len of

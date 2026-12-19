@@ -1,0 +1,22 @@
+// COMPILE
+
+// A conversion to a type in parentheses is a constant wherever a constant is
+// asked for: an array's length, a constant index, a constant's value (rc.6's
+// measurement of the listed gaps, SF-D).
+
+const s = (string)("ab") + "c"
+
+const k = (int8)(-128)
+
+var a [(int)(3)]int
+
+func main() {
+	b := [4]int{1, 2, 3, 4}
+	println(b[(int)(2)], len(a), s, (byte)(255), k, ((uint16)(1))<<15)
+	switch x := 2; x {
+	case (int)(1):
+		println("one")
+	case (int)(2):
+		println("two")
+	}
+}

@@ -146,6 +146,17 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A program Go rejects, built: a conversion to a type in parentheses was no
+  constant**: `(byte)(255) + 1`, `-(int8)(-128)`, `(int8)(m)` of a constant
+  past an int8, `case (int8)(200):` in a switch on an int8, `case (int)(1):`
+  beside `case int(1):` and `[3]int{(int)(3): 5}` built, where Go refuses each
+  as it refuses the conversion written `byte(255)`, and the C wrapped the
+  value. The checker asked for a constant conversion only of a type's name;
+  `(T)(x)` is read as `T(x)` now, by the checker and by the emitter's folds,
+  so `var a [(int)(3)]int`, a constant index and a constant's value written
+  so are constants too, where they were refused or computed at run time. In
+  every release checked (v1.0.0-rc.5). Found by rc.6's measurement of the
+  listed gaps, the row of dom127's conversion in parentheses.
 - **A wrong answer, silent: a method a type declares itself lost to the
   method of an interface it embeds**: `t.M(b)` of a struct embedding an
   interface `I`, with `func (t *T) M` of its own, called `I`'s, on the

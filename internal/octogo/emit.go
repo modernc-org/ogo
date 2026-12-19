@@ -32033,7 +32033,7 @@ func (e *emitter) constIntValueIn(ast []int32, ctype string) (int64, bool) {
 // it, a conversion nested anywhere in the expression is reached -- which is what
 // `const one = int32(1) << 16` needs.
 func (e *emitter) convFold(kids []Node) (int64, bool) {
-	recv, suffix, ok := e.factorCall(kids)
+	recv, suffix, ok := e.factorCall(e.unparenKids(kids)) // `(int32)(1)` too (rc.6's SF-D)
 	if !ok || len(suffix) != 1 {
 		return 0, false
 	}
@@ -32395,7 +32395,10 @@ func (e *emitter) foldValToken(tok int32) (constant.Value, bool) {
 // type it takes an integral value and nothing else -- int(3.5) is refused by the
 // checker, and stands unfolded here.
 func (e *emitter) convFoldVal(kids []Node) (constant.Value, bool) {
-	recv, suffix, ok := e.factorCall(kids)
+	// `(int)(5)` is `int(5)`: the checker folds both (parenConvKids), and a
+	// constant index of the first was no constant here, `a[(int)(5)]` of a
+	// [3]int building to a panic at run time (rc.6's measurement, SF-D).
+	recv, suffix, ok := e.factorCall(e.unparenKids(kids))
 	if !ok || len(suffix) != 1 {
 		return nil, false
 	}
@@ -33070,7 +33073,7 @@ func (e *emitter) typedConstOperand(nodes []Node) string {
 	if len(kids) == 3 && kids[0].sym == 0 && e.f.ch(kids[0].tok) == LPAREN {
 		return e.typedConstOperand(kids[1:2])
 	}
-	if recv, suffix, ok := e.factorCall(kids); ok && len(suffix) == 1 {
+	if recv, suffix, ok := e.factorCall(e.unparenKids(kids)); ok && len(suffix) == 1 {
 		if ct, isConv := e.convType(recv); isConv {
 			return ct
 		}
@@ -61452,7 +61455,7 @@ func (e *emitter) emitOperandToken(tok int32) {
 // `lib.Name("ab")`, folds the same way: it was a run-time concatenation, refused as
 // an allocation, in `Name("q") + "r"`.
 func (e *emitter) constRuneStringFactor(kids []Node) (string, bool) {
-	name, suffix, ok := e.factorCall(kids)
+	name, suffix, ok := e.factorCall(e.unparenKids(kids)) // `(string)('!')` too (rc.6's SF-D)
 	if !ok {
 		return "", false
 	}
