@@ -146,6 +146,14 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A wrong answer, silent: an interface holding a literal's address, handed
+  to a method that keeps it**: `var i Reger = &Sym{...}; i.Reg()` built, the
+  package variable the method stores its receiver in pointing into a dead
+  frame; so did `x.(*Sym).Reg()` and `x.(Reger).Reg()` of an `x` holding a
+  local's or a literal's address, and `Reger(&l).Reg()`. Refused now as
+  `p.Reg()` of a pointer to the same is; main's outermost block may still. In
+  every release checked (v1.0.0-rc.5). Found by rc.6's measurement of the
+  listed gaps.
 - **A wrong answer, silent: a part of a composite literal a local pointer
   holds, kept past the frame**: `h := &H{y: Sym{...}}; h.y.Reg()` of a method
   keeping its receiver, `gsym = &h.y`, `gsym = h.y.Self()`, `a := &[1]Sym{...};

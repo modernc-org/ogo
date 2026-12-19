@@ -39357,6 +39357,7 @@ func (e *emitter) hoistAssert(operand, iface, target string, targetIsIface bool)
 			return "", "", false
 		}
 		e.locals[name] = target
+		e.assertedMarks(name, operand, target)
 		return name, target, true
 	}
 	if !e.needVTable(iface, target) {
@@ -39367,7 +39368,24 @@ func (e *emitter) hoistAssert(operand, iface, target string, targetIsIface bool)
 		"if (!("+e.assertOKC(operand, iface, target)+")) "+e.assertPanicC(operand, iface, target)+"\n",
 		target+"* "+name+" = "+e.assertValueC(operand, target)+";\n")
 	e.locals[name] = target + "*"
+	e.assertedMarks(name, operand, target+"*")
 	return name, target + "*", true
+}
+
+// assertedMarks gives the temporary an assertion of operand to ct is bound to what
+// the operand is marked to hold, and the assertion's spelling for a message: the
+// pointer an interface holds is the pointer the assertion yields, or the one the
+// other interface holds. Unmarked, `a.(*Sym).Reg()` and `a.(Reger).Reg()` of an a
+// holding a local's or a literal's address kept it past the frame, where `a.Reg()`
+// was refused (rc.6's measurement, SF-B).
+func (e *emitter) assertedMarks(tmp, operand, ct string) {
+	if m, ok := e.frameHolder[operand]; ok && m != "" {
+		e.markHolder(tmp, m)
+	}
+	if e.tmpShown == nil {
+		e.tmpShown = map[string]string{}
+	}
+	e.tmpShown[tmp] = e.displayName(operand) + ".(" + e.goTypeName(ct) + ")"
 }
 
 // assertPanicC is the statement a failed assertion of operand, of interface type
@@ -44890,8 +44908,11 @@ func (e *emitter) chainCText(base string, steps []Node) (text, ctype string, add
 				// address kept it, the rule having been asked of a variable alone.
 				// A value a CALL hands back, `asSaver(&lb).Save()`, is what frameRefOf
 				// says the call returns.
-				if callRecvChain(steps[:i]) {
-					e.checkIfaceOpaqueRecv(cur.ctype, field, e.opaqueRecvExpr(base, steps[:i]), e.callArgExprs(steps[i+1].ast))
+				// A conversion opening the chain, `Reger(&lc).Reg()`, is the value
+				// the call is made on: asked as base, the type's name, it held
+				// nothing (rc.6's measurement, SF-B).
+				if pre := slices.Concat(convHead, steps[:i]); callRecvChain(pre) {
+					e.checkIfaceOpaqueRecv(cur.ctype, field, e.opaqueRecvExpr(base, pre), e.callArgExprs(steps[i+1].ast))
 				} else {
 					e.checkIfaceRecvKept(cur.ctype, field, base, e.callArgExprs(steps[i+1].ast))
 				}
@@ -65764,6 +65785,17 @@ func (e *emitter) chainStorage(base string, steps []Node) (storage string, local
 // errors.As calls through an interface, is one): `var r R = &lm; r.Reg(&gp)` kept
 // lm's address in gp.
 func (e *emitter) checkIfaceRecvKept(iface, method, recv string, args []Node) {
+	// A composite literal's address, `var i Reger = &Sym{...}; i.Reg()`: the
+	// literal, a temporary of the frame, is what the implementation is handed,
+	// asked as a pointer a call hands back is (checkIfaceOpaqueRecv). Read for a
+	// mark naming a local alone, it kept the literal past the frame (rc.6's
+	// measurement, SF-B).
+	if lo := e.litPointee(recv); lo != "" {
+		if fr := e.holderRef(recv, lo); !e.outlivesCogs(fr) {
+			e.checkIfaceRecvRef(iface, method, fr, e.displayName(recv), "", args)
+		}
+		return
+	}
 	origin, isLocal := strings.CutPrefix(e.frameHolder[recv], "local ")
 	if !isLocal {
 		return
@@ -65798,7 +65830,14 @@ func (e *emitter) checkIfaceOpaqueRecv(iface, method string, expr []int32, args 
 	if !ok {
 		return
 	}
-	shown := e.f.exprSource(Node{sym: Expression, ast: expr})
+	e.checkIfaceRecvRef(iface, method, fr, e.f.exprSource(Node{sym: Expression, ast: expr}), fmt.Sprintf("%v: ", e.f.tok(firstIndex(expr)).Position()), args)
+}
+
+// checkIfaceRecvRef refuses a call of method through iface where an implementation
+// keeps its receiver, or stores it through an argument, and the value reaches the
+// frame storage fr names; shown is the receiver as written, pos its position and
+// ": ", or "".
+func (e *emitter) checkIfaceRecvRef(iface, method string, fr frameRef, shown, pos string, args []Node) {
 	for _, ct := range e.ifaceImplementors(iface) {
 		cname := e.methodCName(methodBaseType(ct), method)
 		if e.methodPtr[cname] && e.recvLeaks[cname]&(leakGlobal|leakCog) != 0 {
@@ -65806,8 +65845,8 @@ func (e *emitter) checkIfaceOpaqueRecv(iface, method string, expr []int32, args 
 			if e.recvLeaks[cname]&leakGlobal == 0 {
 				how = "handed to another cog"
 			}
-			e.fail("%v: cannot call %s on %s, which points into %s: its receiver is %s; %s",
-				e.f.tok(firstIndex(expr)).Position(), e.funcSourceName(cname), shown, fr.origin, how, fr.advice())
+			e.fail("%scannot call %s on %s, which points into %s: its receiver is %s; %s",
+				pos, e.funcSourceName(cname), shown, fr.origin, how, fr.advice())
 			return
 		}
 	}
