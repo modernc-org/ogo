@@ -858,6 +858,18 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   that the fixes since rc.5 are in a release, on master as the measurement's
   fixes left it: it starts no clock, the count is 0, and the next candidate
   is the one tagged after three clean rounds in a row
+- dom150 (2026-12-20), a container terminal's automated stacking cranes
+  (github.com/google/flatbuffers' Go runtime and the code flatc writes for
+  its test schemas ported with its tests, the terminal operating system's
+  job lists and the cranes' reports read in place, three cranes on cogs),
+  the first round against rc.6, on master 091770f: failed: a silent fault
+  (a slice of a row two indexes down, its row's C type asked by rendering
+  it, called its indexes up to five times; ef91606; == of arrays and
+  structs handed both operands to a helper, whose arguments C evaluates in
+  no order; b2ba0fa; a literal's element of an array type, copied in after
+  the literal, and an append's array values, run out of Go's order beside a
+  call; 31d6908), a loud fault fixed (an append of a two-dimensional array
+  value, C neither compiler builds; 13a6477) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1828,7 +1840,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   round/m0057).
   **A mutant's hang is compared up to where it hangs: the host built unbuffered
   printed Go's 190 lines before the deadlock, which the shim's buffer had lost
-  at the timeout.** (dom137, m0083). **A
+  at the timeout.** (dom137, m0083).
+  **A harness's cap is asked of the program's size: run.py gave the twin's
+  go build 120 s, and four twins of 600 KB built at once made 13 Go
+  rejections no Go made.** (dom150, tools/round/run150b.py). **A
   probe script runs bare as all.sh runs it: every argument has a default, and
   nothing it writes lands where it is run** (dom87). **A board check that stops at
   a panic reads what came before it, or the board pins none of it.** **A harness
@@ -2384,6 +2399,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   literal's values and the copies filling its arrays were two renders, the
   second from no binding, and every call was made again.** (dom136,
   pkgInitRenderFrom; found/f1-pkg-lit-array-call-twice)
+  **A question asked by rendering keeps nothing the rendering wrote: the C
+  type of a row two indexes down was asked by rendering the row, and each
+  asking bound its indexes into the statement again, an index called up to
+  five times.** (dom150, capturePrologue; found/f1-copy-index)
 - **Where a statement renders a part of itself that Go evaluates conditionally,
   later, or repeatedly, that part is rendered inside emitOwnPrologue**; **a
   statement that renders parts of itself asks where each part's hoisted statements
@@ -2434,7 +2453,13 @@ section. A new finding goes there; the rule it leaves goes here too.
   statement's prologue, and the corpus dump is what shows it.** (dom102, castC).
   **A value a binding leaves unbound still runs, and is asked where: a struct
   holding an array was bound nowhere and ran ahead of the statement, before what
-  Go runs first.** (dom112, sweeps/litorder).
+  Go runs first.** (dom112, sweeps/litorder). **A helper's arguments are
+  operands C evaluates in no order: == of arrays and structs handed both of
+  Go's operands to ogo_eq_*, and gcc ran the right one first.** (dom150,
+  leftOperandBound; found/f2-eq-order). **A value copied in after a literal
+  is run after the literal: an element of an array type, filled past the
+  literal's end, ran after every call the literal holds beside it.** (dom150,
+  bindLitValues; found/f3-array-operand-order).
 - **A STRUCT HOLDING AN ARRAY IS COPIED, NEVER ASSIGNED**: **A check asked of a
   position's C type asks first whether the position is an array: an array's ctype
   is its element's** (dom70). **A STRUCT OF MORE THAN
