@@ -7632,6 +7632,13 @@ func emitProgram(pkg *Package, w io.Writer, opts []EmitOption, rename map[string
 			// way.
 			e.includes["string.h"] = true
 			param, store = "const "+a.elem+"* v", "memcpy(s.ptr[s.len], v, sizeof(s.ptr[s.len]));"
+			if a.dims() > 1 {
+				// An array of arrays decays to a pointer to its row, which gcc
+				// refused for a pointer to the innermost element and the target's
+				// compiler warned about (dom150). Not const: C reads a const
+				// pointer to an array as one to const elements, another type.
+				param = e.sliceElemOfArray(a) + "* v"
+			}
 		}
 		fmt.Fprintf(&helperDefs, "static %s %s(%s s, %s) {\n"+
 			"\tif (s.len >= s.cap) {\n\t\togo_panic(\"append: out of capacity\");\n\t} else {\n"+
@@ -7771,6 +7778,9 @@ func emitProgram(pkg *Package, w io.Writer, opts []EmitOption, rename map[string
 		if a, isArr := e.namedArrays[el]; isArr {
 			e.includes["string.h"] = true
 			param, store = "const "+a.elem+"* v", "memcpy(s.ptr[s.len], v, sizeof(s.ptr[s.len]));"
+			if a.dims() > 1 {
+				param = e.sliceElemOfArray(a) + "* v" // see the append helper above
+			}
 		}
 		// The { slice, ok } pair is written through r: returned, it is a struct the
 		// target's compiler returns in a copy on its heap (heapReturned).
@@ -46291,6 +46301,7 @@ func (e *emitter) emitAppend(callSuffix []int32) {
 		return
 	}
 	e.appendElems[elem] = true
+	e.needAppendRow(elem)
 	values := args[1:]
 	for _, v := range values {
 		e.typeUntypedShifts(v.ast, elem) // the element's type is the value's context
@@ -46348,6 +46359,15 @@ func (e *emitter) emitAppend(callSuffix []int32) {
 		}
 		e.emitExpr(v.ast)
 		e.emit(")")
+	}
+}
+
+// needAppendRow mints, while the bodies are written, the type an append helper of
+// an array of arrays names its parameter by, a pointer to the row: minted where the
+// helpers are written, it came after the typedefs (dom150).
+func (e *emitter) needAppendRow(elem string) {
+	if a, isArr := e.namedArrays[elem]; isArr && a.dims() > 1 {
+		e.sliceElemOfArray(a)
 	}
 }
 
@@ -46692,6 +46712,7 @@ func (e *emitter) emitTryAppend(targets []assignTarget, declare []bool, callSuff
 		}
 	default:
 		e.tryappendElems[elem] = true
+		e.needAppendRow(elem)
 	}
 	slice := e.captureC(func() { e.emitExpr(args[0].ast) })
 	value := e.captureC(func() { e.emitExpr(args[1].ast) })

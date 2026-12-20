@@ -54,6 +54,29 @@ const hangsFor = 3 * time.Second
 
 var emitRunCases = []emitRunCase{
 	{
+		// An append of a two-dimensional array value to a slice of them: the
+		// helper's parameter was a pointer to the innermost element, which gcc
+		// refused and the target's compiler warned about (dom150's L1;
+		// found/l1-append-2d-array).
+		name: "an append of a two-dimensional array value",
+		src: `var (
+	l4 [3][2][4]byte
+	gs = make([][2][4]byte, 0, 8)
+)
+
+func main() {
+	l4[1][1][2] = 7
+	gs = append(gs, l4[1])
+	var g [2][4]byte
+	g[0][1] = 3
+	gs = append(gs, g, l4[2])
+	println(len(gs), gs[0][1][2], gs[1][0][1])
+}
+`,
+		want: `3 7 3
+`,
+	},
+	{
 		// == and != of arrays and structs reached through indexes that call:
 		// both operands were the equality helper's arguments, whose order C
 		// leaves open, and a literal on the right was bound ahead of the left

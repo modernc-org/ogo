@@ -20,6 +20,11 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **Refused, loud: an append of a two-dimensional array value**: `gs =
+  append(gs, l4[1])` of a `[][2][4]byte` wrote a helper taking a pointer to
+  a byte, which gcc refused and the target's compiler warned about, so `ogo
+  build` wrote no binary; the ok form too. It builds now. In every release
+  checked (v1.0.0-rc.6). Found by dom150.
 - **A wrong answer, silent: `==` and `!=` of arrays and structs ran the
   right operand's calls first**: `grid[f()][g()] == grid[h()][k()]`, of two
   arrays, of two structs or of a struct holding an array, wrote both operands
