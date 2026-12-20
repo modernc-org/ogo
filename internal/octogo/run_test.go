@@ -54,6 +54,75 @@ const hangsFor = 3 * time.Second
 
 var emitRunCases = []emitRunCase{
 	{
+		// A slice of an array's row reached through two index levels or more,
+		// its indexes calling: the type the emitter asked of the row rendered it,
+		// and what the rendering bound went into the statement at each asking,
+		// each outer index called two to five times; and a bound that calls ran
+		// before the row's last index (dom150's F1; found/f1-copy-index).
+		name: "a slice of an array's row two levels down, its indexes calling",
+		src: `var calls int
+
+func idx(k int) int {
+	calls = calls*10 + k
+	return k
+}
+
+type box struct {
+	ids [3][3][4]byte
+}
+
+var (
+	g  box
+	l3 [3][3][4]byte
+)
+
+func show(tag string) {
+	println(tag, calls)
+	calls = 0
+}
+
+func sum(b []byte) int {
+	n := 0
+	for _, c := range b {
+		n += int(c)
+	}
+	return n
+}
+
+func run() {
+	p := &g
+	src := []byte{7, 8}
+	copy(p.ids[idx(1)][idx(2)][:], src)
+	show("copy into a row")
+	copy(l3[idx(2)][idx(1)][:], p.ids[idx(1)][idx(2)][:])
+	show("copy a row into a row")
+	s := p.ids[idx(1)][idx(2)][:]
+	show("a row bound")
+	n := sum(l3[idx(2)][idx(1)][:]) + len(l3[idx(1)][idx(1)][:])
+	show("a row handed on, its len")
+	for _, c := range p.ids[idx(1)][idx(2)][:] {
+		n += int(c)
+	}
+	show("a row ranged")
+	n += sum(l3[idx(2)][idx(1)][idx(1):])
+	show("a row from a calling bound")
+	println(n, s[0], s[1], l3[2][1][1])
+}
+
+func main() {
+	run()
+}
+`,
+		want: `copy into a row 12
+copy a row into a row 2112
+a row bound 12
+a row handed on, its len 2111
+a row ranged 12
+a row from a calling bound 211
+42 7 8 8
+`,
+	},
+	{
 		// A name a selector reaches two ways, resolved as Go resolves it: one
 		// breadth-first search over fields, declared methods and an embedded
 		// interface's methods, the shallowest winning. Each kind was searched

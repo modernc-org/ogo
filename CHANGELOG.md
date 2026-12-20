@@ -16,6 +16,21 @@ same area is a new entry under **Unreleased**, not an edit to the old one. Amend
 shipped section tells a reader on that version that they have behaviour they do not.
 `git show vX.Y.Z:CHANGELOG.md` is the check.
 
+## Unreleased
+
+### Fixed
+
+- **A wrong answer, silent: a slice of an array's row two index levels down
+  or more called its indexes several times**: `copy(p.ids[f()][g()][:], src)`
+  of a field `[3][3][4]byte` called `f` four times, and so did a row's slice
+  copied from, bound, handed on, asked its length or ranged; and in
+  `l3[i][j][k():]` the bound's call ran before the row's last index. The type
+  the emitter asked of such a row rendered the row, and what the rendering
+  bound to keep Go's order went into the statement at each asking. Each
+  index is called once now, in Go's order. A row one level down,
+  `p2[i][:]`, and an element read or stored were right. In every release
+  checked (v1.0.0-rc.6). Found by dom150, a crane's copy of a container's
+  number into its slot.
 ## v1.0.0-rc.6
 
 The sixth release candidate for v1.0, tagged out of order as rc.5 was: not

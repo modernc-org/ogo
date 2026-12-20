@@ -35672,6 +35672,15 @@ func (e *emitter) sliceableChainRow(base string, steps []Node) (src sliceSource,
 	}
 	elem := e.accessSliceElem(cur)
 	e.needSlice(elem)
+	// A bound that calls runs after the row in Go, `m[i][f()][g():]`, and the
+	// prefix is rendered without the slice step, so its last index is written
+	// where it stands: the row is bound first, as indexOnceC binds an index a
+	// later step's effect follows, or C evaluated the bound before the index
+	// (dom150).
+	if !e.declInit && e.deferReplay < 0 && unsequencedEffect(e, steps[len(steps)-1:]) && unsequencedEffect(e, prefix) {
+		row := text
+		text = e.hoist(elem+"*", func() { e.emit(row) })
+	}
 	// The row decays to a pointer to its first element, and its outermost extent is
 	// both the length and the capacity: an array's storage is exactly its extent.
 	return sliceSource{sliceCName(elem), text, cur.dims[0], cur.dims[0]}, low, high, max, true
@@ -58426,7 +58435,14 @@ func (e *emitter) inferNode(n Node) (string, bool) {
 			if base, steps, ok := e.factorAccessChain(kids); ok {
 				// Fall through to the fixed shapes when the walker cannot type the
 				// chain, rather than short-circuiting: a slice expression is theirs.
-				if src, _, _, _, ok := e.sliceableChainRow(base, steps); ok {
+				// The row's text is rendered to answer, and what the rendering
+				// binds -- an index that calls, `m[f()][g()][:]` -- is captured:
+				// it went into the prologue at each asking, the call made as
+				// many times as the type was asked (dom150).
+				var src sliceSource
+				ok := false
+				e.capturePrologue(func() { src, _, _, _, ok = e.sliceableChainRow(base, steps) })
+				if ok {
 					return src.cname, true // `m[0][:]` -- a slice over a row
 				}
 				if cur, ok := e.accessChainType(base, steps); ok && len(cur.dims) == 0 {
