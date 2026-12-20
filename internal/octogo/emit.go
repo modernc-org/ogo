@@ -27095,17 +27095,18 @@ func (e *emitter) litFixupCopies(dst string, fixups []litFixup) ([]string, bool)
 			out = append(out, stmt)
 			continue
 		}
+		// Bound ahead of the statement for its place in the evaluation order
+		// (bindLitValues), a call's result or an array value's address: the element
+		// is filled from the temporary.
+		if name, bound := e.hoistedArrayCalls[Node{sym: Expression, ast: f.src}.Pos()]; bound {
+			e.includes["string.h"] = true
+			out = append(out, "memcpy("+at+", "+name+", sizeof("+at+"));")
+			continue
+		}
 		// `[]Row{mk()}`: the callee fills storage the caller owns, and the element IS
 		// that storage, so the call writes through it directly -- no copy, which is
 		// what the out-parameter ABI is for.
 		if cname, _, isCall := e.arrayResultCall(f.src); isCall {
-			// Bound ahead of the statement for its place in the evaluation order
-			// (bindLitValues): the element is filled from the temporary.
-			if name, bound := e.hoistedArrayCalls[Node{sym: Expression, ast: f.src}.Pos()]; bound {
-				e.includes["string.h"] = true
-				out = append(out, "memcpy("+at+", "+name+", sizeof("+at+"));")
-				continue
-			}
 			stmt := strings.TrimSuffix(e.captureC(func() { e.emitArrayResultCall(at, cname, f.src) }), "\n")
 			if stmt == "" {
 				return nil, false // emitArrayResultCall has said why
@@ -29588,6 +29589,12 @@ func (e *emitter) bindLitValues(lit Node) (release func()) {
 		last := cands[len(cands)-1]
 		_, _, filledAfter := e.arrayResultCall(last.ast)
 		if !filledAfter {
+			// An array value copied in after the literal too: `P{g[f()][h()], k()}`
+			// ran k first (dom150).
+			_, filledAfter = e.arrayShapeOf(last.ast)
+			filledAfter = filledAfter && !e.isWholeCompositeLit(last)
+		}
+		if !filledAfter {
 			e.capturePrologue(func() {
 				ct, ok := e.inferNode(last)
 				filledAfter = ok && e.isStruct(ct) && e.hasArrayField(ct)
@@ -29611,11 +29618,18 @@ func (e *emitter) bindLitValues(lit Node) (release func()) {
 	cts := make([]string, len(cands))
 	arrayCall := make([]bool, len(cands))
 	holdsArr := make([]bool, len(cands))
+	arrayRow := make([]bool, len(cands))
+	rowDim := make([]arrDim, len(cands))
 	bindable := true
 	e.capturePrologue(func() {
 		for i, v := range cands {
 			if _, _, isCall := e.arrayResultCall(v.ast); isCall {
 				arrayCall[i] = true
+				continue
+			}
+			// An array literal is written where it stands, in the literal's braces.
+			if a, ok := e.arrayShapeOf(v.ast); ok && !e.isWholeCompositeLit(v) {
+				rowDim[i], arrayRow[i] = a, true
 				continue
 			}
 			ct, ok := e.inferNode(v)
@@ -29654,6 +29668,26 @@ func (e *emitter) bindLitValues(lit Node) (release func()) {
 			if _, ok := e.hoistArrayCallArg(Node{sym: Expression, ast: v.ast}); !ok {
 				break // a position that cannot bind one: the rest keep their order
 			}
+			continue
+		}
+		if arrayRow[i] {
+			// An ARRAY value an index or a conversion reaches by a call is copied
+			// into its element after the literal is built (recordLitFixup), and so
+			// ran after every value written after it: `P{g[f()][h()], k()}` called
+			// k first (dom150). Bound here in its turn, as the address of its first
+			// element -- the copy reads it, and Go's order leaves the read of the
+			// value itself open -- the copy reads the temporary back
+			// (litFixupCopies).
+			// Its type named only where it is bound: the typedef of a row is minted.
+			name := e.hoist(e.sliceElemOfArray(rowDim[i])+"*", func() {
+				if text, ok := e.arraySourceC(v.ast); ok {
+					e.emit(text)
+				}
+			})
+			if e.hoistedArrayCalls == nil {
+				e.hoistedArrayCalls = map[int32]string{}
+			}
+			e.hoistedArrayCalls[Node{sym: Expression, ast: v.ast}.Pos()] = name
 			continue
 		}
 		if holdsArr[i] {
@@ -46314,7 +46348,8 @@ func (e *emitter) emitAppend(callSuffix []int32) {
 	// it does something too, Go evaluating it first.
 	arrayCalls := slices.ContainsFunc(values, func(v Node) bool { _, _, ok := e.arrayResultCall(v.ast); return ok })
 	head := e.captureC(func() { e.emitExpr(args[0].ast) })
-	if arrayCalls && e.exprHasEffect(args[0].ast) {
+	bound := e.bindArrayAppendValues(elem, args, &head)
+	if arrayCalls && bound == nil && e.exprHasEffect(args[0].ast) {
 		text := head
 		head = e.hoist(sliceCName(elem), func() { e.emit(text) })
 	}
@@ -46322,8 +46357,12 @@ func (e *emitter) emitAppend(callSuffix []int32) {
 		e.emit(appendCName(elem) + "(")
 	}
 	e.emit(head)
-	for _, v := range values {
+	for i, v := range values {
 		e.emit(", ")
+		if name, ok := bound[i]; ok {
+			e.emit(name + ")")
+			continue
+		}
 		if tmp, ok := e.arrayCallTemp(v.ast); ok {
 			e.emit(tmp + ")")
 			continue
@@ -46360,6 +46399,55 @@ func (e *emitter) emitAppend(callSuffix []int32) {
 		e.emitExpr(v.ast)
 		e.emit(")")
 	}
+}
+
+// bindArrayAppendValues binds, in Go's order, what an append of ARRAY elements
+// evaluates that does something, where two or more parts do: the slice, whose
+// rendered text head holds and is replaced by its temporary's name, then each
+// value, a call's result into its temporary and any other value as its first
+// element's address -- the helper copies the element from it, and Go's order
+// leaves the read of the value itself open. It answers the names by the values'
+// indexes, nil where nothing was bound. bindEffectOperands binds no array, and
+// the values stood in the nested helpers' arguments, in C's order, a call
+// returning one ahead of the statement: `append(rs, g[f()], g[h()])` ran h first
+// (dom150).
+func (e *emitter) bindArrayAppendValues(elem string, args []Node, head *string) map[int]string {
+	if _, isArr := e.namedArrays[elem]; !isArr || e.declInit || e.deferReplay >= 0 {
+		return nil
+	}
+	effects := 0
+	for _, a := range args {
+		if len(a.ast) != 0 && e.exprHasEffect(a.ast) {
+			effects++
+		}
+	}
+	if effects < 2 {
+		return nil
+	}
+	if e.exprHasEffect(args[0].ast) {
+		text := *head
+		*head = e.hoist(sliceCName(elem), func() { e.emit(text) })
+	}
+	bound := map[int]string{}
+	for i, v := range args[1:] {
+		if len(v.ast) == 0 || !e.exprHasEffect(v.ast) {
+			continue
+		}
+		if tmp, ok := e.arrayCallTemp(v.ast); ok {
+			bound[i] = tmp
+			continue
+		}
+		a, ok := e.arrayShapeOf(v.ast)
+		if !ok {
+			continue
+		}
+		text, ok := e.arraySourceC(v.ast)
+		if !ok {
+			continue
+		}
+		bound[i] = e.hoist(e.sliceElemOfArray(a)+"*", func() { e.emit(text) })
+	}
+	return bound
 }
 
 // needAppendRow mints, while the bodies are written, the type an append helper of

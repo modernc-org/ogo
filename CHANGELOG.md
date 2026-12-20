@@ -20,6 +20,14 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A wrong answer, silent: an array value an index reaches by a call ran
+  after a call beside it**: `pair{r: l3[f()][g()], n: h()}` called `h`
+  first, keyed or positional, nested or in an array literal, the array being
+  copied into its element after the literal is built; and `append(s,
+  l2[f()], l2[g()])`, or `append(s, l2[f()], mk(), ...)` of a call returning
+  an array, ran the values in C's order or the call first. Each is evaluated
+  in Go's order now. A call's arguments were right. In every release checked
+  (v1.0.0-rc.6). Found by dom150, sweeping its F1's row.
 - **Refused, loud: an append of a two-dimensional array value**: `gs =
   append(gs, l4[1])` of a `[][2][4]byte` wrote a helper taking a pointer to
   a byte, which gcc refused and the target's compiler warned about, so `ogo

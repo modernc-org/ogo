@@ -54,6 +54,72 @@ const hangsFor = 3 * time.Second
 
 var emitRunCases = []emitRunCase{
 	{
+		// An array value reached through indexes that call, beside a value that
+		// calls: a literal's array element is copied in after the literal, so
+		// the indexes ran after every value written after them, and an
+		// append's array values stood in the nested helpers' arguments, C's
+		// order (dom150's F3; found/f3-array-operand-order).
+		name: "an array value through calling indexes beside a call",
+		src: `var calls int
+
+func idx(k int) int {
+	calls = calls*10 + k
+	return k
+}
+
+func mk(k int) [4]byte {
+	idx(k)
+	return [4]byte{byte(k), 0, 0, 0}
+}
+
+type pair struct {
+	n int
+	r [4]byte
+}
+
+type outer struct {
+	p pair
+	m int
+}
+
+var (
+	l2   [3][4]byte
+	l3   [3][3][4]byte
+	back = make([][4]byte, 0, 8)
+)
+
+func show(tag string) {
+	println(tag, calls)
+	calls = 0
+}
+
+func run() {
+	p := pair{r: l3[idx(2)][idx(1)], n: idx(3)}
+	show("pair{r: l3[i][j], n: k}")
+	o := outer{pair{idx(1), l2[idx(2)]}, idx(3)}
+	show("outer{pair{f(), l2[i]}, g()}")
+	q := [3][4]byte{2: l2[idx(2)], 0: l2[idx(1)], 1: mk(3)}
+	show("[3][4]byte{2: l2[i], 0: l2[j], 1: mk()}")
+	s := append(back, l2[idx(2)], l2[idx(1)])
+	show("append(s, l2[i], l2[j])")
+	s = append(s, l2[idx(1)], mk(2), l3[idx(3)%3][idx(4)%3])
+	show("append(s, l2[i], mk(), l3[j][k])")
+	println(p.n, o.m, q[1][0], len(s))
+}
+
+func main() {
+	run()
+}
+`,
+		want: `pair{r: l3[i][j], n: k} 213
+outer{pair{f(), l2[i]}, g()} 123
+[3][4]byte{2: l2[i], 0: l2[j], 1: mk()} 213
+append(s, l2[i], l2[j]) 21
+append(s, l2[i], mk(), l3[j][k]) 1234
+3 3 3 5
+`,
+	},
+	{
 		// An append of a two-dimensional array value to a slice of them: the
 		// helper's parameter was a pointer to the innermost element, which gcc
 		// refused and the target's compiler warned about (dom150's L1;
