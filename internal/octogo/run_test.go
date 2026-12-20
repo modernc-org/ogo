@@ -54,6 +54,62 @@ const hangsFor = 3 * time.Second
 
 var emitRunCases = []emitRunCase{
 	{
+		// == and != of arrays and structs reached through indexes that call:
+		// both operands were the equality helper's arguments, whose order C
+		// leaves open, and a literal on the right was bound ahead of the left
+		// (dom150's F2; found/f2-eq-order).
+		name: "== of arrays and structs reached through indexes that call",
+		src: `var calls int
+
+func idx(k int) int {
+	calls = calls*10 + k
+	return k
+}
+
+type pt struct {
+	x, y int
+}
+
+type rec struct {
+	tag [2]byte
+	n   int
+}
+
+var (
+	grid [3][3][2]byte
+	pts  [3]pt
+	recs [3]rec
+)
+
+func show(tag string, b bool) {
+	println(tag, calls, b)
+	calls = 0
+}
+
+func run() {
+	pts[1] = pt{1, 2}
+	grid[2][1] = [2]byte{1, 2}
+	show("arrays ==", grid[idx(2)][idx(1)] == grid[idx(1)][idx(2)])
+	show("arrays !=", grid[idx(2)][idx(1)] != grid[idx(1)][idx(2)])
+	show("structs ==", pts[idx(1)] == pts[idx(2)])
+	show("structs holding an array ==", recs[idx(1)] == recs[idx(2)])
+	show("an array == a literal", grid[idx(2)][idx(1)] == [2]byte{byte(idx(1)), byte(idx(2))})
+	show("a struct == a literal", pts[idx(1)] == pt{idx(1), idx(2)})
+}
+
+func main() {
+	run()
+}
+`,
+		want: `arrays == 2112 false
+arrays != 2112 true
+structs == 12 false
+structs holding an array == 12 true
+an array == a literal 2112 true
+a struct == a literal 112 true
+`,
+	},
+	{
 		// A slice of an array's row reached through two index levels or more,
 		// its indexes calling: the type the emitter asked of the row rendered it,
 		// and what the rendering bound went into the statement at each asking,

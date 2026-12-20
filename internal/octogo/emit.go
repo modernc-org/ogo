@@ -59375,18 +59375,35 @@ func (e *emitter) emitStructCompareTriple(l, r Node, op, ctype string) {
 	if op == "!=" {
 		e.emit("!")
 	}
-	e.emit(structEqName(ctype) + "(")
 	if e.structEqByPtr(ctype) {
-		e.emitStructAddr(l, ctype)
-		e.emit(", ")
+		left := e.leftOperandBound(l, r, func() string { return ctype + "*" }, func() { e.emitStructAddr(l, ctype) })
+		e.emit(structEqName(ctype) + "(" + left + ", ")
 		e.emitStructAddr(r, ctype)
 		e.emit(")")
 		return
 	}
-	e.emitStructOperand(l)
-	e.emit(", ")
+	left := e.leftOperandBound(l, r, func() string { return ctype }, func() { e.emitStructOperand(l) })
+	e.emit(structEqName(ctype) + "(" + left + ", ")
 	e.emitStructOperand(r)
 	e.emit(")")
+}
+
+// leftOperandBound renders a comparison's left operand for a helper call that
+// takes both, and where the right one does something, binds what the left
+// rendered to a temporary of the C type ctype names first (asked only then: an
+// array's row type is minted): the helper's two arguments are in no
+// order to C, and an index that calls, or a literal's element, of the right
+// operand ran before the left's, `grid[f()][g()] == grid[h()][k()]` (dom150).
+func (e *emitter) leftOperandBound(l, r Node, ctype func() string, render func()) string {
+	text := e.captureC(render)
+	if e.declInit || e.deferReplay >= 0 || !e.unboundEffect(l.ast) || !e.unboundEffect(r.ast) {
+		return text
+	}
+	// A call's result is its temporary already, bound ahead of the statement.
+	if t := strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(text, "&"), "("), ")"); strings.HasPrefix(t, "_ogo_t") && isCIdent(t) {
+		return text
+	}
+	return e.hoist(ctype(), func() { e.emit(text) })
 }
 
 // structEqByPtr reports a struct type whose equality helper takes its operands by
@@ -62042,9 +62059,8 @@ func (e *emitter) emitArrayCompareTriple(l, r Node, op string, a arrDim) {
 	if op == "!=" {
 		e.emit("!")
 	}
-	e.emit(arrayEqName(a) + "(")
-	e.emitArrayOperand(l)
-	e.emit(", ")
+	left := e.leftOperandBound(l, r, func() string { return e.sliceElemOfArray(a) + "*" }, func() { e.emitArrayOperand(l) })
+	e.emit(arrayEqName(a) + "(" + left + ", ")
 	e.emitArrayOperand(r)
 	e.emit(")")
 }

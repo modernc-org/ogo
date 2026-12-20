@@ -20,6 +20,15 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A wrong answer, silent: `==` and `!=` of arrays and structs ran the
+  right operand's calls first**: `grid[f()][g()] == grid[h()][k()]`, of two
+  arrays, of two structs or of a struct holding an array, wrote both operands
+  as the arguments of the equality helper, whose order C leaves open, and the
+  host's compiler evaluated them right to left; a literal on the right,
+  `rows[f()] == [2]byte{byte(g()), 0}`, was bound ahead of the statement and
+  ran first on the board as well. The left operand is bound first now where
+  both do something. Strings, numbers and interfaces were right. In every
+  release checked (v1.0.0-rc.6). Found by dom150, sweeping its F1's row.
 - **A wrong answer, silent: a slice of an array's row two index levels down
   or more called its indexes several times**: `copy(p.ids[f()][g()][:], src)`
   of a field `[3][3][4]byte` called `f` four times, and so did a row's slice
