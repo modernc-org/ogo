@@ -854,6 +854,10 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   gates found SF-E's first form refusing dom120's `unsafeBytes` and
   sweeps/lit-heads' literal of package storage, both fixed before the
   commits -- 0
+- **v1.0.0-rc.6** (2026-12-20), tagged out of order on the user's call, so
+  that the fixes since rc.5 are in a release, on master as the measurement's
+  fixes left it: it starts no clock, the count is 0, and the next candidate
+  is the one tagged after three clean rounds in a row
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its

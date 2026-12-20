@@ -57,7 +57,7 @@ func main() {
 ## **Installation**
 
 ```sh
-go install modernc.org/ogo@v1.0.0-rc.5
+go install modernc.org/ogo@v1.0.0-rc.6
 ```
 
 That is the latest release candidate. `@latest` would install v0.59.0, the last
