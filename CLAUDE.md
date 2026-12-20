@@ -837,6 +837,23 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   embedded interface taken as a method value, deferred, called on a
   field's chain or a call's result, or as a method expression, refused,
   two with no position) -- 0
+- the listed gaps measured again for rc.6's notes (2026-12-19/20), against
+  master on dom149's records, b05281d, on the user's call to tag rc.6 out of
+  order: failed: eight silent faults (a part of a literal a local pointer
+  holds, and a literal's address a field or an element holds, handed on or
+  kept by a method, SF-A and SF-G; d0d9475; an interface holding a literal's
+  address handed to a method keeping it, SF-B; 42d9d0f; a chain of methods
+  handing back their receiver on a literal's or a local's address, SF-C;
+  1c300bc; a value read through a star over a chain or a call, `(*o.in).ex`
+  and `*second(&x)`, SF-E; 7831578; and three programs Go rejects built: a
+  conversion to a type in parentheses no constant, SF-D; 4933ee8; a typed
+  float constant's step past its type, SF-F; 1c22f48; an element of an array
+  a call hands back typed by its kind, SF-H; 6f05915), one loud fault listed
+  (a defined struct's value where a struct written out with its fields
+  stands, beside a second type over them, C no compiler builds, L1); the
+  gates found SF-E's first form refusing dom120's `unsafeBytes` and
+  sweeps/lit-heads' literal of package storage, both fixed before the
+  commits -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1757,7 +1774,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   rows unasked, and asked where it keeps a view, a literal's kept a local
   array's past the frame in every release.** **A split of a change into commits
   is built commit by commit: two alignments of one diff put a row's closing
-  brace in two parts.** (dom125, F5 and the split).
+  brace in two parts.** (dom125, F5 and the split). **A split of one diff into
+  commits places each hunk where the base has it: git apply looks for a hunk
+  from its new start, and a subset's new starts are not the whole diff's.**
+  (rc.6's measurement, gaps6/fix/tools/split.py).
   **A false refusal is asked of the last release before it is called old: P3 was
   refused by master and built by rc.5, a regression of the fix of the silent
   fault beside it, and its row by rc.5's compiler showed both.** (dom135,
@@ -2195,6 +2215,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   reference rules that a conversion is its operand, and sliceElemOrigin, the
   walk of what a slice's elements reach, took a conversion's whole answer for
   its elements', refusing what rc.5 built.** (dom135, sweeps/range-conv-elem)
+  **A new reader of a shape asks what the readers before it answer:
+  methodOnHeadRef read a literal's address by the holder rule where litHeadRef
+  reads its elements, and six rows rc.5 built right were refused.** (rc.6's
+  measurement, sweeps/lit-heads)
 - **KNOWN MEANS MUST**: a rule that PERMITS on what it knows needs what is true on
   every path, one that refuses may believe a mark. **"Nothing here can name it" is an
   answer for a refusal, never for a permission**. **A permission read off a
@@ -2228,7 +2252,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   goes through**. **A STAR IS GO'S SHORTHAND OVER ONE POINTER**: **a reader that
   drops a dereference asks whether Go's shorthand drops it: one star over a pointer
   to a struct or an array is the shorthand, and any other is what the call is made
-  on**. **A VIEW IS AN ADDRESS**: **a slice of an array is the address of its first
+  on**. **A rule reading through a star asks what the operand reaches, as a
+  pointer's binding is read: `*(*[]byte)(unsafe.Pointer(&a))` is a's value, and
+  read as a pointer into a, dom120's unsafeBytes was refused.** (rc.6's
+  measurement, SF-E's first form). **A VIEW IS AN ADDRESS**: **a slice of an array is the address of its first
   element: every rule asking where an address points asks it of the view**; **A
   VIEW THROUGH A POINTER IS OF WHAT IT POINTS AT**: **A view's storage is asked of
   what is sliced: a slice of a pointer to an array views what the pointer reaches,
