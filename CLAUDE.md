@@ -870,6 +870,17 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   the literal, and an append's array values, run out of Go's order beside a
   call; 31d6908), a loud fault fixed (an append of a two-dimensional array
   value, C neither compiler builds; 13a6477) -- 0
+- dom151 (2026-12-20/21), a city bus's mobile video recorder
+  (github.com/bluenviron/mediacommon/v2's bits and codecs -- H.264, H.265,
+  AV1, VP8, VP9, MPEG-4 and MPEG-1 audio, MPEG-4 video, AC-3, E-AC-3,
+  Opus, G.711, JPEG and FLAC -- ported with their tests, two cameras and
+  a cabin unit on cogs, main keeping the pre-event buffer an incident
+  saves), the second round against rc.6's line, on master 43abdfa: clean,
+  two false refusals listed (a parameter's contents stored through
+  another pointer parameter, or through the receiver one call down, the
+  summaries' price of 2026-09; a local holding a literal's address stored
+  into an outer variable from an inner block), two listed rows met again
+  (dom126's; dom114's) -- 1
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1745,7 +1756,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   of the Hub RAM as well as of the cog's registers: the C marked for inlining
   was 533,832 bytes, past the 524,288, every compile round compiled twice
   more, and the build took 375 s where 103 s once it fitted.** (dom142, its
-  first compile). **A domain program's twin is
+  first compile). **A build slower than its --no-inline build is asked
+  which function's inlined copy outgrows the cog: the build names none,
+  and a trace of compileMarked named the cell's own cellCabinTU, 157
+  registers with its calls inlined, 228 s a build where 90 s once it was
+  split.** (dom151, the cell). **A domain program's twin is
   run as run.py runs it, at GOMAXPROCS=1, before the mutants are drawn: a race
   of the program's own shows there first** (dom107). **A domain program's twin
   is run under Go's race detector before the mutants are drawn: a race no
