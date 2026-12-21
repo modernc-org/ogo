@@ -881,6 +881,15 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   summaries' price of 2026-09; a local holding a literal's address stored
   into an outer variable from an inner block), two listed rows met again
   (dom126's; dom114's) -- 1
+- dom152 (2026-12-21), a dam's spillway gate controller (Go 1.27.4's
+  crypto/internal/fips140/mldsa and crypto/mldsa ported with their tests,
+  each command signed by ML-DSA-44, the link and the plant on cogs), the
+  third round against rc.6's line, on master c182c18: clean, one loud
+  fault fixed (a struct of more than four longs passed by value and named
+  like a member the function selects, Go's own newPublicKey, C the
+  target's compiler refuses; 19d2c92), a harness hole fixed (two hangs
+  compared as the word TIMEOUT and never loaded, 65 here and 21 of five
+  rounds before) -- 2
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1794,6 +1803,9 @@ section. A new finding goes there; the rule it leaves goes here too.
   after the fix as well as before it: the rows the fix leaves are the next
   find.** **A sweep's control that does not build is no control: a variable
   -Werror refuses as unused hid six of F2's silent rows as GCC FAIL.** **A
+  run case written for a regression is built by the commit that had it:
+  the amend's array was a [3]int, 12 bytes, under the size the first fix
+  asked, and passed by it.** (dom152's gates). **A
   pass over every program the probes left behind asks what the corpus does
   not: a domain program's parts are a package of several files, and the
   checker read one file's declaration by another's tokens.** (dom124). **A
@@ -1855,7 +1867,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   round/m0057).
   **A mutant's hang is compared up to where it hangs: the host built unbuffered
   printed Go's 190 lines before the deadlock, which the shim's buffer had lost
-  at the timeout.** (dom137, m0083).
+  at the timeout.** (dom137, m0083). **A verdict a harness gives two
+  timeouts is asked what it compared: run.py kept the word TIMEOUT of each
+  side, two hangs matched whatever either printed, and the board skipped
+  them; 65 of dom152's, and 21 of five rounds before it, were compared by
+  nothing.** (dom152, mutate/run.py).
   **A harness's cap is asked of the program's size: run.py gave the twin's
   go build 120 s, and four twins of 600 KB built at once made 13 Go
   rejections no Go made.** (dom150, tools/round/run150b.py). **A
@@ -2642,7 +2658,14 @@ section. A new finding goes there; the rule it leaves goes here too.
   what the backend keeps whole asks the widths on both sides of a long: a
   member narrower than one was asked, and time.Time's uint64 and int64,
   wider, were not.** (dom131, memberShadowParam;
-  found/f1-param-64bit-member/sweep). **A dropped
+  found/f1-param-64bit-member/sweep). **A gate asking what the backend
+  keeps whole asks the struct's size as well as its members: eight ints
+  were longs alone, and past 16 bytes the backend received them under the
+  member's name.** (dom152, memberShadowParam; found/l1-param-member).
+  **A gate widened for one kind is asked of the kinds it does not mean:
+  the size asked of a struct was asked of an array value too, which
+  crosses as a pointer, and `T t = _ogo_t;` was C gcc refuses and the
+  target's compiler only warns about.** (dom152's gates). **A dropped
   load leaves a mark in the listing: a register a function reads and no instruction
   of it writes** (build/probes/tools/unwritten.py).
 - **A workaround written from a symptom covers the symptom: the backend's source is
