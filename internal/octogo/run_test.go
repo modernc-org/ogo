@@ -29501,6 +29501,109 @@ func main() {
 		want: "1 42 9 42\n43 3 40\n",
 	},
 	{
+		// The same of a struct of longs alone past the four the target's compiler
+		// splits over registers, which it keeps whole too: ML-DSA's parameters,
+		// eight ints, as `func set(k *key, p params) { k.p = p }`, five ints with
+		// a member of the parameter's name, a value receiver, five float32s and
+		// five pointers (dom152). And an array, which crosses as a pointer and
+		// is no struct: a value receiver and a parameter of a defined array
+		// past 16 bytes named like a member, which the size's question first
+		// took for one (dom152's gates, dom109's `func (t Triangle)
+		// Centroid()`).
+		name: "a struct of more than four longs passed by value, named like a member",
+		src: `type params struct {
+	k, l, m, n, o, p, q, r int
+}
+
+type key struct {
+	raw [4]byte
+	p   params
+}
+
+func set(k *key, p params) {
+	k.p = p
+}
+
+type five struct {
+	k, l, m, n int
+	p          int
+}
+
+type holder5 struct {
+	n int
+	p five
+}
+
+func get(p five) int {
+	return p.p + p.k
+}
+
+func (p five) store(h *holder5) {
+	h.p = p
+}
+
+type vec struct {
+	x, y, z, w, t float32
+}
+
+type body struct {
+	id int
+	v  vec
+}
+
+func move(b *body, v vec) {
+	b.v = v
+}
+
+type refs struct {
+	a, b, c, d, e *int
+}
+
+type rholder struct {
+	n    int
+	refs refs
+}
+
+func keep(h *rholder, refs refs) {
+	h.refs = refs
+}
+
+type tri [5]int
+
+func (p tri) bump() int {
+	p[0] += 100
+	return p[0] + p[2]
+}
+
+func first(p tri) int {
+	p[1] = 0
+	return p[0] + p[1]
+}
+
+var x1, x5 = 7, 9
+
+func main() {
+	var k key
+	set(&k, params{1, 2, 3, 4, 5, 6, 7, 8})
+	println(k.p.k, k.p.p, k.p.r)
+	f := five{10, 2, 3, 4, 50}
+	println(get(f))
+	var h5 holder5
+	f.store(&h5)
+	println(h5.p.k, h5.p.p)
+	var b body
+	move(&b, vec{1.5, 2, 3, 4, 5.25})
+	println(b.v.x == 1.5, b.v.t == 5.25)
+	var h rholder
+	keep(&h, refs{&x1, nil, nil, nil, &x5})
+	println(*h.refs.a, *h.refs.e, h.refs.b == nil)
+	t := tri{1, 2, 3, 4, 5}
+	println(t.bump(), first(t), t[0], t[1])
+}
+`,
+		want: "1 6 8\n60\n10 50\ntrue true\n7 9 true\n104 1 1 2\n",
+	},
+	{
 		// A multiple assignment binds each value to a temporary of its target's
 		// type where the value is a constant; a float64 is cF64, and until
 		// dom132 it was asked as "double": `a, b = 0, 1` of float64s bound

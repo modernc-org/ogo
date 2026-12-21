@@ -24737,15 +24737,25 @@ func paramArgName(name string) string { return paramArgPrefix + userIdent(name) 
 // dir) create(..., it *dirIter)` of a `dir{fs *FS; first uint16}`, and `set->dtstart
 // = x` in a `func (set *Set) DTStart(dtstart time.Time)` of a time.Time{wall
 // uint64; ext int64; loc *Location}, which the gate had not asked of a member wider
-// than a long (dom131). So such a parameter is received under another name wherever
-// its name is one a member may have, the program's structs' or the runtime's
-// (memberNameUsed).
+// than a long (dom131). And so is a struct of longs alone past the four the backend
+// splits over registers: `k->p = p` in a `func set(k *key, p params)` of a
+// params{k, l, ... int} of eight ints, ML-DSA's parameters (dom152). So such a
+// parameter is received under another name wherever its name is one a member may
+// have, the program's structs' or the runtime's (memberNameUsed).
 func (e *emitter) memberShadowParam(name, ct string) bool {
 	if name == "" || name == "_" || e.isPointer(ct) || e.byRefParam(ct) {
 		return false
 	}
-	fields := e.structs[e.underlyingCType(ct)]
-	whole := false
+	// Only a struct: an array crosses as a pointer and is copied in by its own
+	// branch, which a value receiver asks after this one (emitRecvCopy), and its
+	// size read as a struct's took dom109's `func (t Triangle) Centroid()` for
+	// one (dom152's gates).
+	fields, isStruct := e.structs[e.underlyingCType(ct)]
+	if !isStruct {
+		return false
+	}
+	size, _, ok := e.cLayout(ct, 0)
+	whole := !ok || size > 16
 	for _, f := range fields {
 		aggregate := e.zeroMarkC(f.ctype) == "{0}" || e.isIfaceCType(f.ctype)
 		if f.name == name && aggregate {

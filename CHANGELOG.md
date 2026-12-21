@@ -20,6 +20,17 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A build refused by the target's C compiler: a struct of more than four
+  longs passed by value and named like a member the function selects**, `func
+  set(k *key, p params)` storing `k.p = p` of a `params` of five ints or more,
+  five float32s or five pointers: "Expecting identifier after '.'" from `ogo
+  build`, where the host built it. The backend keeps such a struct whole, as it
+  keeps one with a byte, a 64-bit or an aggregate member, which the parameter's
+  renaming asked for; its size was not asked. Loud: no binary was ever wrong.
+  In every release since the gate (2026-10-06), measured in v1.0.0-rc.6.
+  Found by dom152, Go's crypto/mldsa, whose
+  `newPublicKey(pub *PublicKey, pk []byte, p parameters)` stores `pub.p = p` of
+  eight ints.
 - **A wrong answer, silent: an array value an index reaches by a call ran
   after a call beside it**: `pair{r: l3[f()][g()], n: h()}` called `h`
   first, keyed or positional, nested or in an array literal, the array being
