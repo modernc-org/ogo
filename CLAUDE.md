@@ -888,8 +888,9 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   fault fixed (a struct of more than four longs passed by value and named
   like a member the function selects, Go's own newPublicKey, C the
   target's compiler refuses; 19d2c92), a harness hole fixed (two hangs
-  compared as the word TIMEOUT and never loaded, 65 here and 21 of five
-  rounds before) -- 2
+  compared as the word TIMEOUT and never loaded, 65 here and 19 of four
+  rounds before, these compared since, all 24 with five never on the
+  board Go's lines up to the hang, host and board) -- 2
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1870,8 +1871,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   at the timeout.** (dom137, m0083). **A verdict a harness gives two
   timeouts is asked what it compared: run.py kept the word TIMEOUT of each
   side, two hangs matched whatever either printed, and the board skipped
-  them; 65 of dom152's, and 21 of five rounds before it, were compared by
-  nothing.** (dom152, mutate/run.py).
+  them; 65 of dom152's, and 19 of four rounds before it, were compared by
+  nothing.** (dom152, mutate/run.py). **A capture a stop cuts is compared
+  by its raw bytes: grep ends the cut line with a newline, and nine hangs
+  read as a difference in their last line, each a prefix of Go's.** (the
+  old hangs, mutate/hangcmp.py).
   **A harness's cap is asked of the program's size: run.py gave the twin's
   go build 120 s, and four twins of 600 KB built at once made 13 Go
   rejections no Go made.** (dom150, tools/round/run150b.py). **A
