@@ -39009,32 +39009,39 @@ func (e *emitter) implementsIface(concrete, iface string) bool {
 		return false
 	}
 	for _, m := range e.ifaceMethods[iface] {
-		// Resolved through the embedding chain, exactly as needVTable resolves it.
-		// Reading the method off the concrete type DIRECTLY made a promoted method
-		// invisible here while needVTable saw it, so the two disagreed about which
-		// types implement an interface -- and this one decides which candidates an
-		// interface-to-interface assertion or case tests. With no candidate the test
-		// is emitted as a constant 0, so `r.(N)` on a type whose R-method is
-		// promoted answered FALSE and said nothing about it.
-		cname, _, _, has := e.promotedMethod(concrete, m.name)
-		if !has {
-			// In the set by way of an embedded INTERFACE field, whose table the thunk
-			// dispatches through (needVTable): its method is the one to compare.
-			ict, _, dispatched := e.promotedIfaceMethodPath(concrete, m.name)
-			if !dispatched {
-				return false
-			}
-			im, found := e.ifaceMethodNamed(ict, m.name)
-			if !found || !sameIfaceSig(im, m) {
-				return false
-			}
-			continue
-		}
-		if !e.methodHasSig(cname, m) {
+		if !e.holdsIfaceMethod(concrete, m) {
 			return false
 		}
 	}
 	return true
+}
+
+// holdsIfaceMethod reports whether the method set of concrete holds m with m's
+// signature: declared, promoted, or dispatched through an embedded interface
+// field. It is the one question implementsIface asks of each method, and the
+// one a failed assertion's panic asks to name what is missing
+// (mintAssertMiss): asked there by name alone, a method of the name and another
+// signature was no missing method, and the panic named none (dom153).
+func (e *emitter) holdsIfaceMethod(concrete string, m ifaceMethod) bool {
+	// Resolved through the embedding chain, exactly as needVTable resolves it.
+	// Reading the method off the concrete type DIRECTLY made a promoted method
+	// invisible here while needVTable saw it, so the two disagreed about which
+	// types implement an interface -- and this one decides which candidates an
+	// interface-to-interface assertion or case tests. With no candidate the test
+	// is emitted as a constant 0, so `r.(N)` on a type whose R-method is
+	// promoted answered FALSE and said nothing about it.
+	cname, _, _, has := e.promotedMethod(concrete, m.name)
+	if !has {
+		// In the set by way of an embedded INTERFACE field, whose table the thunk
+		// dispatches through (needVTable): its method is the one to compare.
+		ict, _, dispatched := e.promotedIfaceMethodPath(concrete, m.name)
+		if !dispatched {
+			return false
+		}
+		im, found := e.ifaceMethodNamed(ict, m.name)
+		return found && sameIfaceSig(im, m)
+	}
+	return e.methodHasSig(cname, m)
 }
 
 // testingBodilessHeld names a method of testing's with no body in the method set
@@ -39634,17 +39641,27 @@ func (e *emitter) mintAssertMiss() {
 		return strings.Compare(a[0]+"|"+a[1], b[0]+"|"+b[1])
 	}) {
 		iface, target := pair[0], pair[1]
-		names := make([]string, 0, len(e.ifaceMethods[target]))
-		for _, m := range e.ifaceMethods[target] {
-			names = append(names, m.name)
-		}
-		slices.Sort(names)
+		// In the order Go's runtime searches them (itabInit), gc's: exported
+		// before non-exported, then by name (types.CompareSyms). The first the
+		// dynamic type does not have WITH ITS SIGNATURE is the one named: by name
+		// alone, a method of the name and another signature was none, and the
+		// panic named nothing (dom153).
+		ms := slices.Clone(e.ifaceMethods[target])
+		slices.SortFunc(ms, func(a, b ifaceMethod) int {
+			if ea, eb := token.IsExported(a.name), token.IsExported(b.name); ea != eb {
+				if ea {
+					return -1
+				}
+				return 1
+			}
+			return strings.Compare(a.name, b.name)
+		})
 		var b strings.Builder
 		fmt.Fprintf(&b, "static const char* %s(const void* vt) {\n", assertMissName(iface, target))
 		for _, concrete := range e.ifaceConcretes(iface) {
-			for _, m := range names {
-				if _, _, _, has := e.promotedMethod(concrete, m); !has {
-					fmt.Fprintf(&b, "\tif (vt == (const void*)&%s) { return %s; }\n", e.ifaceVTVar(iface, concrete), cQuote(m))
+			for _, m := range ms {
+				if !e.holdsIfaceMethod(concrete, m) {
+					fmt.Fprintf(&b, "\tif (vt == (const void*)&%s) { return %s; }\n", e.ifaceVTVar(iface, concrete), cQuote(m.name))
 					break
 				}
 			}

@@ -20,6 +20,17 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A wrong panic message, silent: a failed assertion of an interface to
+  another named no missing method, or another than Go's**: `var v any = &t;
+  j := v.(J)` of a `*T` whose `N(x int)` is J's `N(x int) int` of another
+  signature panicked "interface conversion: *main.T is not main.J: missing
+  method " where Go names N. Where the type lacked a later method too, the
+  panic named that one; where it held a method through an embedded interface
+  field, or a promoted method of another signature, it named the wrong one.
+  The method named is now the first the type does not hold with its
+  signature, in the order Go's runtime searches them. Whether the assertion
+  holds was right. In every release since v0.49.0. Found by dom153, in a
+  sweep of type assertions narrowing a refusal.
 - **A build refused by the target's C compiler: a struct of more than four
   longs passed by value and named like a member the function selects**, `func
   set(k *key, p params)` storing `k.p = p` of a `params` of five ints or more,

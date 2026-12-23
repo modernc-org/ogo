@@ -9701,6 +9701,92 @@ func main() {
 		panics: true,
 	},
 	{
+		// dom153: the method was asked by name alone, so one of the name and
+		// another signature was none, and the panic named nothing; the first
+		// the type lacks WITH its signature is the one Go's runtime names.
+		name: "a failed assertion to an interface names a method of another signature",
+		src: `type T struct{ n int }
+
+func (t *T) M()          {}
+func (t *T) N(x int)     {}
+func (t *T) Z(x int) int { return x }
+
+type J interface {
+	M()
+	N(x int) int
+	Z()
+}
+
+var gt T
+
+func main() {
+	var v any = &gt
+	_, ok := v.(J)
+	println(ok)
+	j := v.(J)
+	println(j != nil)
+}
+`,
+		want:   "false\npanic: interface conversion: *main.T is not main.J: missing method N",
+		panics: true,
+	},
+	{
+		// dom153: a method dispatched through an embedded interface field is in
+		// the method set, and the panic named it missing.
+		name: "a failed assertion to an interface past a method of an embedded interface",
+		src: `type I interface{ M() }
+
+type A struct{ n int }
+
+func (a *A) M() {}
+
+type S struct{ I }
+
+type J interface {
+	M()
+	Q()
+}
+
+var ga A
+
+var gs = S{I: &ga}
+
+func main() {
+	var v any = &gs
+	j := v.(J)
+	println(j != nil)
+}
+`,
+		want:   "panic: interface conversion: *main.S is not main.J: missing method Q",
+		panics: true,
+	},
+	{
+		// dom153: a promoted value method of another signature is missing, and
+		// named before a later one missing by name.
+		name: "a failed assertion to an interface past a promoted method of another signature",
+		src: `type A struct{ n int }
+
+func (a A) V(x int) {}
+
+type S struct{ A }
+
+type J interface {
+	V()
+	W()
+}
+
+var gs S
+
+func main() {
+	var v any = &gs
+	j := v.(J)
+	println(j != nil)
+}
+`,
+		want:   "panic: interface conversion: *main.S is not main.J: missing method V",
+		panics: true,
+	},
+	{
 		name: "a failed assertion of a nil error",
 		src: `type E struct{}
 
