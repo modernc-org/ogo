@@ -35584,6 +35584,62 @@ func (f *File) madeSliceType(s *Scope, n Node) (typeAt, bool) {
 	return typeAt{}, false
 }
 
+// bracketConvType is the type a conversion to a slice or an array type written
+// out gives its value, `[32]byte(s)` and `([32]byte)(s)`, the call its one step:
+// the type between the brackets. checkBracketConv asks what goes into the
+// conversion; nothing typed what comes out of it, so every rule asking a value's
+// type left one alone. The emitter refused one of the wrong length with no
+// position where it compares the C types itself -- a return, a declaration, an
+// assignment -- and built it where it does not: `append(rs, [32]byte(s))` into a
+// [][31]byte, a send, a variadic argument, and a variable declared from one
+// (dom153's F2).
+func (f *File) bracketConvType(s *Scope, fac Node) (typeAt, bool) {
+	var typ Node
+	kids := slices.Collect(it(fac.ast))
+	if inner, pt, _, _, ok := f.parenBracketConv(fac); ok {
+		// `([32]byte)(s)`: the call must be the one step after the parentheses.
+		if steps := slices.Collect(it(kids[3].ast)); len(steps) != 1 {
+			return typeAt{}, false
+		}
+		typ, kids = pt, slices.Collect(it(inner.ast))
+	} else {
+		// `[32]byte(s)`: the bracketed type, then the call, last.
+		if len(kids) < 4 || kids[0].sym != 0 || f.ch(kids[0].tok) != LBRACK ||
+			kids[len(kids)-1].sym != CallSuffix || kids[len(kids)-2].sym != Type {
+			return typeAt{}, false
+		}
+		typ = kids[len(kids)-2]
+	}
+	var bound Node // `[32]byte`: the length between the brackets; none for a slice
+	for _, c := range kids {
+		switch {
+		case c.sym == Expression:
+			bound = c
+		case c.sym == 0 && f.ch(c.tok) == ELLIPSIS:
+			return typeAt{}, false // `[...]T` is refused where the type is walked
+		}
+	}
+	// The conversion's own check resolves the same Type and reports what is wrong
+	// with it, so what resolving it here reports is that report again, and is
+	// trimmed.
+	n0 := len(f.errList)
+	elemTN := f.typ(s, typ)
+	f.errList = f.errList[:n0]
+	if bound.sym == 0 {
+		return typeAt{&TypeNodeSlice{TypeNode: elemTN}, s, f}, true
+	}
+	f.resolveNamedConsts(s, bound)
+	v, ok := f.constLengthValue(s, bound)
+	if !ok {
+		return typeAt{}, false
+	}
+	length, exact := constant.Int64Val(v)
+	if !exact || length < 0 {
+		return typeAt{}, false
+	}
+	return typeAt{&TypeNodeArray{Expression: constVal{cv: constant.MakeInt64(length)}, TypeNode: elemTN}, s, f}, true
+}
+
 // litOrConvType is the type a composite literal or a conversion writes where n
 // stands -- `[3]int{...}`, `[...]int{1, 2}`, `Row{...}`, `geo.Buf{...}`, `Row(a)` --
 // through any parentheses and single-operand levels around it.
@@ -35608,6 +35664,9 @@ func (f *File) litOrConvType(s *Scope, n Node) (typeAt, bool) {
 			return typeAt{&TypeNodePointer{TypeNode: t}, s, f}, true
 		}
 		return typeAt{}, false
+	}
+	if t, ok := f.bracketConvType(s, n); ok {
+		return t, true
 	}
 	kids := slices.Collect(it(n.ast))
 	switch {

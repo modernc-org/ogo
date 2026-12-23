@@ -1,0 +1,87 @@
+// A conversion to a slice or an array type written out, `[32]byte(s)` or
+// `([32]byte)(s)`, has the type between the brackets wherever its value goes.
+// Typed by nothing until dom153's F2, it was asked nothing: an append, a send and
+// a variadic argument built a [32]byte into a [31]byte, a variable declared from
+// one had no type to be asked by, and where the emitter compared the C types
+// itself it refused with no position. The parenthesised slice form was the same
+// hole, `append(bss, ([]int)(xs))` into a [][]byte.
+
+func valid(s []byte, xs []int) [31]byte {
+	var back [4][31]byte
+	rs := back[:0]
+	rs = append(rs, [31]byte(s[:31]))
+	rs = append(rs, ([31]byte)(s[:31]))
+	x := [31]byte(s[:31])
+	rs = append(rs, x)
+	ch := make(chan [31]byte, 1)
+	ch <- [31]byte(s[:31])
+	var bb [2][]byte
+	bss := bb[:0]
+	bss = append(bss, []byte(s), ([]byte)(s))
+	ys := []int(xs)
+	println(len(rs), len(<-ch), len(bss), len(ys))
+	return [31]byte(s[:31])
+}
+
+func many(xs ...[31]byte) int { return len(xs) }
+
+func take(a [31]byte) int { return int(a[0]) }
+
+func ret(s []byte) [31]byte {
+	// ERROR "cannot use \[32\]byte\(s\[:32\]\) \(value of type \[32\]byte\) as \[31\]byte value in return statement"
+	return [32]byte(s[:32])
+}
+
+func parenRet(s []byte) [31]byte {
+	// ERROR "cannot use \(\[32\]byte\)\(s\[:32\]\) \(value of type \[32\]byte\) as \[31\]byte value in return statement"
+	return ([32]byte)(s[:32])
+}
+
+func wrong(s []byte, xs []int) {
+	var back [4][31]byte
+	rs := back[:0]
+	// ERROR "cannot use \[32\]byte\(s\[:32\]\) \(value of type \[32\]byte\) as \[31\]byte value in argument to append"
+	rs = append(rs, [32]byte(s[:32]))
+	// ERROR "cannot use \(\[32\]byte\)\(s\[:32\]\) \(value of type \[32\]byte\) as \[31\]byte value in argument to append"
+	rs = append(rs, ([32]byte)(s[:32]))
+	// ERROR "cannot use \[32\]byte\(s\[:32\]\) \(value of type \[32\]byte\) as \[31\]byte value in argument to append"
+	rs = append(rs, [31]byte(s[:31]), [32]byte(s[:32]))
+	// ERROR "cannot use \[32\]byte\(s\[:32\]\) \(value of type \[32\]byte\) as \[31\]byte value in argument to append"
+	rs = append(rs[:0], [32]byte(s[:32]))
+	x := [32]byte(s[:32])
+	// ERROR "cannot use x \(variable of type \[32\]byte\) as \[31\]byte value in argument to append"
+	rs = append(rs, x)
+	var b16 [2][8]uint16
+	r16 := b16[:0]
+	// ERROR "cannot use \[8\]byte\(s\[:8\]\) \(value of type \[8\]byte\) as \[8\]uint16 value in argument to append"
+	r16 = append(r16, [8]byte(s[:8]))
+	var bb [64]byte
+	bs := bb[:0]
+	// ERROR "cannot use \[32\]byte\(s\[:32\]\) as byte value in argument to append: it is an array"
+	bs = append(bs, [32]byte(s[:32]))
+	ch := make(chan [31]byte, 1)
+	// ERROR "cannot use \[32\]byte\(s\[:32\]\) \(value of type \[32\]byte\) as \[31\]byte value in send"
+	ch <- [32]byte(s[:32])
+	// ERROR "cannot use \[32\]byte\(s\[:32\]\) \(value of type \[32\]byte\) as \[31\]byte value in argument to many"
+	println(many([32]byte(s[:32])))
+	// ERROR "cannot use \[32\]byte\(s\[:32\]\) \(value of type \[32\]byte\) as \[31\]byte value in argument to take"
+	println(take([32]byte(s[:32])))
+	// ERROR "cannot use \[32\]byte\(s\[:32\]\) \(value of type \[32\]byte\) as \[31\]byte value in variable declaration"
+	var o [31]byte = [32]byte(s[:32])
+	// ERROR "cannot use \[32\]byte\(s\[:32\]\) \(value of type \[32\]byte\) as \[31\]byte value in assignment"
+	o = [32]byte(s[:32])
+	var bk [2][]byte
+	bss := bk[:0]
+	// ERROR "cannot use \[\]int\(xs\) \(value of type \[\]int\) as \[\]byte value in argument to append"
+	bss = append(bss, []int(xs))
+	// ERROR "cannot use \(\[\]int\)\(xs\) \(value of type \[\]int\) as \[\]byte value in argument to append"
+	bss = append(bss, ([]int)(xs))
+	println(len(rs), len(r16), len(bs), len(<-ch), o[0], len(bss))
+}
+
+func main() {
+	var buf [40]byte
+	var xb [4]int
+	println(valid(buf[:], xb[:])[0], ret(buf[:])[0], parenRet(buf[:])[0])
+	wrong(buf[:], xb[:])
+}

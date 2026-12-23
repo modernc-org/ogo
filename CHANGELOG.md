@@ -31,6 +31,18 @@ shipped section tells a reader on that version that they have behaviour they do 
   signature, in the order Go's runtime searches them. Whether the assertion
   holds was right. In every release since v0.49.0. Found by dom153, in a
   sweep of type assertions narrowing a refusal.
+- **A program Go rejects built, silent: a conversion to a slice or an array
+  type written out was typed by nothing**: `rs = append(rs, [32]byte(s))` into
+  a `[][31]byte` built and ran, a 32-byte value as a 31-byte element, and so did
+  an `[8]byte(s)` into a `[][8]uint16`, a `[32]byte(s)` appended to a `[]byte`,
+  one sent on a `chan [31]byte`, one handed to a `...[31]byte` parameter, and a
+  variable declared from one, `x := [32]byte(s)`; `([]int)(xs)` appended to a
+  `[][]byte` too. Where the emitter compares the C types itself -- a return, a
+  declaration, an assignment, an argument, a literal -- the same was refused
+  with no position. The conversion now has its type wherever its value goes,
+  and each is refused in Go's words. In every release since the bare
+  conversion was taken (v0.43.0), measured in v1.0.0-rc.6. Found by dom153's
+  mutants, a refusal with no position read for its cause.
 - **A build refused by the target's C compiler: a struct of more than four
   longs passed by value and named like a member the function selects**, `func
   set(k *key, p params)` storing `k.p = p` of a `params` of five ints or more,
