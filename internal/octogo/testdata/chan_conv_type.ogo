@@ -1,0 +1,96 @@
+// A conversion to a channel type written out, `(chan int)(c)`, `(<-chan T)(x)`,
+// `(chan<- T)(x)`, has the type in the parentheses wherever its value goes. The
+// grammar reads the type there as an expression, and until dom153's L2 nothing
+// read it as a type: what went in was asked nothing, what came out was typed by
+// nothing, and the emitter refused every one with no position. Two holes beside
+// it built programs Go rejects: a variable declared from a value of a defined
+// channel type lost the type's name, so `var d D = x` took a C for a D, and
+// append asked a channel element nothing. A send whose head names nothing,
+// `(<-chan int)(c) <- 1`, was asked no question of a send, and a send to an
+// element of a slice of an array of channels was refused.
+
+type C chan int
+type D chan int
+
+func valid() {
+	c := make(chan int, 4)
+	var back [2]chan int
+	cs := back[:0]
+	cs = append(cs, (chan int)(c))
+	cs[0] <- 1
+	d := (chan int)(c)
+	var r <-chan int = (<-chan int)(c)
+	s := (chan<- int)(c)
+	(chan<- int)(c) <- 2
+	d <- 3
+	s <- 4
+	x := (C)(c)
+	y := C(c)
+	var z C = x
+	println(len(cs), <-r, <-(<-chan int)(c), len(y), len(z), (chan int)(c) == c)
+}
+
+func wrong() {
+	c := make(chan int, 1)
+	var back [2]chan string
+	cs := back[:0]
+	// ERROR "cannot use \(chan int\)\(c\) \(value of type chan int\) as chan string value in argument to append"
+	cs = append(cs, (chan int)(c))
+	// ERROR "cannot use c \(variable of type chan int\) as chan string value in argument to append"
+	cs = append(cs, c)
+	cstr := make(chan chan string, 1)
+	// ERROR "cannot use \(chan int\)\(c\) \(value of type chan int\) as chan string value in send"
+	cstr <- (chan int)(c)
+	// ERROR "cannot use \(chan int\)\(c\) \(value of type chan int\) as chan string value in variable declaration"
+	var v chan string = (chan int)(c)
+	// ERROR "cannot convert c \(variable of type chan int\) to type chan int8"
+	_ = (chan int8)(c)
+	rc := (<-chan int)(c)
+	sc := (chan<- int)(c)
+	// ERROR "cannot convert rc \(variable of type <-chan int\) to type chan int"
+	_ = (chan int)(rc)
+	// ERROR "cannot convert rc \(variable of type <-chan int\) to type chan<- int"
+	_ = (chan<- int)(rc)
+	// ERROR "cannot convert sc \(variable of type chan<- int\) to type <-chan int"
+	_ = (<-chan int)(sc)
+	// ERROR "cannot use \(<-chan int\)\(c\) \(value of type <-chan int\) as chan int value in variable declaration"
+	var w chan int = (<-chan int)(c)
+	// ERROR "invalid operation: cannot send to receive-only channel \(<-chan int\)\(c\)"
+	(<-chan int)(c) <- 1
+	// ERROR "invalid operation: cannot receive from send-only channel \(chan<- int\)\(c\)"
+	println(<-(chan<- int)(c))
+	// ERROR "cannot convert 5 \(untyped int constant\) to type chan int"
+	_ = (chan int)(5)
+	// ERROR "invalid operation: cannot close receive-only channel \(<-chan int\)\(c\)"
+	close((<-chan int)(c))
+	// ERROR "cannot use .s. of type string as type int in send"
+	(chan int)(c) <- "s"
+	// ERROR "too many arguments in conversion to chan int"
+	_ = (chan int)(c, c)
+	// ERROR "missing argument in conversion to chan int"
+	_ = (chan int)()
+	// ERROR "receive from send-only channel"
+	for v := range (chan<- int)(c) {
+		println(v)
+	}
+	// ERROR "cannot use \(chan int\)\(c\) as int value in variable declaration: it is a channel"
+	var n int = (chan int)(c)
+	// ERROR "cannot index \(chan int\)\(c\) \(value of type chan int\)"
+	println((chan int)(c)[0])
+	// ERROR "\(chan int\)\(c\)\.x undefined \(type chan int has no field or method x\)"
+	println((chan int)(c).x)
+	// ERROR "mismatched types chan int and int"
+	println((chan int)(c) == 3)
+	x := C(c)
+	// ERROR "cannot use x of type C as type D in variable declaration"
+	var d D = x
+	y := (C)(c)
+	// ERROR "cannot use y of type C as type D in variable declaration"
+	var e D = y
+	println(len(cs), len(v), len(w), n, len(d), len(e))
+}
+
+func main() {
+	valid()
+	wrong()
+}

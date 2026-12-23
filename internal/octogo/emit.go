@@ -19010,6 +19010,10 @@ func (e *emitter) summaryReach(ast []int32) (out []held) {
 	// field or an element read through it, `(*T)(p).xs`, is p's contents. Unread,
 	// `gp = (*int)(p)` and `return (*int)(p)` kept the caller's address in silence
 	// where `gp = p` and `return p` were refused.
+	// And `(chan int)(c)` the channel it converts (chanConvOperand).
+	if arg, ok := e.chanConvOperand(ast); ok {
+		return e.summaryReach(arg)
+	}
 	if kids, ok := e.soleFactor(ast); ok {
 		if arg, rest, isConv := e.ptrConvShape(kids); isConv {
 			switch {
@@ -19309,6 +19313,11 @@ func (e *emitter) callExprsIn(v []int32) (out [][]int32) {
 		if arg, rest, isConv := e.ptrConvShape(kids); isConv && len(rest) == 0 {
 			return append(e.callExprsIn(arg.ast), v)
 		}
+	}
+	// `(chan int)(pass(c))`: the conversion is no call, its operand what the value
+	// carries.
+	if arg, ok := e.chanConvOperand(v); ok {
+		return e.callExprsIn(arg)
 	}
 	if recv, suffix, ok := e.shapeCall(v); ok && len(suffix) != 0 && suffix[len(suffix)-1].sym == CallSuffix {
 		if e.convToSliceType(recv, suffix) || e.convToIfaceType(recv, suffix) {
@@ -30362,7 +30371,12 @@ func (e *emitter) arrayConvOperand(ast []int32) ([]int32, bool) {
 func (e *emitter) arrayConvTarget(ast []int32) ([]int32, string, bool) {
 	recv, suffix, ok := e.directCall(ast)
 	if !ok {
-		return nil, "", false
+		// `(Row)(a)` is `Row(a)`, the type in the parentheses a C cast suggests:
+		// read as nothing, `x := (Row)(a)` was "cannot copy this into Row" (dom153's
+		// L2, found/l2-chan-conv/valid/v25).
+		if recv, suffix, ok = e.parenNameCall(ast); !ok {
+			return nil, "", false
+		}
 	}
 	ct, used, isConv := e.convChainHead(recv, suffix)
 	if !isConv || used != len(suffix) {
@@ -30377,6 +30391,22 @@ func (e *emitter) arrayConvTarget(ast []int32) ([]int32, string, bool) {
 		return nil, "", false
 	}
 	return args[0].ast, ct, true
+}
+
+// parenNameCall reads `(T)(x)`, a name in parentheses called with one call, as
+// directCall reads `T(x)`: the name and the call.
+func (e *emitter) parenNameCall(ast []int32) (string, []Node, bool) {
+	kids, ok := e.soleFactor(ast)
+	if !ok || len(kids) != 4 || kids[0].sym != 0 || e.f.ch(kids[0].tok) != LPAREN || kids[1].sym != Expression ||
+		kids[2].sym != 0 || e.f.ch(kids[2].tok) != RPAREN || kids[3].sym != FactorSuffix {
+		return "", nil, false
+	}
+	name, isName := e.exprIdent(kids[1].ast)
+	suffix := slices.Collect(it(kids[3].ast))
+	if !isName || len(suffix) != 1 || suffix[0].sym != CallSuffix {
+		return "", nil, false
+	}
+	return name, suffix, true
 }
 
 // definedTypeName is the name a program writes a defined type's C name by: its own
@@ -51339,6 +51369,11 @@ func (e *emitter) sendChanExpr(head Node, steps []Node) (elem, text string, ok b
 		kids[1].sym == Expression {
 		return e.chanOperand(kids[1])
 	}
+	// `(chan<- int)(c) <- v`: the conversion's channel, its operand's cell
+	// (chanConvAt).
+	if cc, ok := e.f.chanConvOfHead(head, steps); ok && len(cc.rest) == 0 && len(cc.args) == 1 && !e.isNilExpr(cc.args[0].ast) {
+		return e.chanOperand(cc.args[0])
+	}
 	// `*p <- v` for a `p *chan T`, and `*h.p <- v` where the pointer is a field: what
 	// is sent to is the channel the pointer points at. The "*" binds looser than a
 	// selector, here as in Go, so it applies to the whole chain and not to its head.
@@ -58175,6 +58210,10 @@ func (e *emitter) inferNode(n Node) (string, bool) {
 			if pc, isConv := e.ptrConvAt(kids); isConv {
 				return e.ptrConvCType(pc)
 			}
+			if typeAST, _, isConv := e.chanConvAt(kids); isConv {
+				ct := e.cType(typeAST)
+				return ct, ct != ""
+			}
 		}
 		if len(kids) == 3 && kids[0].sym == 0 && e.f.ch(kids[0].tok) == LPAREN {
 			return e.inferNode(kids[1])
@@ -59942,8 +59981,12 @@ func (e *emitter) selfCompareC(kids []Node, i int) (string, bool) {
 	default:
 		return "", false
 	}
-	if e.nodeHasEffect(kids[i]) || e.nodeHasEffect(kids[i+2]) ||
-		!slices.Equal(e.nodeTokens(kids[i], nil), e.nodeTokens(kids[i+2], nil)) {
+	// Through a conversion to a channel type written out, which is its operand's
+	// cell in C (chanConvAt): `(chan int)(c) == c` is `(c) == c` there, which the
+	// host's compiler refuses as it refuses `c == c` (dom153's L2,
+	// found/l2-chan-conv/valid/v09).
+	l, r := e.chanConvStripped(kids[i]), e.chanConvStripped(kids[i+2])
+	if e.nodeHasEffect(l) || e.nodeHasEffect(r) || !slices.Equal(e.nodeTokens(l, nil), e.nodeTokens(r, nil)) {
 		return "", false
 	}
 	ct, ok := e.inferNodes([]Node{kids[i]})
@@ -60682,6 +60725,10 @@ func (e *emitter) emitExprNode(n Node) {
 			}
 			if pc, isConv := e.ptrConvAt(kids); isConv {
 				e.emitPtrConv(pc)
+				return
+			}
+			if typeAST, arg, isConv := e.chanConvAt(kids); isConv {
+				e.emitChanConv(typeAST, arg)
 				return
 			}
 		}
@@ -62976,7 +63023,11 @@ func (e *emitter) frameRefAny(ast []int32) (frameRef, bool) {
 						// type, `[]int(x)`, `([]int)(x)`, `(Nums)(x)`, the
 						// operand (sliceConvOperand).
 						if arg, ok = e.sliceConvOperand(ast); !ok {
-							break
+							// And `(chan int)(c)` the channel it converts
+							// (chanConvOperand).
+							if arg, ok = e.chanConvOperand(ast); !ok {
+								break
+							}
 						}
 					}
 				}
@@ -64323,6 +64374,71 @@ func (e *emitter) qualifiedWholeTarget(base string, steps []Node) (string, bool)
 func (e *emitter) convToSliceType(recv string, suffix []Node) bool {
 	ct, used, ok := e.convChainHead(recv, suffix)
 	return ok && used == len(suffix) && e.isSliceCType(e.underlyingCType(ct))
+}
+
+// chanConvAt recognises a conversion to a channel type written out, `(chan int)(c)`,
+// `(<-chan T)(x)`, in a Factor's children, one operand and no step after it,
+// answering the type and the operand. A channel's direction is the checker's to
+// enforce and no part of its C type (chanType), and the checker asks the element
+// to be the operand's, so to C the conversion is its operand: the same cell. It
+// was refused wherever it stood, with no position (dom153's L2).
+func (e *emitter) chanConvAt(kids []Node) ([]int32, Node, bool) {
+	if len(kids) != 4 || kids[0].sym != 0 || e.f.ch(kids[0].tok) != LPAREN || kids[1].sym != Expression ||
+		kids[2].sym != 0 || e.f.ch(kids[2].tok) != RPAREN || kids[3].sym != FactorSuffix {
+		return nil, Node{}, false
+	}
+	cc, ok := e.f.chanConvParts(e.f.tok(kids[0].tok), kids[1], slices.Collect(it(kids[3].ast)))
+	if !ok || len(cc.rest) != 0 || len(cc.args) != 1 {
+		return nil, Node{}, false
+	}
+	return cc.typeAST, cc.args[0], true
+}
+
+// chanConvOperand is the operand of an expression that is a conversion to a
+// channel type written out: every rule following a reference reads the channel it
+// converts, as it reads the operand of `(*T)(p)` and `[]int(x)`. Read as written,
+// the frame's cell went out through `return (chan int)(c)` unasked.
+func (e *emitter) chanConvOperand(ast []int32) ([]int32, bool) {
+	kids, ok := e.soleFactor(ast)
+	if !ok {
+		return nil, false
+	}
+	_, arg, ok := e.chanConvAt(kids)
+	if !ok {
+		return nil, false
+	}
+	return arg.ast, true
+}
+
+// chanConvStripped is n read through every conversion to a channel type written
+// out around it, `(<-chan int)((chan int)(c))` being c's cell; any other n is
+// itself.
+func (e *emitter) chanConvStripped(n Node) Node {
+	for n.sym != 0 {
+		arg, ok := e.chanConvOperand(encodeNode(n.sym, n.ast))
+		if !ok {
+			return n
+		}
+		n = Node{sym: Expression, ast: arg}
+	}
+	return n
+}
+
+// emitChanConv emits a conversion to a channel type written out: its operand, the
+// same cell, and nil as the type's nil.
+func (e *emitter) emitChanConv(typeAST []int32, arg Node) {
+	if e.isNilExpr(arg.ast) {
+		ct := e.cType(typeAST)
+		if ct == "" {
+			e.failAt(arg.ast, "cannot read a conversion of nil to %s: this form is not supported yet", e.f.exprSource(Node{sym: Type, ast: typeAST}))
+			return
+		}
+		e.emit("((" + ct + ")0)")
+		return
+	}
+	e.emit("(")
+	e.emitExprNode(arg)
+	e.emit(")")
 }
 
 // sliceConvOperand answers the operand of a conversion to a slice or an

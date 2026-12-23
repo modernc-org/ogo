@@ -54,6 +54,84 @@ const hangsFor = 3 * time.Second
 
 var emitRunCases = []emitRunCase{
 	{
+		// A conversion to a channel type written out, `(chan int)(c)`,
+		// `(<-chan T)(x)`, `(chan<- T)(x)`, is its operand's cell wherever it
+		// stands; and a send to an element of a slice of an array of channels.
+		// Every one was refused, the conversions by the emitter with no position
+		// (dom153's L2; found/l2-chan-conv).
+		name: "a conversion to a channel type written out",
+		src: `type P struct{ x, y int }
+
+type Row [3]int
+
+type C chan int
+
+func pick(cs []chan int, i int) chan int { return cs[i] }
+
+func main() {
+	c := make(chan int, 4)
+	var back [2]chan int
+	cs := back[:0]
+	cs = append(cs, (chan int)(c))
+	cs[0] <- 1
+	d := (chan int)(c)
+	d <- 2
+	var r <-chan int = (<-chan int)(c)
+	s := (chan<- int)(c)
+	s <- 3
+	(chan<- int)(c) <- 4
+	printf("%T %T %T\n", (<-chan int)(c), (chan<- int)(c), (chan int)(c))
+	println(<-r, <-(<-chan int)(c), len((chan int)(c)), cap((chan int)(c)), (chan int)(c) == c)
+	(chan<- int)(pick(cs, 0)) <- 5
+	select {
+	case v := <-(<-chan int)(c):
+		println("got", v)
+	default:
+		println("none")
+	}
+	pc := make(chan P, 1)
+	(chan P)(pc) <- P{1, 2}
+	x := (C)(c)
+	x <- 6
+	printf("%T %d\n", x, <-c)
+	var a [3]int
+	a[1] = 5
+	y := (Row)(a)
+	printf("%T %d %d\n", y, y[1], len(cs))
+	close((chan int)(c))
+	println(<-c, <-c)
+	_, ok := <-c
+	println(ok)
+}
+`,
+		want: "<-chan int chan<- int chan int\n1 2 2 4 true\ngot 3\nmain.C 4\nmain.Row 5 1\n5 6\nfalse\n",
+	},
+	{
+		// The same handed to a goroutine and back: the conversion is the channel.
+		name: "a conversion to a channel type written out handed to a goroutine",
+		src: `func worker(in <-chan int, out chan<- int) {
+	for v := range in {
+		out <- v * 10
+	}
+	close(out)
+}
+
+func main() {
+	jobs := make(chan int)
+	res := make(chan int)
+	go worker((<-chan int)(jobs), (chan<- int)(res))
+	for i := 1; i <= 3; i++ {
+		(chan<- int)(jobs) <- i
+		println(<-(<-chan int)(res))
+	}
+	close(jobs)
+	_, ok := <-res
+	println(ok)
+}
+`,
+		want: "10\n20\n30\nfalse\n",
+	},
+	{
 		// An array value reached through indexes that call, beside a value that
 		// calls: a literal's array element is copied in after the literal, so
 		// the indexes ran after every value written after them, and an

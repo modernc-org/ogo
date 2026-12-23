@@ -43,6 +43,32 @@ shipped section tells a reader on that version that they have behaviour they do 
   and each is refused in Go's words. In every release since the bare
   conversion was taken (v0.43.0), measured in v1.0.0-rc.6. Found by dom153's
   mutants, a refusal with no position read for its cause.
+- **A program Go rejects built, silent: a channel variable declared from a
+  value of a defined channel type lost the type's name**: `x := C(c)` of a `type
+  C chan int`, then `var d D = x` of a `type D chan int`, built, a C taken for a
+  D, where `var d D = C(c)` and `var x C = c; var d D = x` were refused. `ogo
+  build` wrote its binary with no warning, and it printed 1 on a P2-EDGE.
+  Measured in v1.0.0-rc.6. Found by dom153's L2 rows, the fix of a conversion
+  to a channel type asked without the conversion.
+- **A program Go rejects refused as a fault of ogo's: append asked a channel
+  element nothing**: `cs = append(cs, c)` of a `chan int` into a `[]chan
+  string` went to the C compiler, whose warning about a pointer to another cell
+  stopped the build with "the C compiler warned about the C ogo wrote". It is
+  refused in Go's words, as every other store of a channel is. Measured in
+  v1.0.0-rc.6. Found as the one above.
+- **Refused with no position: a conversion to a channel type written out**,
+  `(chan int)(c)`, `(<-chan T)(x)`, `(chan<- T)(x)`, wherever it stood: as a
+  value, a send's channel, a receive's, a select's, len's and cap's operand,
+  printf's argument. It is its operand's channel now, of the type written, and
+  asked what Go asks of it: a channel of the element, its direction only
+  narrowed. A send whose channel is one, `(<-chan int)(c) <- 1`, had been asked
+  no question of a send at all. Refused beside it: a send to an element of a
+  slice of an array of channels, `cs := back[:0]; cs[0] <- v` ("cannot send to
+  non-channel"), and `x := (Row)(a)` of a defined array type ("cannot copy this
+  into Row"). Three programs earlier sweeps had left refused now build and
+  print what Go prints: `x := (chan int)(nil)`, the same with `((nil))`, and
+  `cs = append(cs, (chan int)(c))`. Found by dom153's mutants, a refusal with
+  no position.
 - **A build refused by the target's C compiler: a struct of more than four
   longs passed by value and named like a member the function selects**, `func
   set(k *key, p params)` storing `k.p = p` of a `params` of five ints or more,

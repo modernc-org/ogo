@@ -7085,6 +7085,14 @@ func (f *File) inferChanFrom(s *Scope, vd *VarDeclaration, init Node) bool {
 		vd.chanElemName = f.chanElemTypeName(s, tn)
 		vd.chanElemQual, vd.chanElemPtr = f.chanElemTypeInfo(s, tn)
 	}
+	// A channel of a DEFINED type is of that type, `x := C(c)` and `y := x`, as
+	// the default case's `p := P{1, 2}` is a P: the name is what checkDefinedType
+	// compares two defined types by, checkChanAssign leaving them to it. Unnamed,
+	// `var d D = x` took a C for a D, two defined channel types, in silence
+	// (dom153's L2, found/l2-chan-conv/rej/r31).
+	if nm, ql, ptr, ok := f.exprNamedType(s, init); ok && nm.IsValid() && !ptr {
+		vd.typeName, vd.typeQual = f.canonicalType(s, nm, ql)
+	}
 	return true
 }
 
@@ -10339,8 +10347,10 @@ func (f *File) checkAssignment(s *Scope, head, postfix Node) {
 	if op == ARROW {
 		switch {
 		case len(lhs) != 1 || len(rhs) != 1:
-		case parenAt[0] || f.headIsDeref(head):
+		case parenAt[0] || f.headIsDeref(head) || f.sendHeadIsChanConv(head, postfix):
 			// `(ch) <- v`, `*pch <- v`: through the walk, which knows the channel.
+			// And `(<-chan int)(c) <- v`, whose head names nothing, so that no
+			// check of a send ran on it (dom153's L2, found/l2-chan-conv/rej/r09).
 			var steps []Node
 			for c := range it(postfix.ast) {
 				if c.sym == Selector || c.sym == Index || c.sym == CallSuffix {
@@ -12489,6 +12499,17 @@ func (f *File) checkSend(s *Scope, chTok Token, fields []Token, indexed, tailInd
 		// number is the shape an eight-cog machine is written in.
 		elem, hasElem, isChan, elemName = f.chanElemOfElement(s, d)
 		dirTN = f.arrayElemTypeNode(d.declType)
+		if !isChan {
+			// `cs[0] <- v` for a `cs := back[:0]` of a [2]chan int records no
+			// element, a channel having no Kind: walked step by step, as a field
+			// run is below. It was "cannot send to non-channel" (dom153's L2,
+			// found/l2-chan-conv/valid/v28).
+			if tn := f.sendTargetTypeNode(s, d, postfix); tn != nil {
+				if e, h, ok := f.chanElem(s, tn); ok {
+					elem, hasElem, isChan, elemName, dirTN = e, h, true, f.chanElemTypeName(s, tn), tn
+				}
+			}
+		}
 	}
 	if len(fields) != 0 {
 		// The whole run is walked, so a channel two fields deep is the one the send
@@ -12555,6 +12576,24 @@ func (f *File) sendToRecvOnly(s *Scope, tn TypeNode, at Token) bool {
 // is walked from its base variable (targetTypeNode), and the value asked what a send
 // to it asks. A string sent into a chan int was taken.
 func (f *File) checkSendWalked(s *Scope, ah Node, steps []Node, valNode Node) {
+	// `(chan<- int)(c) <- v`: what is sent to is the conversion's channel, of the
+	// type written. The head is no Factor, so the conversion is checked here.
+	if cc, ok := f.chanConvOfHead(ah, steps); ok {
+		f.checkChanConv(s, cc)
+		tn, ok := f.chanConvType(s, cc, true)
+		if !ok || len(cc.rest) != 0 || len(cc.args) != 1 {
+			return
+		}
+		if tn.Dir == recvDir {
+			src := f.typeNodeString(tn, false)
+			f.err(f.tok(ah.Pos()).Position(), "invalid operation: cannot send to receive-only channel (%s)(%s) (value of type %s)", src, f.exprSource(cc.args[0]), src)
+			return
+		}
+		elem, hasElem, _ := f.chanElem(s, tn)
+		f.checkSentChan(s, tn, valNode)
+		f.checkSentValue(s, tn, elem, hasElem, f.chanElemTypeName(s, tn), valNode)
+		return
+	}
 	base, stars, ok := f.targetHead(ah)
 	if !ok {
 		id, op, isParen := f.parenTargetName(ah)
@@ -27071,6 +27110,11 @@ func (f *File) checkFactorNames(s *Scope, n Node) {
 			f.constLenCap(s, n)
 		}
 	}
+	// `(chan int)(c)`: a conversion to a channel type written out.
+	if cc, ok := f.chanConvOf(n); ok {
+		f.checkChanConv(s, cc)
+		return
+	}
 	// `(*T)(x)`: a conversion to a pointer type, the typed nil `(*T)(nil)` above all.
 	if pc, ok := f.ptrConvOf(s, n); ok {
 		f.checkPtrConv(s, pc)
@@ -29386,6 +29430,11 @@ func (f *File) checkAppendValues(s *Scope, argList Node, args []Node) {
 			// A slice or a pointer element, which has no Kind for the rules below:
 			// `append(ps, &g3)` for a []*[4]int went to the C compiler.
 			f.checkRefAssign(s, elemIn, elemTN, v, "argument to append")
+			// A channel element, asked as every other store of a channel is: a
+			// chan int went into a []chan string, the C compiler only warning
+			// about a pointer to another cell (dom153's L2,
+			// found/l2-chan-conv/rej/r34).
+			f.checkChanAssign(s, elemIn, elemTN, v, "argument to append")
 		}
 		if !p.known {
 			// A named element with no predeclared kind of its own -- a struct, an
@@ -35640,6 +35689,234 @@ func (f *File) bracketConvType(s *Scope, fac Node) (typeAt, bool) {
 	return typeAt{&TypeNodeArray{Expression: constVal{cv: constant.MakeInt64(length)}, TypeNode: elemTN}, s, f}, true
 }
 
+// chanConvExpr is a conversion to a channel type written out, in the parentheses
+// Go asks for around one: `(chan int)(c)`, `(<-chan T)(x)`, `(chan<- T)(x)`. The
+// grammar reads the type in them as an expression, `<-chan T` a receive's arrow
+// before the Factor `chan T`, and nothing read it as a type: what came out of the
+// conversion was typed by nothing, what went in was asked nothing, and the emitter
+// refused every one, with no position (dom153's L2).
+type chanConvExpr struct {
+	typeAST []int32 // the channel type as a Type node's body (chanConvTypeAST)
+	target  string  // the type, for a message
+	at      Token   // the opening parenthesis
+	args    []Node  // what is converted: one value, or a count to report
+	rest    []Node  // the steps after the call converting
+}
+
+// chanConvTypeAST is the body of a Type node for an expression that is a channel
+// type written out, through any parentheses around it: `chan T`, `chan<- T`, and
+// `<-chan T`, a UnaryExpr whose one operator is the arrow and whose Factor opens
+// with "chan" -- `<-c` is a receive, and so is `<-(chan T)`. Any other shape is
+// false.
+func (f *File) chanConvTypeAST(x Node) ([]int32, bool) {
+	x = f.unparenOperand(x)
+	nodes := slices.Collect(it(x.ast))
+	for len(nodes) == 1 && (nodes[0].sym == Expression || nodes[0].sym == SimpleExpr || nodes[0].sym == Term) {
+		nodes = slices.Collect(it(nodes[0].ast))
+	}
+	if len(nodes) != 1 || nodes[0].sym != UnaryExpr {
+		return nil, false
+	}
+	kids := slices.Collect(it(nodes[0].ast))
+	var ast []int32
+	switch len(kids) {
+	case 1:
+	case 2:
+		op := slices.Collect(it(kids[0].ast))
+		if kids[0].sym != UnaryOp || len(op) != 1 || op[0].sym != 0 || f.ch(op[0].tok) != ARROW {
+			return nil, false
+		}
+		ast = append(ast, op[0].tok)
+	default:
+		return nil, false
+	}
+	fac := kids[len(kids)-1]
+	if fac.sym != Factor {
+		return nil, false
+	}
+	fk := slices.Collect(it(fac.ast))
+	if len(fk) < 2 || fk[0].sym != 0 || f.ch(fk[0].tok) != CHAN {
+		return nil, false
+	}
+	// `<-chan <-chan T` is a receive of `chan<- (chan T)` to the grammar, a
+	// grouping no type has: declined, and refused as before.
+	if len(ast) != 0 && fk[1].sym == 0 && f.ch(fk[1].tok) == ARROW {
+		return nil, false
+	}
+	// The Factor's children are the Type's own: "chan", its arrow, the element, a
+	// ChanElemType or an ArrowElemType, which the type's reader takes for a Type
+	// (baseSym), as pointerTypeAST hands them on.
+	for _, c := range fk {
+		switch {
+		case c.sym == 0:
+			ast = append(ast, c.tok)
+		case c.sym == CompositeLit || c.sym == FactorSuffix || c.sym == CallSuffix:
+			return nil, false
+		default:
+			ast = append(ast, encodeNode(c.sym, c.ast)...)
+		}
+	}
+	return ast, true
+}
+
+// chanConvOf recognises a Factor that is a conversion to a channel type written
+// out, `(chan int)(c)` and the steps after it.
+func (f *File) chanConvOf(fac Node) (chanConvExpr, bool) {
+	if fac.sym != Factor {
+		return chanConvExpr{}, false
+	}
+	kids := slices.Collect(it(fac.ast))
+	if len(kids) != 4 || kids[0].sym != 0 || f.ch(kids[0].tok) != LPAREN || kids[1].sym != Expression ||
+		kids[2].sym != 0 || f.ch(kids[2].tok) != RPAREN || kids[3].sym != FactorSuffix {
+		return chanConvExpr{}, false
+	}
+	return f.chanConvParts(f.tok(kids[0].tok), kids[1], slices.Collect(it(kids[3].ast)))
+}
+
+// chanConvOfHead is chanConvOf for a statement, `(chan<- int)(c) <- v`, which the
+// grammar parts differently: the parenthesised type is the head, and the call
+// converting is the first of the steps after it.
+func (f *File) chanConvOfHead(head Node, steps []Node) (chanConvExpr, bool) {
+	kids := slices.Collect(it(head.ast))
+	if len(kids) != 3 || kids[0].sym != 0 || f.ch(kids[0].tok) != LPAREN || kids[1].sym != Expression ||
+		kids[2].sym != 0 || f.ch(kids[2].tok) != RPAREN {
+		return chanConvExpr{}, false
+	}
+	return f.chanConvParts(f.tok(kids[0].tok), kids[1], steps)
+}
+
+// chanConvParts is a conversion to a channel type made of the parenthesised type,
+// written at at, and the steps after it, the first of which is the call converting.
+func (f *File) chanConvParts(at Token, typ Node, steps []Node) (chanConvExpr, bool) {
+	ast, ok := f.chanConvTypeAST(typ)
+	if !ok || len(steps) == 0 || steps[0].sym != CallSuffix {
+		return chanConvExpr{}, false
+	}
+	cc := chanConvExpr{typeAST: ast, target: f.exprSource(f.unparenOperand(typ)), at: at, rest: steps[1:]}
+	for a := range it(f.callArgList(steps[0]).ast) {
+		if a.sym == Expression {
+			cc.args = append(cc.args, a)
+		}
+	}
+	return cc, true
+}
+
+// sendHeadIsChanConv reports a send statement whose channel is a conversion to a
+// channel type written out, `(chan<- int)(c) <- v`: its head names nothing, and
+// the checks by name had nothing to ask.
+func (f *File) sendHeadIsChanConv(head, postfix Node) bool {
+	var steps []Node
+	for c := range it(postfix.ast) {
+		if c.sym == Selector || c.sym == Index || c.sym == CallSuffix {
+			steps = append(steps, c)
+		}
+	}
+	_, ok := f.chanConvOfHead(head, steps)
+	return ok
+}
+
+// chanConvType is the channel type a conversion converts to, with whatever
+// resolving it reports trimmed when quiet: checkChanConv reports it, once, and
+// every other question is that question again.
+func (f *File) chanConvType(s *Scope, cc chanConvExpr, quiet bool) (*TypeNodeChan, bool) {
+	n0 := len(f.errList)
+	t := f.typ(s, Node{sym: Type, ast: cc.typeAST})
+	if quiet {
+		f.errList = f.errList[:n0]
+	}
+	ch, ok := t.(*TypeNodeChan)
+	return ch, ok && ch.TypeNode != nil
+}
+
+// checkChanConv checks a conversion to a channel type written out: one value, nil
+// or a channel Go converts -- one whose underlying type is the type's, or a
+// bidirectional one of its element, which only narrows the direction (Go's
+// assignability, checkChanAssign's) -- and no step after it, a channel written out
+// having no field, method or element. An operand whose type cannot be followed is
+// let pass.
+func (f *File) checkChanConv(s *Scope, cc chanConvExpr) {
+	for _, a := range cc.args {
+		f.checkNames(s, a)
+	}
+	f.checkStepNames(s, cc.rest)
+	want, ok := f.chanConvType(s, cc, false)
+	if ok {
+		if str := f.typeNodeString(want, false); str != "" {
+			cc.target = str
+		}
+	}
+	switch {
+	case len(cc.args) == 0:
+		f.err(cc.at.Position(), "missing argument in conversion to %s", cc.target)
+		return
+	case len(cc.args) > 1:
+		f.err(f.tok(cc.args[1].Pos()).Position(), "too many arguments in conversion to %s", cc.target)
+		return
+	case !ok:
+		return
+	}
+	if !f.checkChanConvOperand(s, cc, want) {
+		return
+	}
+	if len(cc.rest) == 0 {
+		return
+	}
+	src := "(" + cc.target + ")(" + f.exprSource(cc.args[0]) + ")"
+	st := cc.rest[0]
+	switch st.sym {
+	case Index:
+		f.err(f.tok(st.Pos()).Position(), "invalid operation: cannot index %s (value of type %s)", src, cc.target)
+	case Selector:
+		name := selectorTok(f, st)
+		f.err(name.Position(), "%s.%s undefined (type %s has no field or method %s)", src, name.Src(), cc.target, name.Src())
+	case CallSuffix:
+		f.err(f.tok(st.Pos()).Position(), "invalid operation: cannot call non-function %s (value of type %s)", src, cc.target)
+	}
+}
+
+// checkChanConvOperand is checkChanConv's question of what is converted, and
+// reports whether it passed.
+func (f *File) checkChanConvOperand(s *Scope, cc chanConvExpr, want *TypeNodeChan) bool {
+	arg := cc.args[0]
+	if f.isNilOperand(arg) {
+		return true
+	}
+	pos := f.tok(arg.Pos()).Position()
+	haveTN, variable := f.exprChanTypeNode(s, arg)
+	hc, named := f.chanTypeUnder(s, haveTN)
+	if hc == nil {
+		// No channel: a value of a Kind, `(chan int)(5)`, or of another category.
+		if k, ok := f.exprType(s, arg); ok && kindCategory(k) != catUnknown {
+			f.err(pos, "cannot convert %s (%s) to type %s", f.exprSource(arg), f.convOperandDesc(s, arg, k), cc.target)
+			return false
+		}
+		if what, known := f.nonBoolOperand(s, arg); known && what != "a channel" {
+			f.err(pos, "cannot convert %s to type %s: it is %s", f.exprSource(arg), cc.target, what)
+			return false
+		}
+		return true
+	}
+	wi, hi := f.typeNodeIdentity(want.TypeNode), f.typeNodeIdentity(hc.TypeNode)
+	if wi == "" || hi == "" || wi == hi && (hc.Dir == want.Dir || hc.Dir == bothDir) {
+		return true
+	}
+	have := f.typeNodeString(haveTN, false)
+	if have == "" {
+		return true
+	}
+	mode := "value"
+	if variable {
+		mode = "variable"
+	}
+	if named != "" {
+		mode += " of chan type"
+	} else {
+		mode += " of type"
+	}
+	f.err(pos, "cannot convert %s (%s %s) to type %s", f.exprSource(arg), mode, have, cc.target)
+	return false
+}
+
 // litOrConvType is the type a composite literal or a conversion writes where n
 // stands -- `[3]int{...}`, `[...]int{1, 2}`, `Row{...}`, `geo.Buf{...}`, `Row(a)` --
 // through any parentheses and single-operand levels around it.
@@ -35667,6 +35944,25 @@ func (f *File) litOrConvType(s *Scope, n Node) (typeAt, bool) {
 	}
 	if t, ok := f.bracketConvType(s, n); ok {
 		return t, true
+	}
+	// `(chan int)(c)`, `(<-chan T)(x)`: the channel type written out.
+	if cc, ok := f.chanConvOf(n); ok {
+		if ch, ok := f.chanConvType(s, cc, true); ok && len(cc.rest) == 0 {
+			return typeAt{ch, s, f}, true
+		}
+		return typeAt{}, false
+	}
+	// `(Row)(a)`, `(C)(c)`: the conversion `Row(a)` is, in the parentheses a C cast
+	// suggests, typed as the bare one is below. A defined channel type's was typed by
+	// nothing, and `d := (C)(c); d <- 3` was "cannot send to non-channel" (dom153's
+	// L2).
+	if id, _, ok := f.parenNameConv(s, n); ok {
+		kids := slices.Collect(it(n.ast))
+		if steps := slices.Collect(it(kids[3].ast)); len(steps) == 1 {
+			if _, isType := s.find(id.Src()).(*TypeDeclaration); isType {
+				return typeAt{&TypeNodeIdent{Name: id}, s, f}, true
+			}
+		}
 	}
 	kids := slices.Collect(it(n.ast))
 	switch {
