@@ -891,6 +891,21 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   compared as the word TIMEOUT and never loaded, 65 here and 19 of four
   rounds before, these compared since, all 24 with five never on the
   board Go's lines up to the hang, host and board) -- 2
+- dom153 (2026-12-22/23), a fleet's firmware updates over a lossy radio
+  link (lukechampine.com/blake3's guts, blake3 and bao ported with their
+  tests, two field units on cogs verifying each image by its Bao tree), the
+  third round against rc.6's line, on master 4fca871: failed: a silent fault
+  (a failed assertion of an interface to another named in its panic no
+  method, or the wrong one, the helper asking a method's name alone;
+  eccd1b5; a conversion to an array or a slice type written out typed by
+  nothing, so Go's rejects of it built; 0c901ef; a channel variable declared
+  from a defined channel type's value losing the type's name, `var d D = x`
+  built; 45ad3b8), a loud fault fixed (append of a channel of another
+  element, stopped by the backend's warning; 45ad3b8), a loud gap fixed (a
+  conversion to a channel type written out, refused with no position, two
+  false refusals beside it; 45ad3b8), one listed (a type assertion past a
+  chain's first step, Go's rejects refused with no position, and
+  `(*pi).(*A)`) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1806,7 +1821,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   -Werror refuses as unused hid six of F2's silent rows as GCC FAIL.** **A
   run case written for a regression is built by the commit that had it:
   the amend's array was a [3]int, 12 bytes, under the size the first fix
-  asked, and passed by it.** (dom152's gates). **A
+  asked, and passed by it.** (dom152's gates). **A fix's rows are asked
+  without the shape they fix: the controls without the conversion built
+  two programs Go rejects on master, the conversion no part of either.**
+  (dom153, found/l2-chan-conv). **A
   pass over every program the probes left behind asks what the corpus does
   not: a domain program's parts are a package of several files, and the
   checker read one file's declaration by another's tokens.** (dom124). **A
@@ -2157,11 +2175,19 @@ section. A new finding goes there; the rule it leaves goes here too.
   each finding its own kind alone, and the interface's took the place of
   the method the type declares itself.** (dom149, selectorHitsOf;
   found/f1-shadowed-promoted).
+  **A message naming what a check found missing asks what the check
+  asks: implementsIface asked the signature and an embedded interface's
+  methods, the panic's helper the name alone, and it named no method or
+  the wrong one.** (dom153, holdsIfaceMethod; found/f1-assert-miss-sig).
 - **A question a walk answers is answered by the walk wherever it is asked: a field
   asked one step away read only the written type, and a table of test cases has
   none** (dom97, sweeps/anon-fields). **A walk that types a literal's variable
   reads every alternative of the Factor that makes a literal: a struct written out
   is one, and its fields were typed by nothing.** (dom125, litOrConvType)
+  **A conversion is typed where it stands as a literal is: `[32]byte(s)` was
+  asked what goes in, nothing typed what comes out, and append took a
+  [32]byte for a [31]byte.** (dom153, bracketConvType;
+  found/f2-array-conv-type)
 - **A table read by its value is asked by its key, and asked what else it holds: an
   empty struct's fields are nil, and so are an interface's** (isStruct, fieldEqCmp).
   **Two keys for one type are two tables: the reader asks by the key the writer
