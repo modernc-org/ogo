@@ -86,7 +86,7 @@ func main() {
 				if attempt == boardAttempts {
 					t.Fatalf("board output did not contain %q after %d attempts\ngot:\n%s", test.want, boardAttempts, out)
 				}
-				t.Logf("retry %d/%d (transient serial flake)", attempt, boardAttempts-1)
+				boardRetry(t, attempt, "", out)
 			}
 		})
 	}

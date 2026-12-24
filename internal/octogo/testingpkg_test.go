@@ -253,7 +253,7 @@ FAIL
 		if attempt == boardAttempts {
 			t.Fatalf("ogo test: %v\ngot:\n%s\nwant it to contain:\n%s", err, got, want)
 		}
-		t.Logf("retry %d/%d (transient serial flake)", attempt, boardAttempts-1)
+		boardRetry(t, attempt, "", string(out))
 	}
 }
 
@@ -370,7 +370,7 @@ $`)
 			if attempt == boardAttempts {
 				t.Fatalf("ogo test %q: %v\ngot:\n%s", c.args, err, got)
 			}
-			t.Logf("retry %d/%d (transient serial flake)", attempt, boardAttempts-1)
+			boardRetry(t, attempt, "", string(out))
 		}
 	}
 }
@@ -450,7 +450,7 @@ func BenchmarkSub(b *testing.B) {
 				if attempt == boardAttempts {
 					t.Fatalf("ogo test %v: %v\n%s\n%s", args, err, fmt.Sprintf(format, v...), got)
 				}
-				t.Logf("retry %d/%d: %s", attempt, boardAttempts-1, fmt.Sprintf(format, v...))
+				boardRetry(t, attempt, fmt.Sprintf(format, v...), string(out))
 			}
 			if err != nil {
 				bad("failed")
@@ -546,7 +546,7 @@ func TestOnBoardOgoTestNames(t *testing.T) {
 		if attempt == boardAttempts {
 			t.Fatalf("ogo test: %v\ngot:\n%s\nwant (go test):\n%s", err, got, want)
 		}
-		t.Logf("retry %d/%d (transient serial flake)", attempt, boardAttempts-1)
+		boardRetry(t, attempt, "", string(out))
 	}
 }
 

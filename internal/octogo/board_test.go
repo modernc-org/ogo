@@ -95,7 +95,7 @@ func TestOnBoardMultiPkg(t *testing.T) {
 			t.Errorf("board output did not contain %q after %d attempts\ngot:\n%s", multiPkgWant, boardAttempts, out)
 			return
 		}
-		t.Logf("retry %d/%d (transient serial flake)", attempt, boardAttempts-1)
+		boardRetry(t, attempt, "", out)
 	}
 }
 
@@ -263,7 +263,7 @@ func TestOnBoardSmith(t *testing.T) {
 						"\n--- program ---\n%s", want, boardAttempts, out, src)
 					return
 				}
-				t.Logf("retry %d/%d (transient serial flake)", attempt, boardAttempts-1)
+				boardRetry(t, attempt, "", out)
 			}
 		})
 	}
@@ -414,7 +414,7 @@ func TestOnBoard(t *testing.T) {
 			var matched bool
 			for attempt := 0; attempt < boardAttempts && !matched; attempt++ {
 				if attempt > 0 {
-					t.Logf("retry %d/%d (transient serial flake)", attempt, boardAttempts-1)
+					boardRetry(t, attempt, "", out)
 				}
 				out, matched = boardLoadGrace(ogo, port, bin, stop, grace)
 				if test.panics {
@@ -598,6 +598,91 @@ func listingFunc(line string) bool {
 // if a genuinely hung load ignores Ctrl-].
 func boardLoad(ogo, port, binary, stop string) (string, bool) {
 	return boardLoadGrace(ogo, port, binary, stop, 0)
+}
+
+// boardRetry logs that a board test loads a program again, and what the attempt
+// that failed printed. A log said only "retry" until 2026-12-24, and nothing
+// told the loader's failure -- its own ERROR line, the program never run --
+// from a program printing something else: dom153's gates retried one case
+// twice, and run alone it printed what it should three times and the fourth
+// load ended in the loader's "timeout waiting for checksum at end". reason is
+// what the test found wrong, "transient serial flake" where it says nothing
+// more, and with no reason the line holds those words, once: the gates count
+// retries by them.
+func boardRetry(t *testing.T, attempt int, reason, out string) {
+	t.Helper()
+	if reason == "" {
+		reason = "transient serial flake"
+	}
+	t.Logf("retry %d/%d (%s): attempt %d printed %s", attempt, boardAttempts-1, reason, attempt, boardRetryQuote(out))
+}
+
+// boardRetryMax is how much of a failed attempt's output boardRetry shows: its
+// first and its last boardRetryMax/2 bytes, where it is longer. The loader's
+// failure is a line of its own at the start or the end.
+const boardRetryMax = 512
+
+// boardRetryQuote renders a failed attempt's output for a retry's line: its
+// length, then a Go string literal that strconv.Unquote gives back byte for
+// byte, or where it is long two of them, its head and its tail. Every "-", and
+// the F of every "FAIL", is written as an escape: a retried `ogo test` prints
+// go test's lines, and the gates count the log's "--- PASS", "--- FAIL" and
+// "--- SKIP" and ask that it hold no "FAIL", so the counts are the tests' own.
+func boardRetryQuote(out string) string {
+	q := func(s string) string {
+		s = strconv.Quote(s)
+		s = strings.ReplaceAll(s, "-", `\x2d`)
+		return strings.ReplaceAll(s, "FAIL", `\x46AIL`)
+	}
+	if len(out) <= boardRetryMax {
+		return fmt.Sprintf("%d bytes: %s", len(out), q(out))
+	}
+	h := boardRetryMax / 2
+	return fmt.Sprintf("%d bytes, the middle %d not shown: %s ... %s", len(out), len(out)-2*h, q(out[:h]), q(out[len(out)-h:]))
+}
+
+// TestBoardRetryQuote holds a retry's rendering of a failed attempt to what it
+// says: one line, the output given back byte for byte by strconv.Unquote, its
+// head and its tail where it is long, and no "FAIL" or "--- " for a gate to
+// count, however much of go test's output the attempt printed.
+func TestBoardRetryQuote(t *testing.T) {
+	gotest := "=== RUN   TestA\n--- FAIL: TestA (0.00s)\n--- PASS: TestB (0.00s)\n--- SKIP: TestC (0.00s)\nFAIL\nexit status 1\n"
+	loader := "ERROR: timeout waiting for checksum at end: got 2\n"
+	odd := "\xff\x00\\x2d-\\-\"FAIL\"\r\n\u00c4"
+	long := strings.Repeat(gotest, 20) + loader
+	lit := regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
+	for _, out := range []string{"", loader, gotest, odd, gotest + odd, long} {
+		got := boardRetryQuote(out)
+		for _, bad := range []string{"FAIL", "--- ", "\n", "\r"} {
+			if strings.Contains(got, bad) {
+				t.Errorf("%q: the rendering holds %q:\n%s", out, bad, got)
+			}
+		}
+		if !strings.HasPrefix(got, fmt.Sprintf("%d bytes", len(out))) {
+			t.Errorf("%q: the rendering does not begin with its length: %s", out, got)
+		}
+		var back []string
+		for _, l := range lit.FindAllString(got, -1) {
+			u, err := strconv.Unquote(l)
+			if err != nil {
+				t.Fatalf("%q: %s does not unquote: %v", out, l, err)
+			}
+			back = append(back, u)
+		}
+		if len(out) <= boardRetryMax {
+			if len(back) != 1 || back[0] != out {
+				t.Errorf("%q: gives back %q", out, back)
+			}
+			continue
+		}
+		h := boardRetryMax / 2
+		if len(back) != 2 || back[0] != out[:h] || back[1] != out[len(out)-h:] {
+			t.Errorf("%q: gives back %q, want its first and last %d bytes", out, back, h)
+		}
+		if want := fmt.Sprintf("the middle %d not shown", len(out)-2*h); !strings.Contains(got, want) {
+			t.Errorf("%q: %s does not say %q", out, got, want)
+		}
+	}
 }
 
 // boardLoadGrace is boardLoad reading on for grace after stop has come, which is how

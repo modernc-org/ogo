@@ -262,7 +262,7 @@ func TestOnBoardExample(t *testing.T) {
 			var matched bool
 			for attempt := 0; attempt < boardAttempts && !matched; attempt++ {
 				if attempt > 0 {
-					t.Logf("retry %d/%d (transient serial flake)", attempt, boardAttempts-1)
+					boardRetry(t, attempt, "", out)
 				}
 				out, matched = boardLoad(ogo, port, bin, string(want))
 			}
