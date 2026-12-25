@@ -906,6 +906,19 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   false refusals beside it; 45ad3b8), one listed (a type assertion past a
   chain's first step, Go's rejects refused with no position, and
   `(*pi).(*A)`) -- 0
+- dom154 (2026-12-24/25), a pipeline inspection gauge's data logger
+  (github.com/pierrec/lz4/v4's lz4block, lz4stream, xxh32 and frame Reader,
+  Writer and CompressingReader ported with their tests, the sensors and the
+  logger on cogs writing LZ4 frames to flash, the station reading them back
+  on main), the first round after dom153's failed one, on master 0b3f448:
+  failed: a silent fault (a method or a field named _ selected, `t._()`,
+  `T._`, `s._ = 1`, `S{_: 1}`, and an interface declaring a method `_`, so
+  Go's rejects built; 7054579, 5e6849d, c833c5f), a loud fault fixed (two
+  `func _()`, C no compiler builds; d9be1b9), a false refusal fixed (two
+  methods named _ of one type; 7054579), a refusal with no position fixed (an
+  interface a package variable's initializer widens, still refused;
+  b244dc7), three listed (`[]byte("abcde")[:n]`; a call's value for a field of
+  no bytes and a package variable nothing uses, unused in the host's C) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1861,7 +1874,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   SO IS EVERY CHANGE TO A CHECK**. **A mutator that keeps programs valid is the
   emitter's probe; one that breaks them is the checker's**. **A program's own
   mutations are the run cases' mutations for the shapes it brings**. **A batch's
-  REJ/REJ list is a net too**. **When a mutant is taken, probe its line alone before
+  REJ/REJ list is a net too**. **A REJ/REJ whose refusals miss Go's line is
+  asked of that line alone: m0285's checker errors came first, and the
+  emitter's bound check, which refuses every row in Go's words, was never
+  reached.** (dom154, found/f1-const-slice-bound). **When a mutant is taken, probe its line alone before
   writing a rule: what is missing may be the variable's type.** **A harness's
   header is checked against what it runs** (run.py's twins, amd64 for 386).
   **A harness's filter of the loader's lines is asked of what the program
@@ -1893,7 +1909,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   nothing.** (dom152, mutate/run.py). **A capture a stop cuts is compared
   by its raw bytes: grep ends the cut line with a newline, and nine hangs
   read as a difference in their last line, each a prefix of Go's.** (the
-  old hangs, mutate/hangcmp.py).
+  old hangs, mutate/hangcmp.py). **A harness reading a child's status asks
+  what its language reports for a signal: Python's subprocess gives -9 where
+  bash gives 137, and a hang on both sides read as a DIFF.** (dom154,
+  tools/round/run154.py).
   **A harness's cap is asked of the program's size: run.py gave the twin's
   go build 120 s, and four twins of 600 KB built at once made 13 Go
   rejections no Go made.** (dom150, tools/round/run150b.py). **A
@@ -2179,6 +2198,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   asks: implementsIface asked the signature and an embedded interface's
   methods, the panic's helper the name alone, and it named no method or
   the wrong one.** (dom153, holdsIfaceMethod; found/f1-assert-miss-sig).
+  **A name Go declares and no selector can name is asked of the tokens: `_`
+  after a "." was a field or a method to every lookup, and `t._()` called a
+  method Go never finds.** (dom154, checkBlankSelectors;
+  found/l2-blank-funcs/rows).
 - **A question a walk answers is answered by the walk wherever it is asked: a field
   asked one step away read only the written type, and a table of test cases has
   none** (dom97, sweeps/anon-fields). **A walk that types a literal's variable
