@@ -54,6 +54,37 @@ const hangsFor = 3 * time.Second
 
 var emitRunCases = []emitRunCase{
 	{
+		// Functions and methods named _, which Go checks and nothing calls:
+		// two were `void _(void)` twice in the C, which neither compiler builds
+		// (dom154's L2; found/l2-blank-funcs). The stringers' compile-time
+		// checks go generate writes are such functions.
+		name: "functions and methods named _",
+		src: `type T int
+
+const a, b = 1, 2
+
+func _() {
+	var x [1]struct{}
+	_ = x[a-1]
+}
+
+func _() {
+	var x [1]struct{}
+	_ = x[b-2]
+}
+
+func (T) _() {}
+
+func (t *T) _(n int) int { return n + int(*t) }
+
+func main() {
+	var t T = 3
+	println(a+b, int(t))
+}
+`,
+		want: "3 3\n",
+	},
+	{
 		// A conversion to a channel type written out, `(chan int)(c)`,
 		// `(<-chan T)(x)`, `(chan<- T)(x)`, is its operand's cell wherever it
 		// stands; and a send to an element of a slice of an array of channels.

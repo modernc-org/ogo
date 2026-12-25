@@ -20,6 +20,14 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A build refused, loud: two functions or two methods of one type named
+  `_`**, which Go checks and nothing can call: `func _() { var x [1]struct{};
+  _ = x[a-1] }` twice, the compile-time checks `go generate`'s stringer writes,
+  were `void _(void)` twice in the C, "redefinition" in gcc and "redefining
+  function or subroutine" in the target's compiler, and `ogo build` called it a
+  fault of its own. Nothing of a function named `_` is written now; its body is
+  checked as before. Loud: no binary was ever wrong. Found by dom154,
+  github.com/pierrec/lz4's `func _()` checks beside its stringers.
 - **A wrong panic message, silent: a failed assertion of an interface to
   another named no missing method, or another than Go's**: `var v any = &t;
   j := v.(J)` of a `*T` whose `N(x int)` is J's `N(x int) int` of another

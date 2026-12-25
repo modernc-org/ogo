@@ -8599,7 +8599,7 @@ func (e *emitter) emitTopLevelDecl(ast []int32) {
 	for n := range it(ast) {
 		switch n.sym {
 		case FuncDecl:
-			if !e.unreachedMath(n.ast) {
+			if !e.unreachedMath(n.ast) && !e.blankFunc(n.ast) {
 				e.emitFuncDecl(n.ast)
 			}
 		case ConstDecl:
@@ -20952,12 +20952,23 @@ func (e *emitter) eachFuncDeclAST(ast []int32, fn func(d []int32)) {
 				continue
 			}
 			for d := range it(c.ast) {
-				if d.sym == FuncDecl && !e.unreachedMath(d.ast) {
+				if d.sym == FuncDecl && !e.unreachedMath(d.ast) && !e.blankFunc(d.ast) {
 					fn(d.ast)
 				}
 			}
 		}
 	}
+}
+
+// blankFunc reports whether d declares a function or a method named _. Go
+// checks its body, and nothing can call it or take its value: the checker has
+// done all there is to do, and the emitter writes nothing of it. Written, two
+// were `void _(void)` twice, a redefinition neither C compiler builds (dom154's
+// L2: lz4's compile-time checks beside its stringers, `func _() { var x
+// [1]struct{}; _ = x[a-1] }`).
+func (e *emitter) blankFunc(d []int32) bool {
+	name, _, _, _, ok := e.funcParts(d)
+	return ok && name == "_"
 }
 
 // funcDefCName is the C name a top-level function is defined and prototyped under.
