@@ -10020,7 +10020,9 @@ func (e *emitter) ifaceWidenFrom(target, iface string, rhs []int32, from string)
 	}
 	if e.pkgScope {
 		// A package variable's initializer has no frame to bind the value in.
-		e.fail("a package variable of interface type needs a variable to widen: declare one and use it")
+		// Refused where the value stands (dom154's L1: `var derived =
+		// wrap("%w", base)` of an error handed to `...any` had no position).
+		e.failAt(rhs, "a package variable of interface type needs a variable to widen: declare one and use it")
 		return ""
 	}
 	src := e.hoist(from, func() { e.emitExpr(rhs) })
@@ -10036,7 +10038,7 @@ func (e *emitter) ifaceWidenFrom(target, iface string, rhs []int32, from string)
 // temporary declared ahead of the statement, whose name stands there.
 func (e *emitter) ifaceWidenValue(iface string, rhs []int32, from string) (string, bool) {
 	if e.pkgScope {
-		e.fail("a package variable of interface type needs a variable to widen: declare one and use it")
+		e.failAt(rhs, "a package variable of interface type needs a variable to widen: declare one and use it")
 		return "", false
 	}
 	name := e.newTmp()
@@ -59433,7 +59435,7 @@ func (e *emitter) emitIfaceCompareC(op, lt, lct string, r Node) {
 			e.emit("(" + lt + ".vt " + eq + " " + name + ".vt" + join + lt + ".data " + eq + " " + name + ".data)")
 		case e.ifaceWidens(lct, rct):
 			if e.pkgScope {
-				e.fail("a package variable of interface type needs a variable to widen: declare one and use it")
+				e.failAt(r.ast, "a package variable of interface type needs a variable to widen: declare one and use it")
 				return
 			}
 			src, dst := e.newTmp(), e.newTmp()

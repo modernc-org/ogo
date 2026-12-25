@@ -6216,6 +6216,15 @@ func main() {
 			src:  "func main() {\n\tvar a [][]int\n\tprintln(a)\n}\n",
 			want: "main.ogo:3:10: printing a slice or array of []int is not supported yet",
 		},
+		{
+			// An interface a package variable's initializer widens to another
+			// has no frame to be bound in, and the refusal said so with no
+			// position (dom154's L1: lz4's `fmt.Errorf("%w: ...", err)` in a
+			// package variable).
+			name: "a package variable's initializer widening an interface",
+			src:  "import \"errors\"\n\nvar base = errors.New(\"base\")\n\nfunc wrap(format string, a ...any) error {\n\treturn a[0].(error)\n}\n\nvar derived = wrap(\"%w: more\", base)\n\nfunc main() {\n\tprintln(derived == base)\n}\n",
+			want: "main.ogo:9:32: a package variable of interface type needs a variable to widen",
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			fsys := fstest.MapFS{"main.ogo": &fstest.MapFile{Data: []byte(test.src)}}

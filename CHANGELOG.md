@@ -28,6 +28,13 @@ shipped section tells a reader on that version that they have behaviour they do 
   fault of its own. Nothing of a function named `_` is written now; its body is
   checked as before. Loud: no binary was ever wrong. Found by dom154,
   github.com/pierrec/lz4's `func _()` checks beside its stringers.
+- **A refusal with no position: an interface a package variable's
+  initializer widens to another**, `var derived = wrap("%w: more", base)` of
+  an error handed to a `...any` parameter, as lz4's `fmt.Errorf` in a package
+  variable is: "a package variable of interface type needs a variable to
+  widen" named no line. It names the value's now. Still refused: a package
+  variable's initializer has no frame to bind the widened value in. Found by
+  dom154.
 - **A wrong panic message, silent: a failed assertion of an interface to
   another named no missing method, or another than Go's**: `var v any = &t;
   j := v.(J)` of a `*T` whose `N(x int)` is J's `N(x int) int` of another
