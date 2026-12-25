@@ -1,0 +1,52 @@
+// Functions and methods named _ (dom154, beside its L2): Go checks their
+// bodies, and nothing can call them, select them or take their values. Several
+// of one type collide with nothing, a field named _ included, since Go's
+// uniqueness rules are about the non-blank names; an interface may declare no
+// method named _ at all. A selector of a blank method built before the fix,
+// `t._()` calling it: a program Go rejects.
+
+type T int
+
+func _() {}
+
+func _() {}
+
+func (T) _() {}
+
+func (*T) _(n int) int { return n }
+
+type S struct {
+	_ int
+	a int
+	T
+}
+
+func (S) _() {}
+
+func calls() {
+	var t T
+	// ERROR "type T has no method _"
+	t._()
+
+	// ERROR "T._ undefined"
+	f := T._
+	_ = f
+
+	var s S
+	// ERROR "type S has no method _"
+	s._()
+}
+
+type I interface {
+	M()
+	// ERROR "methods must have a unique non-blank name"
+	_()
+}
+
+func (T) M() {}
+
+func use() {
+	var t T
+	var i I = &t
+	i.M()
+}

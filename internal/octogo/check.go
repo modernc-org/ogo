@@ -33009,6 +33009,10 @@ func (f *File) interfaceType(s *Scope, n Node) (r *TypeNodeInterface) {
 		}
 		name := m.Name.Src()
 		if name == "_" {
+			// No method of an interface is blank: nothing could call it, and no
+			// type's method named _ is in its method set. It was skipped here,
+			// and `interface{ _() }` built (dom154's rows, beside L2).
+			f.err(m.Name.Position(), "methods must have a unique non-blank name")
 			continue
 		}
 		if seen[name] {
