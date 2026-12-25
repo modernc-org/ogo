@@ -28,14 +28,18 @@ shipped section tells a reader on that version that they have behaviour they do 
   fault of its own. Nothing of a function named `_` is written now; its body is
   checked as before. Loud: no binary was ever wrong. Found by dom154,
   github.com/pierrec/lz4's `func _()` checks beside its stringers.
-- **Programs Go rejects built, silent: a method named `_` selected, and an
-  interface declaring one**: `t._()` called a method `func (T) _()`, `s._()`
+- **Programs Go rejects built, silent: a method or a field named `_`
+  selected, and an interface declaring a method `_`**: `t._()` called a method `func (T) _()`, `s._()`
   called it promoted through an embedded field, and `f := T._` took it as a
   method expression, where Go says "t._ undefined (type T has no field or
   method _)"; and `type I interface { _() }` built, where Go says "methods
   must have a unique non-blank name". A method named `_` is in no method set
-  now, and an interface's is refused in Go's words. Found by dom154, the rows
-  of its L2 below.
+  now, and an interface's is refused in Go's words. And a blank field was
+  selected as any field: `s._ = 1`, `println(s._)` and a key, `S{_: 1}`,
+  built. Every selector of `_` is refused now, "cannot refer to blank field
+  or method", and the key as Go refuses it. In v1.0.0-rc.6, measured: ten of
+  the rows' programs Go rejects built there. Found by dom154, the rows of its
+  L2 below.
 - **A false refusal: two methods of one type named `_`**, `func (T) _() {}`
   beside `func (t *T) _(n int) int`, were refused "method T._ redeclared",
   where Go's rule is about the non-blank names. They build now, their bodies

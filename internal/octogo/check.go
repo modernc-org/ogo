@@ -710,6 +710,26 @@ type ifaceInit struct {
 	value Node
 }
 
+// checkBlankSelectors refuses every selector of the blank identifier, `x._`:
+// Go finds no field and no method named _, of any type, through any number of
+// steps or embedded fields, and no package declares one a qualified name could
+// reach, so the token `_` after a "." is an error wherever it stands. Read
+// off the tokens, it is one question for every shape a selector takes. Each
+// shape asked by its own lookup built: `s._ = 1` and `println(s._)` of a
+// struct's blank field, and `t._()` of a method named _ (dom154, the rows of
+// its L2).
+func (f *File) checkBlankSelectors() {
+	sc := f.parser.sc
+	for i := 0; i+1 < sc.Len(); i++ {
+		if Symbol(sc.Token(i).Ch) != PERIOD {
+			continue
+		}
+		if next := sc.Token(i + 1); Symbol(next.Ch) == IDENT && next.Src() == "_" {
+			f.err(next.Position(), "cannot refer to blank field or method")
+		}
+	}
+}
+
 // checkBodies walks a source file's function and method bodies (Phase 4).
 func (f *File) checkBodies(pkg *Scope, n Node) {
 	// A package variable of an interface type -- the compile-time assertion `var _
@@ -719,6 +739,7 @@ func (f *File) checkBodies(pkg *Scope, n Node) {
 		f.checkImplements(pkg, x.iface, x.value, "variable declaration")
 	}
 	f.checkDirectives(pkg, n)
+	f.checkBlankSelectors()
 	for n := range it(n.ast) {
 		if n.sym != TopLevelDecl {
 			continue
@@ -14783,7 +14804,8 @@ func (f *File) checkKeyedLit(s *Scope, t litType, names []Token, types []TypeNod
 			continue
 		}
 		name := key.Src()
-		if !slices.ContainsFunc(names, func(n Token) bool { return n.Src() == name }) {
+		// A blank field is no field a key can name (dom154, `S{_: 1}` built).
+		if name == "_" || !slices.ContainsFunc(names, func(n Token) bool { return n.Src() == name }) {
 			f.err(key.Position(), "unknown field %s in struct literal of type %s", name, t)
 			continue
 		}
