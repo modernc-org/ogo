@@ -28,6 +28,10 @@ shipped section tells a reader on that version that they have behaviour they do 
   fault of its own. Nothing of a function named `_` is written now; its body is
   checked as before. Loud: no binary was ever wrong. Found by dom154,
   github.com/pierrec/lz4's `func _()` checks beside its stringers.
+- **A false refusal: two methods of one type named `_`**, `func (T) _() {}`
+  beside `func (t *T) _(n int) int`, were refused "method T._ redeclared",
+  where Go's rule is about the non-blank names. They build now, their bodies
+  checked as any method's. Found by dom154's gates, a run case of L2's.
 - **A refusal with no position: an interface a package variable's
   initializer widens to another**, `var derived = wrap("%w: more", base)` of
   an error handed to a `...any` parameter, as lz4's `fmt.Errorf` in a package

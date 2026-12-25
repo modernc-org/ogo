@@ -18123,6 +18123,14 @@ func (f *File) registerMethod(s *Scope, n Node) {
 		}
 		td = target
 	}
+	if method.Src() == "_" {
+		// A method named _ is in no method set and nothing can select it: Go's
+		// uniqueness rules are about the non-blank names, so several of one type
+		// collide with nothing, a field named _ included. `func (T) _()` twice was
+		// refused "method T._ redeclared" (dom154, beside L2). Its body is checked
+		// as any method's.
+		return
+	}
 	// A field and a method of one name, an embedded field's included: Go refuses
 	// the method, and here the selector read the field and the method was never
 	// reachable, in silence.
