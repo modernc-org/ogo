@@ -919,6 +919,13 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   interface a package variable's initializer widens, still refused;
   b244dc7), three listed (`[]byte("abcde")[:n]`; a call's value for a field of
   no bytes and a package variable nothing uses, unused in the host's C) -- 0
+- dom155 (2026-12-25/26), a distribution substation's RTU and its control
+  centre over IEC 60870-5-104 (github.com/thinkgos/go-iecp5's asdu and cs104's
+  APCI and configuration ported with their tests, the session written at both
+  ends, the RTU and the plant on cogs, the centre on main across a WAN
+  outage), the first round after dom154's failed one, on master ed9fd7e:
+  clean, one listed row met again (a tests table's row holding a frame
+  literal taken to hold it in every part, dom75's) -- 1
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
