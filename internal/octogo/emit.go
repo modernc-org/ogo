@@ -7973,7 +7973,7 @@ func emitProgram(pkg *Package, w io.Writer, opts []EmitOption, rename map[string
 	// array of one byte however many, and the host's compiler, whose pointers are
 	// wider, asked nothing.
 	if len(e.layoutChecks) != 0 {
-		out.WriteString("\n#ifdef __FLEXC__\nstatic char ogo_layout_check[(" + strings.Join(e.layoutChecks, " && ") + ") ? 1 : -1];\n#endif\n")
+		out.WriteString("\n#ifdef __FLEXC__\nstatic char ogo_layout_check[(" + chainC(e.layoutChecks, "&&") + ") ? 1 : -1];\n#endif\n")
 	}
 	text := ensureStdint(insertStringLits(e.endProgramC(e.f64Section(out.Bytes()), endsCogs), e.stringLitDecls))
 	// The data the code main reaches does not name is not written (deaddata.go).
@@ -39126,7 +39126,34 @@ func (e *emitter) ifaceCaseCond(operand, operandIface, caseIface string) (string
 		// variable nothing read, which the host's compiler refuses under -Werror.
 		return "((void)" + e.varRef(operand) + ", 0)", nil, true
 	}
-	return strings.Join(conds, " || "), types, true
+	return chainC(conds, "||"), types, true
+}
+
+// flatChainTerms is the longest chain of && or || chainC writes as one run. The
+// target's compiler evaluates an expression to 80 levels deep (spin2cpp's
+// EvalExpr, MAX_DEPTH) and refuses a deeper one, "Expression too complicated or
+// symbol definition loop", and a run of n terms is n levels: an assertion to
+// fmt's Stringer over 187 types and a layout check of 151 sizes were C it
+// refused (dom156). 32 leaves the terms and what the chain stands in their
+// levels, and every chain a program had before is as long.
+const flatChainTerms = 32
+
+// chainC joins terms with op, && or ||, as C evaluates them: left to right, each
+// only where the ones before it leave the answer open. Past flatChainTerms the
+// run is halved into parenthesised runs, which the operator's associativity
+// leaves the same test in the same order, at a depth of the logarithm of the
+// count. Its terms are the emitter's lists -- the types implementing an
+// interface, the sizes a layout check holds, a struct's fields, a case's values
+// -- which a program's size decides, and the operands of a program's own run
+// of && and || (emitShortCircuit, shortCircuitC). A run of other operators,
+// `a + b + ...`, is written as the program writes it: regrouped, + of floats
+// would round otherwise, and past 79 terms it is the target's refusal still.
+func chainC(terms []string, op string) string {
+	if len(terms) <= flatChainTerms {
+		return strings.Join(terms, " "+op+" ")
+	}
+	mid := len(terms) / 2
+	return "(" + chainC(terms[:mid], op) + ") " + op + " (" + chainC(terms[mid:], op) + ")"
 }
 
 // ifaceImplementors names every type satisfying iface, sorted for reproducibility.
@@ -39550,7 +39577,7 @@ func (e *emitter) emitTypeSwitch(ts typeSwitch, cases []Node) {
 		} else {
 			e.emit(" else if (")
 		}
-		e.emit(strings.Join(conds, " || ") + ") {\n")
+		e.emit(chainC(conds, "||") + ") {\n")
 		e.indent++
 		if single && caseIface != "" {
 			// One INTERFACE named: Go binds the name at that interface, so what the
@@ -40338,12 +40365,11 @@ func (e *emitter) emitCaseCond(guardVar string, exprs []Node) {
 	if lazy {
 		e.emit(e.shortCircuitC(held))
 	} else {
+		texts := make([]string, len(held))
 		for i, h := range held {
-			if i != 0 {
-				e.emit(" || ")
-			}
-			e.emit(h[0].text)
+			texts[i] = h[0].text
 		}
+		e.emit(chainC(texts, "||"))
 	}
 	e.emit(")")
 }
@@ -59868,18 +59894,19 @@ func (e *emitter) structEqDef(ctype string) string {
 	} else {
 		b.WriteString("return ")
 	}
-	for i, fld := range fields {
-		if i > 0 {
-			b.WriteString(" && ")
-		}
+	// One term a field, joined by chainC: a struct of more fields than the
+	// target's compiler reads levels was a conjunction it refused.
+	terms := make([]string, 0, len(fields))
+	for _, fld := range fields {
 		nm := e.fieldIdent(fld.name)
 		l, r := "_ogo_l"+sel+nm, "_ogo_r"+sel+nm
 		if a := e.fieldDim(fld); a.bound != "" {
-			b.WriteString(arrayEqName(a) + "(" + l + ", " + r + ")")
+			terms = append(terms, arrayEqName(a)+"("+l+", "+r+")")
 			continue
 		}
-		b.WriteString(e.fieldEqCmp(fld.ctype, l, r))
+		terms = append(terms, e.fieldEqCmp(fld.ctype, l, r))
 	}
+	b.WriteString(chainC(terms, "&&"))
 	b.WriteString(";\n}\n")
 	return b.String()
 }
@@ -60437,24 +60464,20 @@ func (e *emitter) emitShortCircuit(kids []Node, group bool) bool {
 		return true
 	}
 	mixed := len(ors) > 1 && slices.ContainsFunc(ors, func(and [][]Node) bool { return len(and) > 1 })
+	// Joined by chainC, as the emitter's own chains are: a chain of 100 tests a
+	// program writes was refused by the target's compiler too (dom156's u1).
+	orTexts := make([]string, len(held))
 	for i, and := range held {
-		if i != 0 {
-			e.emit(" || ")
-		}
-		wrap := group && mixed && len(and) > 1
-		if wrap {
-			e.emit("(")
-		}
+		texts := make([]string, len(and))
 		for j, h := range and {
-			if j != 0 {
-				e.emit(" && ")
-			}
-			e.emit(h.text)
+			texts[j] = h.text
 		}
-		if wrap {
-			e.emit(")")
+		orTexts[i] = chainC(texts, "&&")
+		if group && mixed && len(and) > 1 {
+			orTexts[i] = "(" + orTexts[i] + ")"
 		}
 	}
+	e.emit(chainC(orTexts, "||"))
 	return true
 }
 
@@ -60489,7 +60512,7 @@ func (e *emitter) shortCircuitC(ors [][]heldOperand) string {
 			for _, h := range and[j:k] {
 				texts = append(texts, h.text)
 			}
-			run := append(slices.Clone(and[j].pro), t+" = "+strings.Join(texts, " && ")+";\n")
+			run := append(slices.Clone(and[j].pro), t+" = "+chainC(texts, "&&")+";\n")
 			if j == 0 {
 				group = append(group, run...)
 			} else {

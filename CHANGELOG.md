@@ -39,6 +39,20 @@ shipped section tells a reader on that version that they have behaviour they do 
   target's compiler, and `ogo build` called it a fault of its own. Loud: no
   binary was ever wrong. In v1.0.0-rc.6, measured. Found by dom156,
   knx-go's DescriptionRes.
+- **A build refused, loud: a run of more than 79 tests the C writes as one
+  expression**, which the target's compiler refuses, "Expression too
+  complicated or symbol definition loop" (it evaluates 80 levels), and
+  `ogo build` called a fault of its own: an assertion or a type switch case
+  of an interface, which tests every type implementing it, fmt's
+  `p.arg.(Stringer)` over 187 types among them; errors.As; the layout check,
+  a test for every `unsafe.Sizeof` site; `==` of a struct of more than 79
+  fields; a case of more than 79 values or tests; and a program's own run of
+  `&&` or `||` of more than 79 operands. Such a run is written in halves now,
+  the same tests in the same order. Still refused: a run of 80 operands or
+  more of any other operator, `a + b + ...`, and a type switch case naming
+  more than about 130 concrete types, for each of which the target's
+  compiler takes a cog register. Loud: no binary was ever wrong. In
+  v1.0.0-rc.6, measured. Found by dom156, knx-go's 174 DPTs under fmt.
 - **A false refusal: a field of a function type called on a variable of a
   type defined over a struct type**, `p.fn(21)` of a `p *R` for `type R B`
   and a `B struct { fn func(int) int }`, was refused "type R has no method
