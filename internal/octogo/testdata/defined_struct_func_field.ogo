@@ -1,0 +1,55 @@
+// A field of a function type called on a variable of a type defined over a
+// struct type (dom156, the sweep of its L1): `type R B` has B's fields, and
+// `p.fn(21)` of a `p *R` is a call through what the field holds. The checker
+// read R's fields off R's own declaration, which holds none, and refused
+// every such call "type R has no method fn"; the arguments are asked as any
+// call through a function value is, and a name R does not have is refused.
+
+type B struct {
+	x  int
+	fn func(int) int
+}
+
+type R B
+
+type R2 R
+
+func twice(n int) int { return 2 * n }
+
+func get(p *R) int {
+	p.fn = twice
+	return p.x*100 + p.fn(21)
+}
+
+func val(p R) int {
+	return p.fn(4)
+}
+
+func local() int {
+	var r R
+	r.fn = twice
+	q := &r
+	var r2 R2
+	r2.fn = twice
+	return r.fn(5) + q.fn(8) + r2.fn(1)
+}
+
+func rejects(p *R) {
+	var r R
+	// ERROR "cannot use .x.* in argument to"
+	_ = p.fn("x")
+
+	// ERROR "too many arguments in call to"
+	_ = r.fn(1, 2)
+
+	// ERROR "type R has no field nosuch|r.nosuch undefined"
+	r.nosuch = 1
+
+	// ERROR "type R has no method nosuch|p.nosuch undefined"
+	p.nosuch(1)
+}
+
+func main() {
+	var r R
+	println(get(&r), val(r), local())
+}

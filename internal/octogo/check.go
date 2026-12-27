@@ -15245,7 +15245,11 @@ func (f *File) structFieldsSeen(s *Scope, name string, seen map[*TypeDeclaration
 	if !ok || td.TypeSpec == nil {
 		return nil, false
 	}
-	st, ok := td.TypeSpec.TypeNode.(*TypeNodeStruct)
+	// A type defined over a struct type has its fields (definedStruct): asked
+	// of its own declaration alone, `type R B` had none, and a field of a
+	// function type called on a variable of R, `p.fn(21)`, was "type R has no
+	// method fn" (dom156, found/l1-defined-struct-slice/fields).
+	st, home, ok := f.definedStruct(td, home)
 	if !ok {
 		return nil, false
 	}

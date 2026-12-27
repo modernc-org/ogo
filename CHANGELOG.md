@@ -20,6 +20,13 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A false refusal: a field of a function type called on a variable of a
+  type defined over a struct type**, `p.fn(21)` of a `p *R` for `type R B`
+  and a `B struct { fn func(int) int }`, was refused "type R has no method
+  fn": the checker read R's fields off R's own declaration, which holds
+  none. It builds now, its arguments asked as any call through a function
+  value is. In v1.0.0-rc.6, measured. Found by dom156's sweep of its loud
+  fault of a slice of a type defined over a struct.
 - **A build refused, loud: two functions or two methods of one type named
   `_`**, which Go checks and nothing can call: `func _() { var x [1]struct{};
   _ = x[a-1] }` twice, the compile-time checks `go generate`'s stringer writes,
