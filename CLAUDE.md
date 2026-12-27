@@ -926,6 +926,16 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   outage), the first round after dom154's failed one, on master ed9fd7e:
   clean, one listed row met again (a tests table's row holding a frame
   literal taken to hold it in every part, dom75's) -- 1
+- dom156 (2026-12-26/27), an office floor's KNX/IP router
+  (github.com/vapourismo/knx-go's util, cemi, knxnet and dpt ported with their
+  tests, the tunnelling session written at both ends, the TP1 line and the
+  router on cogs, a panel, the BMS and a commissioning tool on main), the
+  second round after dom154's failed one, on master 606a594: clean, two loud
+  faults found (an expression past the backend's 79 terms, written over every
+  type implementing an interface or every Sizeof site, refused as a fault of
+  ogo's; a slice of a type defined over a struct holding a slice, C no
+  compiler builds), a board reset mid-run counted outside the program, its
+  binary holding no instruction that resets the chip (m0225) -- 2
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1929,7 +1939,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   that stops at a panic reads the panic's line to its end: the message is the
   program's output too** (dom98, mutate/panicmsg.py). **A mutant built to the
   original's binary is asked why: a change the compiler drops is in the bytes
-  before it is in any output** (dom101, mutate/prebuild.sh). **A crash a mutant
+  before it is in any output** (dom101, mutate/prebuild.sh). **A board run that
+  ends in the flash's banner asks the binary what can reset the chip: a fault
+  of the program's shows as a hang, garbage or a panic's line, and m0225's
+  listing held no HUBSET but the clock's, so the reset came from outside it,
+  the DTR line or the board's power.** (dom156, m0225). **A crash a mutant
   finds is asked for the program a user writes that reaches it: a loop that never
   runs is a switch that is off.** (dom102, doc/dead-block-store-crash.c).
   **A value Go leaves to the implementation is asked of gc's other ports before
@@ -2776,6 +2790,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   chain of else-if is a tree to its dead-register pass, eight jumps deep each
   way, and twenty tests ten times in one function kept the build past ten
   minutes where flat tests took 0.3 s.** (dom139, found/l2-iface-conv-chain).
+- **A chain the emitter writes over every type or every site of a program is
+  asked of the backend's depth: spin2cpp's EvalExpr stops at 80 terms, and an
+  assertion to fmt's Stringer over 187 types and a layout check of 151 sizes
+  were C the target's compiler refuses, reported as ogo's own fault.** (dom156,
+  found/l2-expr-depth).
 
 **The formatter**
 
