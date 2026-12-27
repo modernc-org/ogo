@@ -5043,6 +5043,12 @@ func (e *emitter) typedefDeps(ctypes []string) []string {
 		if _, isStruct := e.structs[name]; isStruct && strings.Contains(ct, "*") && !e.isAnonStructName(name) && !e.anonIfaceMinted[name] {
 			continue
 		}
+		// A type defined over a struct or an interface the forwards declare by
+		// its tag is declared with them too (resolveDefinedForwards), whether or
+		// not the fields it takes over are known yet here.
+		if _, fwd := e.definedFwd[name]; fwd && strings.Contains(ct, "*") {
+			continue
+		}
 		if !slices.Contains(deps, name) {
 			deps = append(deps, name)
 		}
@@ -7160,6 +7166,7 @@ func emitProgram(pkg *Package, w io.Writer, opts []EmitOption, rename map[string
 	// typedefs below are emitted before the constants themselves.
 	e.collectConstValues(pkgs)
 	forEachFile(func() { e.collectStructForwards(e.f.AST) })
+	e.resolveDefinedForwards()
 	e.w = &scratch
 	var specs []pendingSpec
 	forEachFile(func() { specs = append(specs, e.typeSpecsOf(e.f.AST)...) })
@@ -7362,6 +7369,7 @@ func emitProgram(pkg *Package, w io.Writer, opts []EmitOption, rename map[string
 			sliceCName(el))
 	}
 	e.aliasAnonStructs()
+	e.writeDefinedForwards(&forwards)
 	var typedefUnits bytes.Buffer
 	for _, u := range orderTypedefs(e.untieOutResults(e.typedefUnits)) {
 		typedefUnits.WriteString(u.text)
@@ -8261,6 +8269,9 @@ type emitter struct {
 	chanLenElems        map[string]bool          // element types whose ogo_chan_len_/ogo_chan_cap_ helpers len and cap of a channel call
 	chanReadyElems      map[string]bool          // element types whose ogo_chan_ready_ a standing offer asks of a receive clause (peekReady)
 	aliasOf             map[string]string        // `type A = B`: mangled alias name -> mangled target name
+	taggedFwd           map[string]bool          // a struct's or an interface's C name the forwards declare by its tag (collectStructForwards)
+	definedOver         []definedFwdSpec         // each `type R X` of a bare name X the forward pass met, in its order: resolveDefinedForwards' candidates
+	definedFwd          map[string]string        // a type defined over a tagged struct or interface, directly or through another: its C name -> its target's, its typedef written with the forwards (resolveDefinedForwards)
 	aliasLits           map[string]bool          // `type A = [2]int`: mangled names of the aliases of an array written out, which name no defined type
 	localTypes          map[string]string        // a LOCAL type declaration's source name -> its minted C name, per function
 	gotoTargets         map[string]bool          // labels a goto of the CURRENT function names, scanned before its body is emitted
@@ -8957,16 +8968,116 @@ func (e *emitter) collectStructForwards(ast []int32) {
 						e.emit("typedef struct " + e.ifaceVTName(mn) + " " + e.ifaceVTName(mn) + ";\n")
 						e.structs[mn] = nil
 						e.structs[e.ifaceVTName(mn)] = nil
+						e.markTaggedFwd(mn)
+						continue
 					}
 					if e.structTypeAST(typeAST) == nil {
+						if target, ok := e.definedTargetName(typeAST); ok {
+							e.definedOver = append(e.definedOver, definedFwdSpec{mn, target})
+						}
 						continue
 					}
 					e.structs[mn] = nil
 					e.emit("typedef struct " + mn + " " + mn + ";\n")
+					e.markTaggedFwd(mn)
 				}
 			}
 		}
 	}
+}
+
+func (e *emitter) markTaggedFwd(mn string) {
+	if e.taggedFwd == nil {
+		e.taggedFwd = map[string]bool{}
+	}
+	e.taggedFwd[mn] = true
+}
+
+// definedFwdSpec is a `type R X` the forward pass met: R's C name and X's.
+type definedFwdSpec struct {
+	name, target string
+}
+
+// definedTargetName answers the C name a type declared over a bare name, `type
+// R B` or `type R lib.B`, would be the typedef of, as the forward pass names
+// each tag: the name mangled into its package's namespace.
+func (e *emitter) definedTargetName(typeAST []int32) (string, bool) {
+	if !e.bareTypeName(typeAST) {
+		return "", false
+	}
+	nodes := slices.Collect(it(typeAST))
+	if len(nodes) == 1 {
+		return e.typeMangle(e.curPkgPrefix, e.src(nodes[0].tok)), true
+	}
+	prefix, ok := e.importQualifiers[e.src(nodes[0].tok)]
+	if !ok {
+		return "", false
+	}
+	return e.typeMangle(prefix, e.src(nodes[2].tok)), true
+}
+
+// resolveDefinedForwards picks out the types defined over a struct or an
+// interface the forwards declare by its tag, directly or through another such
+// type: `type R B` is `typedef B R;`, which is C wherever B's tag is, before B's
+// body. So R is declared with the forwards (writeDefinedForwards), and a pointer
+// to R, like a pointer to B, needs nothing more of the typedef section
+// (typedefDeps). Left a unit of the section, `typedef B R;` waited for B's
+// body, a slice of R was written ahead of it wherever the body waited for a
+// slice of its own, C no compiler builds (dom156, knxnet's DescriptionRes), and
+// a B holding a *R closed a cycle the section was written out of in no order.
+func (e *emitter) resolveDefinedForwards() {
+	for grew := true; grew; {
+		grew = false
+		for _, d := range e.definedOver {
+			if _, done := e.definedFwd[d.name]; done {
+				continue
+			}
+			if _, chained := e.definedFwd[d.target]; !e.taggedFwd[d.target] && !chained {
+				continue
+			}
+			if e.definedFwd == nil {
+				e.definedFwd = map[string]string{}
+			}
+			e.definedFwd[d.name] = d.target
+			grew = true
+		}
+	}
+}
+
+// writeDefinedForwards writes the typedef of each type resolveDefinedForwards
+// picked whose declaration took it (definedFwdUnit), each after its target's.
+func (e *emitter) writeDefinedForwards(w *bytes.Buffer) {
+	written := map[string]bool{}
+	for grew := true; grew; {
+		grew = false
+		for _, d := range e.definedOver {
+			target, ok := e.definedFwd[d.name]
+			if !ok || written[d.name] || !e.taggedFwd[target] && !written[target] {
+				continue
+			}
+			w.WriteString("typedef " + target + " " + d.name + ";\n")
+			written[d.name] = true
+			grew = true
+		}
+	}
+}
+
+// definedFwdUnit adds the typedef section's unit of mn, a type defined over
+// target, when resolveDefinedForwards picked it: no text, the typedef being the
+// forwards', and target's body for what a unit holding a value of mn waits for.
+// A target the forward pass named otherwise than cType does is an internal
+// fault, said rather than written: the forwards would declare another name.
+func (e *emitter) definedFwdUnit(mn, target string) bool {
+	t, ok := e.definedFwd[mn]
+	if !ok {
+		return false
+	}
+	if t != target {
+		e.fail("internal error: the forwards declare %s over %s, and the type is over %s", mn, t, target)
+		return true
+	}
+	e.addTypedef(mn, "", target)
+	return true
 }
 
 // structTypedefText renders a struct's tagged C body, `struct N { ... };`, with
@@ -9282,7 +9393,9 @@ func (e *emitter) collectTypeSpec(n Node) {
 		e.aliasOf[mn] = underlying
 		e.interfaceTypes[mn] = true
 		e.ifaceMethods[mn] = e.ifaceMethods[underlying]
-		e.addTypedef(mn, "typedef "+underlying+" "+mn+";\n", underlying)
+		if !e.definedFwdUnit(mn, underlying) {
+			e.addTypedef(mn, "typedef "+underlying+" "+mn+";\n", underlying)
+		}
 		return
 	}
 	e.namedTypes[mn] = true
@@ -9292,7 +9405,9 @@ func (e *emitter) collectTypeSpec(n Node) {
 	// channel's own typedef moved into this section (it used to be emitted with
 	// the helpers, after it, so a typedef naming it here named a type C had not
 	// seen); the dependency is what orders the two now.
-	e.addTypedef(mn, "typedef "+underlying+" "+mn+";\n", underlying)
+	if !e.definedFwdUnit(mn, underlying) {
+		e.addTypedef(mn, "typedef "+underlying+" "+mn+";\n", underlying)
+	}
 }
 
 // selfResultFuncSig recognises `func Signature` whose one result is the type being

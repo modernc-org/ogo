@@ -20,6 +20,25 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A wrong binary, silent: a struct holding by value a type defined over a
+  struct that holds a pointer to it**, `type B struct { x int; next *R }`,
+  `type R B` and a `struct { r R; y int }`: the typedefs of B and R waited on
+  each other, the C declared the holding struct before B's body, and gcc
+  refused it, "field has incomplete type", where the target's compiler built
+  a binary placing what follows the struct as if R had no bytes. On a
+  P2-EDGE such programs printed the struct's other fields, the variables
+  after it and a copy passed by value wrong, or hung before their first
+  line; a local holder printed right. A type defined over a struct or an
+  interface by name is declared with the structs' forward declarations now,
+  before any type's body. In v1.0.0-rc.6, measured. Found by dom156's sweep
+  of the slice's fault in the next entry.
+- **A build refused, loud: a slice of a type defined over a struct holding a
+  slice**, `type R B` of a `B struct { fs []F }` beside a `[]R`, and so where
+  B held an array of slices or a struct holding one: the C declared the
+  slice of R before `typedef B R;`, "unknown type name" to gcc and to the
+  target's compiler, and `ogo build` called it a fault of its own. Loud: no
+  binary was ever wrong. In v1.0.0-rc.6, measured. Found by dom156,
+  knx-go's DescriptionRes.
 - **A false refusal: a field of a function type called on a variable of a
   type defined over a struct type**, `p.fn(21)` of a `p *R` for `type R B`
   and a `B struct { fn func(int) int }`, was refused "type R has no method
