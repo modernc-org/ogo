@@ -20,6 +20,21 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A build refused, loud: a method whose result travels through an out
+  parameter, called on a parenthesised call where a value stands**,
+  `p.Dot((a0.Add(a1.V)).Add(b0.Add(b1.V)))` of a struct of three float64s:
+  the C called the method with no out parameter. gcc refused it, and so did
+  the target's compiler, or it warned, which `ogo build` refuses. So it was
+  for a struct of more than 16 bytes, which the target's compiler would
+  return on its heap, and for a struct holding an array, with a call in
+  parentheses as the head, `(a.Add(b)).Add(c)`, `(mk()).Add(c)` and the
+  same in two pairs, wherever a value goes but a call statement. The call is
+  a statement into a temporary of the frame now, as `a.Add(b).Add(c)` is
+  written. Loud: no binary was ever wrong. 108 of the sweep's 360 rows by
+  master before the fix, whose emitParenMethod is v1.0.0-rc.6's byte for
+  byte; by the source since v0.43.0 for a struct holding an array and v0.55.0
+  for one the heap would return. Found by dom157, github.com/golang/geo's edge
+  crossings.
 - **A wrong binary, silent: a struct holding by value a type defined over a
   struct that holds a pointer to it**, `type B struct { x int; next *R }`,
   `type R B` and a `struct { r R; y int }`: the typedefs of B and R waited on

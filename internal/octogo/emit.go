@@ -34985,11 +34985,30 @@ func (e *emitter) emitParenMethod(kids []Node) bool {
 			// is Go's order.
 			recv = e.pairArg([]string{ct}, 0, len(e.callArgExprs(steps[i+1].ast)) == 0, recv)
 		}
-		args := e.argsCText(cname, steps[i+1].ast)
-		if args != "" {
-			args = ", " + args
+		if rt, isOut := e.funcStructRet[cname]; isOut {
+			// A result the call writes through its out parameter (funcStructRet), a
+			// struct holding an array or one the target's compiler would return on
+			// its heap: the call is a statement into a temporary of this frame, the
+			// receiver leading and the out parameter after it (outCallC), once per
+			// occurrence (structOutCallC), as the chain's own path writes
+			// `a.Add(b).Add(c)`. Written as a value, `(a.Add(b)).Add(c)` of a
+			// struct of three float64s handed the call no out parameter, C neither
+			// gcc nor the target's compiler builds (dom157's l4).
+			r, call := recv, steps[i+1]
+			text = e.structOutCallC(call.Pos(), rt, func(tmp string) string {
+				out := cname + "(" + r + ", &" + tmp
+				if args := e.argsCText(cname, call.ast); args != "" {
+					out += ", " + args
+				}
+				return out + ")"
+			})
+		} else {
+			args := e.argsCText(cname, steps[i+1].ast)
+			if args != "" {
+				args = ", " + args
+			}
+			text = cname + "(" + recv + args + ")"
 		}
-		text = cname + "(" + recv + args + ")"
 		if i+2 < len(steps) {
 			// Another call follows, so this one's single result is its receiver. A
 			// method with none, or with several, ends the chain here and is left to
