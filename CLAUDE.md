@@ -949,11 +949,13 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   cell unions and region coverer ported with their tests, the exact
   predicates over exact binary floats in math/big's place, AIS on a cog, the
   harbour's zones as S2 regions), the first round after dom156's failed one,
-  on master de2cc0c: clean, one loud fault found (a method of a struct result
-  returned through an out parameter, called on a parenthesised call where a
-  value stands, C no compiler builds), one loud gap (`r := I(mk(3))` of a
-  value refused with no position), two listed rows met again (dom106's;
-  dom75's) -- 1
+  on master de2cc0c: clean, one loud fault fixed after the round (a method of
+  a struct result returned through an out parameter, called on a
+  parenthesised call where a value stands, C no compiler builds; d659399),
+  one loud gap (`r := I(mk(3))` of a value refused with no position), one
+  listed (a method of a defined array result on a parenthesised head where a
+  value stands, refused with no position), two listed rows met again
+  (dom106's; dom75's) -- 1
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -2669,7 +2671,12 @@ section. A new finding goes there; the rule it leaves goes here too.
   promise the language makes about the hardware is checked in the listing**
   (`__system___gc_` in it is the backend's heap). **A copy the backend makes for a
   call is asked where it is given back: a function with no frame gives back
-  nothing, and every listing is read for one** (dom78, stackGivenBack).
+  nothing, and every listing is read for one** (dom78, stackGivenBack). **A
+  lowering a call's result is given is asked of every path that writes the
+  call: the chain's path handed a struct result its out parameter, and
+  emitParenMethod, which writes a method on a parenthesised head, wrote the
+  call as a value with none.** (dom157, structOutCallC;
+  found/l4-paren-call-outparam).
 - **A GOROUTINE'S STACK IS READ OFF THE LISTING**: **A listing is a probe of what
   the C costs**; **a bound with no answer still has a floor**; **A size taken as
   asked is still held to the floor the build knows: what the user gave is no reason
