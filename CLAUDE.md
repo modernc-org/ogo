@@ -930,12 +930,20 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   (github.com/vapourismo/knx-go's util, cemi, knxnet and dpt ported with their
   tests, the tunnelling session written at both ends, the TP1 line and the
   router on cogs, a panel, the BMS and a commissioning tool on main), the
-  second round after dom154's failed one, on master 606a594: clean, two loud
-  faults found (an expression past the backend's 79 terms, written over every
-  type implementing an interface or every Sizeof site, refused as a fault of
-  ogo's; a slice of a type defined over a struct holding a slice, C no
-  compiler builds), a board reset mid-run counted outside the program, its
-  binary holding no instruction that resets the chip (m0225) -- 2
+  second round after dom154's failed one, on master 606a594: failed: a
+  silent fault, found sweeping its loud fault's row (a struct holding by
+  value a type defined over a struct that points to it, declared before
+  the struct's body, C gcc refuses and the target's compiler built with
+  what follows laid out as if the type had no bytes, wrong on the board;
+  30bed27), two loud faults fixed (an expression past the backend's 79
+  terms, written over every type implementing an interface or every Sizeof
+  site, refused as a fault of ogo's; 167070e; a slice of a type defined
+  over a struct holding a slice, C no compiler builds; 30bed27), a false
+  refusal fixed (a field of a function type called on a variable of such a
+  type; c921d2f), two listed (a run of 80 operands of another operator, `a
+  + b + ...`; a type switch case of about 130 concrete types, past a cog's
+  registers), a board reset mid-run counted outside the program, its
+  binary holding no instruction that resets the chip (m0225) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1882,6 +1890,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   condition read by an outer variable's type was a wrong answer wherever C
   converted the types instead of refusing them.** (dom148,
   found/f1-for-header-names).
+  **C the host's compiler refuses is built for the target before its row is
+  called loud: gcc refused a struct holding an incomplete R, and the
+  target's compiler built it, what follows laid out as if R had no
+  bytes.** (dom156, found/l1-defined-struct-slice/cycle).
   A sweep's
   accessors record ORDER, `calls = calls*10 + k`, not a count ("Process rules
   learned the hard way").
@@ -1929,7 +1941,9 @@ section. A new finding goes there; the rule it leaves goes here too.
   old hangs, mutate/hangcmp.py). **A harness reading a child's status asks
   what its language reports for a signal: Python's subprocess gives -9 where
   bash gives 137, and a hang on both sides read as a DIFF.** (dom154,
-  tools/round/run154.py).
+  tools/round/run154.py). **A gate's status is the test's, not its
+  report's: a step that printed exit=1 and ended with an echo committed two
+  trees a spec failed in.** (dom156, tools/round/split156.sh).
   **A harness's cap is asked of the program's size: run.py gave the twin's
   go build 120 s, and four twins of 600 KB built at once made 13 Go
   rejections no Go made.** (dom150, tools/round/run150b.py). **A
