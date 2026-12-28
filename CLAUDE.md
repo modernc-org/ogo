@@ -944,6 +944,16 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   + b + ...`; a type switch case of about 130 concrete types, past a cog's
   registers), a board reset mid-run counted outside the program, its
   binary holding no instruction that resets the chip (m0225) -- 0
+- dom157 (2026-12-28), a harbour's vessel traffic service
+  (github.com/golang/geo's s1, r1, r2, r3 and s2's cells, caps, rectangles,
+  cell unions and region coverer ported with their tests, the exact
+  predicates over exact binary floats in math/big's place, AIS on a cog, the
+  harbour's zones as S2 regions), the first round after dom156's failed one,
+  on master de2cc0c: clean, one loud fault found (a method of a struct result
+  returned through an out parameter, called on a parenthesised call where a
+  value stands, C no compiler builds), one loud gap (`r := I(mk(3))` of a
+  value refused with no position), two listed rows met again (dom106's;
+  dom75's) -- 1
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1837,6 +1847,13 @@ section. A new finding goes there; the rule it leaves goes here too.
   tile map kept its tiles' data above what ReadTileData read, and the rewind
   freed 389 of 1,778 hashes until the map and its data had their room before
   the loop.** (dom147, tools/testedits.py).
+  **A tool that rewrites a loop it finds by the head's text names every head
+  it does not read: passmarks.py's pattern ended at the brace, a comment after
+  the brace hid four scaled loops, and each pass would have kept what it
+  made.** (dom157, tools/passmarks.py). **A program scaled for the board's
+  time is sized again: the scaled tests drew other random numbers, and
+  s2cover's cellIDs, sized at the unscaled draws' highs, ran out on both
+  sides.** (dom157, tools/measure.sh).
   **An arena's high mark is an output: a call made twice that hands back the
   same value prints nothing else wrong, and the mark stood 960 bytes over
   Go's.** (dom136, blockVecs). **A pool's high mark is an output where the
@@ -2629,6 +2646,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   what each branch storing it costs the cog: a switch returning (int, bool,
   int) kept four registers a case, where (int, int, int), returned in
   registers, kept none.** (dom128, found/f1-outparam-switch-registers)
+  **A function the backend's register limit refuses is the function with its
+  callees inlined: a count of each function's own locals named ten others,
+  the search kept each with its callees two levels down, and seven functions
+  past the cog's pool showed only once the limit was passed.** (dom157,
+  tools/regfind2.py)
 - **A CALL IS DEAR, AND THE BACKEND INLINES WHAT IT IS TOLD TO**: **every inlined
   copy brings the registers of its locals to where it lands**; **A policy is
   measured by what it breaks**; **no program fails to build for having been made
