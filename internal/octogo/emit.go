@@ -28203,7 +28203,11 @@ func (e *emitter) emitArrayLitVarNamed(name string, typeAST []int32, lit Node, s
 		// array" about `[0]int{}` and the host's "excess elements", so -- as for a
 		// zero-length declaration with no literal -- there is no initializer. An
 		// empty `[...]int{}` is one, its length being what the literal supplies.
-		if a.bound == "0" {
+		// So is an array with an empty extent further in, `[2][0]int{{}, {}}`,
+		// whose rows were written `{0}` each, which gcc refuses and the target's
+		// compiler crashed on at file scope (v1.0.0-rc.7's measurement,
+		// gaps7/new/F4-zero-array-elems-lit), where its values do nothing.
+		if a.bound == "0" || slices.Contains(a.bounds(), "0") && e.litValuesInert(values) {
 			lead()
 			e.emit(a.elem + " " + declName + a.declSuffix() + ";\n")
 			return
@@ -28320,6 +28324,18 @@ func (e *emitter) emitSliceLitVar(name, elem, cname string, lit Node, values []*
 		e.emit(cname + " " + declName + " = {" + backing + ", 0, 0};\n")
 		return
 	}
+	// Elements of an array with an empty extent, `[][0]int{{}, {}}`, have no bytes
+	// to write: the backing is declared without an initializer, as the array of
+	// them is (emitArrayLitVarNamed), where the values do nothing. Written `{0}`
+	// each, they were C gcc refuses, and at file scope the target's compiler
+	// crashed on them (v1.0.0-rc.7's measurement, gaps7/new/F4-zero-array-elems-lit).
+	if a, isArr := e.namedArrays[elem]; isArr && slices.Contains(a.bounds(), "0") && e.litValuesInert(values) {
+		lead()
+		e.emit(decl + " " + backing + "[" + n + "]" + suffix + ";\n")
+		lead()
+		e.emit(cname + " " + declName + " = {" + backing + ", " + n + ", " + n + "};\n")
+		return
+	}
 	// A file-scope backing array whose elements are not all constant cannot be
 	// written as a static initializer -- C evaluates one at compile time. It is
 	// zeroed and filled at package initialization instead, exactly as a package
@@ -28396,6 +28412,18 @@ func (e *emitter) emitSliceLitVar(name, elem, cname string, lit Node, values []*
 	}
 	lead()
 	e.emit(cname + " " + declName + " = {" + backing + ", " + n + ", " + n + "};\n")
+}
+
+// litValuesInert reports whether no value of a literal does anything or may panic
+// where it is evaluated (exprHasEffect, exprMayPanic): such values need not be
+// written where their storage has no bytes.
+func (e *emitter) litValuesInert(values []*Node) bool {
+	for _, v := range values {
+		if v != nil && (e.exprHasEffect(v.ast) || e.exprMayPanic(v.ast)) {
+			return false
+		}
+	}
+	return true
 }
 
 // sameArrayType reports whether a literal's bracketed type is the array type
@@ -29048,6 +29076,10 @@ func (e *emitter) pkgSliceLitVar(elem, cname string, lit Node) (string, bool) {
 	e.pkgLitObjects = append(e.pkgLitObjects,
 		"static "+elem+" "+backing+"["+n+"];",
 		"static "+cname+" "+name+" = {"+backing+", "+n+", "+n+"};")
+	// Elements with an empty extent have no bytes to copy in (emitSliceLitVar).
+	if a, isArr := e.namedArrays[elem]; isArr && slices.Contains(a.bounds(), "0") && e.litValuesInert(values) {
+		return name, true
+	}
 	text := e.captureC(func() {
 		defer e.bindLitValues(lit)()
 		e.emitPositionalValues(values, elem)
@@ -34760,14 +34792,62 @@ func (e *emitter) parenChainType(kids []Node) (string, bool) {
 	if !ok || ct == "" {
 		return "", false
 	}
-	cur, ok := e.accessChainTypeAt(e.plainOrSlice(ct), steps, true)
-	if !ok || len(cur.dims) != 0 {
-		return "", false
+	// An ASSERTION among the steps, `(r.src).(*A)` or `(r).src.(J).f`, yields the
+	// type it asserts, and the steps after it read that. The walk took it for a
+	// field it could not find, so the value was typed by nothing: handed where an
+	// interface stands, `useAny((r.src).(*A))`, it went bare, the C neither
+	// compiler builds, and `var a any = (r.src).(*A)` was refused as no address
+	// (v1.0.0-rc.7's measurement, gaps7/new/F1-paren-assert-iface).
+	for {
+		i := slices.IndexFunc(steps, isAssertSelector)
+		run := steps
+		if i >= 0 {
+			run = steps[:i]
+		}
+		if len(run) != 0 {
+			cur, ok := e.accessChainTypeAt(e.plainOrSlice(ct), run, true)
+			if !ok || len(cur.dims) != 0 {
+				return "", false
+			}
+			if cur.slice {
+				if ct, ok = e.chainValueCType(cur); !ok {
+					return "", false
+				}
+			} else if ct = cur.ctype; ct == "" {
+				return "", false
+			}
+		}
+		if i < 0 {
+			return ct, true
+		}
+		if !e.isIfaceCType(e.underlyingCType(ct)) {
+			return "", false
+		}
+		target, targetIsIface, ok := e.assertedTargetC(steps[i])
+		if !ok {
+			return "", false
+		}
+		if ct = target; !targetIsIface {
+			ct = target + "*"
+		}
+		if steps = steps[i+1:]; len(steps) == 0 {
+			return ct, true
+		}
 	}
-	if cur.slice {
-		return e.chainValueCType(cur)
+}
+
+// isAssertSelector reports whether a Selector step is a type assertion, ".(T)":
+// the grammar gives both a Selector, and only the assertion carries a Type.
+func isAssertSelector(n Node) bool {
+	if n.sym != Selector {
+		return false
 	}
-	return cur.ctype, cur.ctype != ""
+	for c := range it(n.ast) {
+		if c.sym == Type {
+			return true
+		}
+	}
+	return false
 }
 
 // parenMethodResultType types `(expr).M(...)` as its last method's result, which
@@ -47292,6 +47372,19 @@ func (e *emitter) hoistPrintArgs(args []Node, lead bool) bool {
 var checkCalls = []string{"ogo_nil_", "ogo_bound", "ogo_sbound", "ogo_reslice", "ogo_nonzero",
 	"ogo_div_", "ogo_mod_", "ogo_shl_", "ogo_shr_", "ogo_arrptr_", "ogo_uslice_", "ogo_panic"}
 
+// evalMayPanic evaluates, for the panic it may make, an argument a print writes
+// without its value -- an array of no elements, "[]" -- where exprMayPanic says it
+// may: `printf("%v\n", a[j])` of a `[2][0]int` printed "[]" past the end, where Go
+// panics (v1.0.0-rc.7's measurement, gaps7/new/F3-empty-array-print). It runs
+// ahead of the statement, as evalTypeOnlyArg's does, so the print writes nothing
+// of its line first: Go evaluates every argument before it writes any.
+func (e *emitter) evalMayPanic(arg Node, value func()) {
+	if !e.exprMayPanic(arg.ast) {
+		return
+	}
+	e.prologue = append(e.prologue, "(void)("+e.captureC(value)+");\n")
+}
+
 // printArgMayPanic reports whether a print argument may panic where it is
 // evaluated: its C, or what it binds ahead of the statement, calls a check
 // (checkCalls). The build's own checks answer, so an unchecked build's arguments
@@ -48043,6 +48136,10 @@ func (e *emitter) emitPrintfFormat(what, format string, rest []Node, at []int32)
 // is folded into the format -- and the argument went with it: `printf("%T\n",
 // tick())` never called tick, where Go evaluates every argument. An argument the
 // print already bound to a temporary, or one a deferred print captured, has run.
+// So does one that may PANIC where it is evaluated (exprMayPanic), with no effect
+// to the walk: `printf("%T\n", 7/z)` of a zero z, a nil pointer's field, an index
+// past the end or a failed assertion printed the type and went on, where Go panics
+// (v1.0.0-rc.7's measurement, gaps7/new/F2-printfT-eval).
 func (e *emitter) evalTypeOnlyArg(idx int, arg Node) {
 	if i := idx + e.deferReplayOff; e.deferReplay >= 0 && i < len(e.deferReplayArgs) && !e.deferReplayArgs[i].inline {
 		// Captured at the defer, and read by nothing but this.
@@ -48062,7 +48159,7 @@ func (e *emitter) evalTypeOnlyArg(idx int, arg Node) {
 	if e.deferReplay >= 0 {
 		return
 	}
-	if !e.exprHasEffect(arg.ast) {
+	if !e.exprHasEffect(arg.ast) && !e.exprMayPanic(arg.ast) {
 		// A variable %T is the only reader of is a C variable nothing reads, which
 		// the host's compiler refuses where Go counts the %T as a use: `p := P{1};
 		// printf("%T", p)`. Marked read, which costs the target nothing.
@@ -48366,6 +48463,7 @@ func (e *emitter) emitStringerElems(idx int, arg Node, verb byte, value func()) 
 	// An array of no elements prints as nothing between the brackets, and C has no
 	// value of such an array to take a header over.
 	if bound == "0" && !e.exprHasEffect(arg.ast) {
+		e.evalMayPanic(arg, value)
 		e.ind()
 		e.emit("printf(\"[]\");\n")
 		return true
@@ -49176,6 +49274,7 @@ func (e *emitter) emitStructPrintVerb(idx int, arg Node, plus bool, value func()
 	// An array of no elements prints as nothing between the brackets, and C has no
 	// value of such an array to take a header over.
 	if bound == "0" && !e.exprHasEffect(arg.ast) {
+		e.evalMayPanic(arg, value)
 		e.ind()
 		e.emit("printf(\"[]\");\n")
 		return true, true
@@ -49735,6 +49834,7 @@ func (e *emitter) emitElementwiseVerb(item printfItem, idx int, arg Node, value 
 		}
 	}
 	if bound == "0" && !e.exprHasEffect(arg.ast) {
+		e.evalMayPanic(arg, value)
 		e.ind()
 		e.emit("printf(\"[]\");\n")
 		return true, true
@@ -50330,6 +50430,7 @@ func (e *emitter) emitPrintOne(newline bool, idx int, arg Node) {
 				e.failAt(arg.ast, "cannot print this array: it has no elements, and computing it does something")
 				return
 			}
+			e.evalMayPanic(arg, func() { e.emitExpr(arg.ast) })
 			if newline {
 				text += "\\n"
 			}
@@ -51317,6 +51418,32 @@ func (e *emitter) spliceParenChain(kids []Node) (Node, bool) {
 		suffix = append(suffix, encodeNode(st.sym, st.ast)...)
 	}
 	return Node{sym: Factor, ast: append([]int32{id.tok}, encodeNode(FactorSuffix, suffix)...)}, true
+}
+
+// spliceParenAssert is spliceParenSteps for a type ASSERTION first after the
+// parentheses, whatever follows it: `(get()).(*A)`, `(getR().src).(J).N()`,
+// `(i).(J).M()` are the Factors get().(*A), getR().src.(J).N() and i.(J).M(), a
+// name and steps, calls among them, grouping nothing in parentheses. Bound to a
+// temporary, the head's chain had no step for the assertion, and the program was
+// "not supported yet", with no position (v1.0.0-rc.7's measurement,
+// gaps7/new/F1-paren-assert-iface and the run case of a parenthesised assertion).
+func (e *emitter) spliceParenAssert(kids []Node) (Node, bool) {
+	if len(kids) != 4 || kids[0].sym != 0 || e.f.ch(kids[0].tok) != LPAREN || kids[1].sym != Expression ||
+		kids[2].sym != 0 || e.f.ch(kids[2].tok) != RPAREN || kids[3].sym != FactorSuffix {
+		return Node{}, false
+	}
+	after := slices.Collect(it(kids[3].ast))
+	if len(after) == 0 || !isAssertSelector(after[0]) {
+		return Node{}, false
+	}
+	fk := e.factorKids(e.unparenExpr(kids[1].ast))
+	switch {
+	case len(fk) == 1 && fk[0].sym == 0 && e.f.ch(fk[0].tok) == IDENT:
+		return chainFactor(fk[0].tok, after), true
+	case len(fk) == 2 && fk[0].sym == 0 && e.f.ch(fk[0].tok) == IDENT && fk[1].sym == FactorSuffix:
+		return chainFactor(fk[0].tok, append(slices.Collect(it(fk[1].ast)), after...)), true
+	}
+	return Node{}, false
 }
 
 // spliceParenSteps is spliceParenChain for any steps: `(h.s).n`, `(arr[1]).g[:]`
@@ -58391,6 +58518,11 @@ func (e *emitter) inferNode(n Node) (string, bool) {
 		if len(kids) == 3 && kids[0].sym == 0 && e.f.ch(kids[0].tok) == LPAREN {
 			return e.inferNode(kids[1])
 		}
+		// `(get()).(*A)` and `(r.src).(J).N()` are typed as the chain written
+		// without the parentheses, as they are emitted (spliceParenAssert).
+		if spliced, ok := e.spliceParenAssert(kids); ok {
+			return e.inferNode(spliced)
+		}
 		// `(a - b).Scaled()` is its method's result, not the parenthesised
 		// expression's type. Asked before unparenKids, which splices the
 		// parentheses away and leaves the shape unrecognisable.
@@ -61602,6 +61734,10 @@ func (e *emitter) emitExprNode(n Node) {
 		// naming an internal node in a program whose source contains no such thing.
 		// Say what could not be done to which operand instead.
 		if n.sym == Factor && containsSym(kids, FactorSuffix) {
+			if spliced, ok := e.spliceParenAssert(slices.Collect(it(n.ast))); ok {
+				e.emitExprNode(spliced) // `(get()).(*A)` is `get().(*A)`
+				return
+			}
 			if spliced, ok := e.spliceParenArrayCall(slices.Collect(it(n.ast))); ok {
 				e.emitExprNode(spliced) // `(mk(5)).Len()` is `mk(5).Len()`
 				return

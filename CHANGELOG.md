@@ -20,6 +20,44 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A wrong binary, silent: printf's `%T` of an operand that may panic, and a
+  print of an array of no elements**, `printf("%T\n", 7/z)` with z zero,
+  `printf("%T\n", p.v)` of a nil p, `printf("%v\n", a[j])` of a `[2][0]int`
+  with j past its end: the type is folded into the format, and an array of no
+  elements prints `[]` from its type, and either evaluated the operand only
+  where it calls or receives. So the line printed where Go panics, and the
+  program went on. So it was for `%T` alone, first or with a width, and for an
+  array of no elements under any verb, of ints, structs or Stringers, the
+  operand a division, an index, a dereference, a field through a nil pointer,
+  a slice's bounds or an assertion; a `%T` after another argument, two of
+  them and a deferred printf panicked as Go's. The operand is evaluated now,
+  for its panic, where it stands. 54 rows of the measurement's printed where
+  Go panics on the host, and the target's builds were silent; by the source
+  since v0.23.0 for `%T`, printf's first, and v0.41.0 for an array of no
+  elements, v1.0.0-rc.6 among them. Found by v1.0.0-rc.7's measurement of
+  the listed gaps.
+- **A build refused, loud: a type assertion on a parenthesised head where an
+  interface stands**, `useAny((r.src).(*A))`, `return (r.src).(J)`, `a ==
+  (r.src).(*A)`, an append of one: the assertion was typed by nothing, and
+  the C passed the asserted pointer bare for an interface, which neither
+  compiler builds. On a call, `(get()).(*A)`, `(getR().src).(J).N()`, it was
+  "this form is not supported yet", with no position, and a parenthesised
+  head was refused in a declaration, an assignment, a field and a literal,
+  "an interface holds a pointer", where Go takes it. The parentheses group
+  nothing, and the chain is read as it is written without them. Loud: no
+  binary was ever wrong. 97 rows of the measurement's 648 were C gcc refuses
+  and 188 refusals, every one of the 82 built for the target refused by the
+  backend; v1.0.0-rc.6 writes the same C. Found by v1.0.0-rc.7's measurement,
+  beside dom153's listed row of an assertion past a chain's first step.
+- **A build refused, loud: a literal of an array with an empty extent further
+  in**, `[2][0]int{{}, {}}`, `[][0]int{{}, {}}`, `[][2][0]int{{{}, {}}}`: its
+  rows were written `{0}` each, an element they do not have. gcc refused it,
+  and at file scope the target's compiler crashed, "integer divide by zero";
+  in a function the target built it right. They have no bytes, and are
+  declared without an initializer now, where their values do nothing. Loud:
+  no binary was ever wrong. A struct's field of such an array, `S{z:
+  [2][0]int{{}, {}}}`, is still refused, the row of a field of no bytes in an
+  initializer. Found by v1.0.0-rc.7's measurement.
 - **A build refused, loud: a method whose result travels through an out
   parameter, called on a parenthesised call where a value stands**,
   `p.Dot((a0.Add(a1.V)).Add(b0.Add(b1.V)))` of a struct of three float64s:
