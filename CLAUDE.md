@@ -956,6 +956,13 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   listed (a method of a defined array result on a parenthesised head where a
   value stands, refused with no position), two listed rows met again
   (dom106's; dom75's) -- 1
+- dom158 (2026-12-28/29), a desalination plant's operator panel and alarm
+  printer (golang.org/x/text's unicode/bidi ported with its tests, the
+  Unicode Bidirectional Algorithm over its 17.0.0 tables and subsets of the
+  UCD's test files, the plant's two trains and the alarm printer on cogs,
+  the panel's Arabic alarms with Latin tags, numbers and units laid out
+  right to left), the second round after dom156's failed one, on master
+  254ddc2: clean -- 2
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1855,7 +1862,14 @@ section. A new finding goes there; the rule it leaves goes here too.
   made.** (dom157, tools/passmarks.py). **A program scaled for the board's
   time is sized again: the scaled tests drew other random numbers, and
   s2cover's cellIDs, sized at the unscaled draws' highs, ran out on both
-  sides.** (dom157, tools/measure.sh).
+  sides.** (dom157, tools/measure.sh). **A test's pristine run is asked what
+  it fetches before it runs: x/text's tests open the UCD through internal/gen,
+  which downloads whatever a local mirror lacks, and three files no grant had
+  named came from unicode.org.** (dom158, the slot's fetch). **A tool that
+  reads a pass's declarations reads every declaration form: passmarks.py took
+  the names of a `var ( ... )` group in TestBidiCharacters' loop for stores to
+  what outlives the pass, kept every pass's allocations, and the twin ran out
+  of its strings arena.** (dom158, tools/passmarks.py).
   **An arena's high mark is an output: a call made twice that hands back the
   same value prints nothing else wrong, and the mark stood 960 bytes over
   Go's.** (dom136, blockVecs). **A pool's high mark is an output where the
