@@ -963,6 +963,12 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   the panel's Arabic alarms with Latin tags, numbers and units laid out
   right to left), the second round after dom156's failed one, on master
   254ddc2: clean -- 2
+- dom159 (2026-12-29), an SMT line's automated optical inspection station
+  (github.com/disintegration/imaging over Go 1.27's image, image/color and
+  palette ported with imaging's tests, a camera and a diverter on cogs,
+  main inspecting each board against the golden one by its histograms,
+  edges and gray levels, a reject sheet of thumbnails), the third round
+  after dom156's failed one, on master 4eb5ae2: clean -- 3
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1957,6 +1963,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   write and the controllers' read, each whole in its order, printed two
   outputs more, and the board's was the header written before the read and
   the rest after.** (dom146, round/m0249).
+  **A race slowed to the board's output is slowed where the board's output
+  first parts from Go's: slowed on every pass, m0024's twin tore the first
+  odd board's frame and ran out of its arena at board 1, and slowed for
+  board 5's inspection and board 6's render alone it printed the board's
+  131 lines byte for byte.** (dom159, round/slow024).
   **A depth read off Go's trace counts the frames it elides: m0057's
   showed 46 levels of a recursion and "...356 frames elided...", 224
   levels in all, and read at the 46 shown, the board's overflow looked
