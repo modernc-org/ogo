@@ -978,6 +978,17 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   compiler builds, and on a call refused with no position; a literal of an
   array with an empty extent further in written `{0}` a row, gcc refusing it
   and the target's compiler crashing at file scope; 0a29d9f) -- 0
+- dom160 (2026-12-29), an office tower's elevator group controller
+  configured in TOML (github.com/pelletier/go-toml/v2's unstable parser,
+  characters, danger, tracker and assert, toml's literals, local times and
+  highlighted DecodeError ported with their tests and the toml-test suite,
+  a decoder of its AST held to the real library's goldens, Go 1.27's time
+  cut, three cars on cogs, main's dispatcher and a maintenance tool's
+  patches), the first round after the rc.7 measurement's failed one, on
+  master bf2e267: clean, one loud row met again (a type assertion to a
+  value type past a chain's first step refused with no position, dom153's
+  listed row, an assertion Go accepts), a mutant's panic a limit of the
+  port (fmt.Printf's 512-byte buffer) -- 1
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1885,6 +1896,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   the names of a `var ( ... )` group in TestBidiCharacters' loop for stores to
   what outlives the pass, kept every pass's allocations, and the twin ran out
   of its strings arena.** (dom158, tools/passmarks.py).
+  **A port that walks storage by unsafe.Sizeof walks it by the target's
+  layout: the host's 64-bit C lays a struct out otherwise, and go-toml's
+  Node.Next stepped into nothing on the host.** (dom160,
+  tools/adapt/portable.py).
   **An arena's high mark is an output: a call made twice that hands back the
   same value prints nothing else wrong, and the mark stood 960 bytes over
   Go's.** (dom136, blockVecs). **A pool's high mark is an output where the
@@ -1977,6 +1992,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   odd board's frame and ran out of its arena at board 1, and slowed for
   board 5's inspection and board 6's render alone it printed the board's
   131 lines byte for byte.** (dom159, round/slow024).
+  **A panic past a capacity is asked of every fixed capacity the port
+  holds, not only the arenas it sizes: m0318's append stood at 16 times
+  every arena and pool, and was fmt.Printf's 512-byte buffer on its
+  frame.** (dom160, chk318).
   **A depth read off Go's trace counts the frames it elides: m0057's
   showed 46 levels of a recursion and "...356 frames elided...", 224
   levels in all, and read at the 46 shown, the board's overflow looked
