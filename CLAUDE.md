@@ -969,6 +969,15 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   main inspecting each board against the golden one by its histograms,
   edges and gray levels, a reject sheet of thumbnails), the third round
   after dom156's failed one, on master 4eb5ae2: clean -- 3
+- the listed gaps measured again for rc.7's notes (2026-12-29), against
+  master on dom159's records, 9902ce1: failed: a silent fault (printf's %T of
+  an operand that may panic, and a print of an array of no elements, written
+  from the type alone with the operand unevaluated, `printf("%T\n", 7/z)`
+  printing int where Go panics, in rc.6 too; 0a29d9f), two loud faults fixed
+  (an assertion on a parenthesised head where an interface stands, C neither
+  compiler builds, and on a call refused with no position; a literal of an
+  array with an empty extent further in written `{0}` a row, gcc refusing it
+  and the target's compiler crashing at file scope; 0a29d9f) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -2490,6 +2499,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   scan.** **A splice that reads a head through its parentheses is asked of every
   shape a head takes: a variable and its steps were spliced, and a call in
   parentheses was no chain.** (dom125, spliceParenShape)
+  **A splice of parentheses that group nothing is asked of every step that can
+  follow them: fields, indexes and a method were spliced, and an assertion was
+  bound to a temporary no step reads, typed by nothing where it went into an
+  interface.** (rc.7's measurement, spliceParenAssert;
+  gaps7/new/F1-paren-assert-iface)
 - **A CALL'S RESULT IN A LOCAL IS A ROW OF THE SUMMARIES**: **A new way a value
   passes through a call is a gate there, not a new edge kind.** **WHAT A CALL HANDS
   BACK IS ASKED ONCE**: **A new way to call is a row there, and a new kind of
@@ -2579,6 +2593,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   question one form asks of a blank's value is asked by every form: the single
   `_ = x` and a blank package variable asked whether the value may panic, and
   a list's blank asked only whether it calls.** (dom130, sweeps/blank-list).
+  **An operand a print writes from its type alone is still evaluated as Go
+  evaluates it: %T folded into the format and an array of no elements printed
+  from its type asked only whether the operand calls, and `7/z` printed its type
+  where Go panics.** (rc.7's measurement, evalMayPanic;
+  gaps7/new/F2-printfT-eval).
 - **A RUN OF PREFIX OPERATORS IS ONE NODE**: **A rule written for an operator and
   its operand asks what the grammar's repetition hands it: a run of prefix
   operators is one node, and the operand of the first is the rest of the run.**
