@@ -20,6 +20,18 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A wrong program accepted, silent: a constant slice bound past an array's
+  or a constant string's end, with another bound a variable**,
+  `s.srcBuf[i:bufLen]` of a `[bufLen - 1]byte`, `a[i:5]` or `a[:i:5]` of a
+  `[4]int`, `"abc"[i:5]`. Go refuses such a program, "index 5 out of bounds
+  [0:5]"; the bounds were asked only where every one of them was a constant,
+  so with a variable beside a wrong one the program built, and panicked as
+  it ran, or with `--unchecked` read past the array. Each constant
+  bound is checked on its own now, and the order among those known, as Go
+  checks them. So it was for an array, a field's array through a pointer, a
+  pointer to an array, a defined array type, a package array and a string
+  constant, since v0.11.0, v1.0.0-rc.6 among them. Found by dom161's
+  mutants.
 - **A wrong binary, silent: printf's `%T` of an operand that may panic, and a
   print of an array of no elements**, `printf("%T\n", 7/z)` with z zero,
   `printf("%T\n", p.v)` of a nil p, `printf("%v\n", a[j])` of a `[2][0]int`

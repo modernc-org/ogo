@@ -36153,31 +36153,45 @@ func (e *emitter) emitSliceExpr(src sliceSource, low, high, max []int32) {
 // compile time rather than letting it trap, and a bound written into the source is
 // wrong however the program runs.
 //
-// It reports only when every written bound folds and the operand's extent is itself
-// a compile-time constant -- an array's, since a slice's length and capacity are
-// run-time values and a bound against them can only be checked as the program runs.
-// Each bound is reported at its own position, and the first wrong one wins, as Go
-// does it.
+// It reports only where the operand's extent is itself a compile-time constant -- an
+// array's, since a slice's length and capacity are run-time values and a bound
+// against them can only be checked as the program runs. Each bound that folds is
+// checked on its own, whatever the others are, as Go's sliceExpr checks each constant
+// index: `s.srcBuf[i:bufLen]` is wrong past the array whatever i is (dom161, m0061;
+// until then a bound that did not fold left every other one unasked). Each bound is
+// reported at its own position, and the first wrong one wins, as Go does it.
 func (e *emitter) reportConstSliceBounds(low, high, max []int32, lenExpr, capExpr string) bool {
 	c, err := strconv.ParseInt(capExpr, 10, 64)
 	if err != nil {
 		return false
 	}
-	lo, okLo := int64(0), true
-	if low != nil {
-		lo, okLo = e.foldIndexConst(low)
+	// A bound's value where it is known: an omitted low is 0, an omitted high or max
+	// the extent itself, which is in range.
+	type bound struct {
+		v     int64
+		known bool
+		n     []int32
 	}
-	hi, okHi := e.foldBoundOrLiteral(high, lenExpr)
-	mx, okMx := e.foldBoundOrLiteral(max, capExpr)
-	if !okLo || !okHi || !okMx {
-		return false
+	var bs [3]bound
+	for i, n := range [][]int32{low, high, max} {
+		if n != nil {
+			v, ok := e.foldIndexConst(n)
+			bs[i] = bound{v, ok, n}
+			continue
+		}
+		omitted := "0"
+		switch i {
+		case 1:
+			omitted = lenExpr
+		case 2:
+			omitted = capExpr
+		}
+		v, ok := e.foldBoundOrLiteral(nil, omitted)
+		bs[i] = bound{v, ok, nil}
 	}
-	for _, b := range []struct {
-		v int64
-		n []int32
-	}{{lo, low}, {hi, high}, {mx, max}} {
-		if b.n == nil {
-			continue // an omitted bound is the extent itself, which is in range
+	for _, b := range bs {
+		if b.n == nil || !b.known {
+			continue
 		}
 		switch {
 		case b.v < 0:
@@ -36189,17 +36203,20 @@ func (e *emitter) reportConstSliceBounds(low, high, max []int32, lenExpr, capExp
 			return true
 		}
 	}
-	// In range individually, but not in order. Go names the later bound and prints
-	// the pair the way the source reads, later first.
-	switch {
-	case hi < lo:
-		e.failAt(orNodes(high, low), "invalid slice indices: %d < %d", hi, lo)
-	case mx < hi:
-		e.failAt(orNodes(max, high), "invalid slice indices: %d < %d", mx, hi)
-	default:
-		return false
+	// In range individually, but not in order, among the values known. Go names the
+	// later bound and prints the pair the way the source reads, later first.
+	for i := 0; i < len(bs)-1; i++ {
+		if !bs[i].known || bs[i].v <= 0 {
+			continue
+		}
+		for j := i + 1; j < len(bs); j++ {
+			if bs[j].known && bs[j].v < bs[i].v {
+				e.failAt(orNodes(bs[j].n, bs[i].n), "invalid slice indices: %d < %d", bs[j].v, bs[i].v)
+				return true
+			}
+		}
 	}
-	return true
+	return false
 }
 
 // orNodes is the first of two nodes that was written, for a diagnostic about a pair

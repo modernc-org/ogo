@@ -2478,6 +2478,34 @@ func TestEmitCConstSliceBounds(t *testing.T) {
 			src:  "\tvar a [4]int\n\ts := a[1 : 2+8]\n\tprintln(len(s))",
 			want: "3:13: invalid argument: index 10 out of bounds [0:5]",
 		},
+		// A constant bound past the extent beside a variable one: Go checks each
+		// constant index on its own (dom161, m0061's `s.srcBuf[i:bufLen]`; every
+		// bound had to fold before any was asked).
+		{
+			name: "high past the extent, low a variable",
+			src:  "\tvar a [4]int\n\ti := 1\n\ts := a[i:5]\n\tprintln(len(s))",
+			want: "4:11: invalid argument: index 5 out of bounds [0:5]",
+		},
+		{
+			name: "low past the extent, high a variable",
+			src:  "\tvar a [4]int\n\ti := 1\n\ts := a[5:i]\n\tprintln(len(s))",
+			want: "4:9: invalid argument: index 5 out of bounds [0:5]",
+		},
+		{
+			name: "capacity bound past the extent, high a variable",
+			src:  "\tvar a [4]int\n\ti := 1\n\ts := a[:i:5]\n\tprintln(len(s))",
+			want: "4:12: invalid argument: index 5 out of bounds [0:5]",
+		},
+		{
+			name: "a field's array through a pointer, low a variable",
+			src:  "\tvar c struct{ t [4]uint32 }\n\tp := &c\n\ti := 1\n\ts := p.t[i:5]\n\tprintln(len(s))",
+			want: "5:13: invalid argument: index 5 out of bounds [0:5]",
+		},
+		{
+			name: "a string constant, low a variable",
+			src:  "\ti := 1\n\ts := \"abc\"[i:5]\n\tprintln(len(s))",
+			want: "3:15: invalid argument: index 5 out of bounds [0:4]",
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			src := "func main() {\n" + test.src + "\n}\n"
