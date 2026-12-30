@@ -998,6 +998,11 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   `s.srcBuf[i:bufLen]`, asked nothing, so Go's rejects of it built; 3ec72cb),
   one listed (a slice of a parenthesised element declared, `s :=
   (m[1])[i:4]`, refused with no position) -- 0
+- dom162 (2026-12-30), a pump factory's fibre laser marking and cutting
+  serial plates (github.com/srwiley/rasterx and x/image's vector and
+  math/fixed ported with their tests over cuts of Go 1.27's image, the
+  laser's head and the lid's interlock on cogs), the first round after
+  dom161's failed one, on master 56ae4ab: clean -- 1
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -2729,6 +2734,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   the search kept each with its callees two levels down, and seven functions
   past the cog's pool showed only once the limit was passed.** (dom157,
   tools/regfind2.py)
+  **A build's registers are counted off the listing of the compile that
+  failed: an estimate of the C named another function, and the marked
+  listing named two tests' copies of one block of checks, three registers
+  past the cog in all five rounds, the build 374 s where 143 s once they
+  were one function.** (dom162, tools/round/regcount.py)
 - **A CALL IS DEAR, AND THE BACKEND INLINES WHAT IT IS TOLD TO**: **every inlined
   copy brings the registers of its locals to where it lands**; **A policy is
   measured by what it breaks**; **no program fails to build for having been made
