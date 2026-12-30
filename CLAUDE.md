@@ -989,6 +989,15 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   value type past a chain's first step refused with no position, dom153's
   listed row, an assertion Go accepts), a mutant's panic a limit of the
   port (fmt.Printf's 512-byte buffer) -- 1
+- dom161 (2026-12-29/30), a dosing skid's gateway reading its devices'
+  protobuf frames by their .proto schemas (github.com/emicklei/proto ported
+  with its tests over Go 1.27's text/scanner, the flow meter, the pump and
+  the tank on cogs), the second round after the rc.7 measurement's failed
+  one, on master ca42d5a: failed: a silent fault (a constant slice bound
+  past an array's or a constant string's end beside a variable bound,
+  `s.srcBuf[i:bufLen]`, asked nothing, so Go's rejects of it built; 3ec72cb),
+  one listed (a slice of a parenthesised element declared, `s :=
+  (m[1])[i:4]`, refused with no position) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -2309,6 +2318,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   after a "." was a field or a method to every lookup, and `t._()` called a
   method Go never finds.** (dom154, checkBlankSelectors;
   found/l2-blank-funcs/rows).
+  **A check Go makes of each operand on its own is made of each on its own:
+  the slice bounds were asked only where all of them folded, and a constant
+  past an array's end beside a variable built, in every release since
+  v0.11.0.** (dom161, reportConstSliceBounds; found/f1-slice-bound-var).
 - **A question a walk answers is answered by the walk wherever it is asked: a field
   asked one step away read only the written type, and a table of test cases has
   none** (dom97, sweeps/anon-fields). **A walk that types a literal's variable
