@@ -1003,6 +1003,11 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   math/fixed ported with their tests over cuts of Go 1.27's image, the
   laser's head and the lid's interlock on cogs), the first round after
   dom161's failed one, on master 56ae4ab: clean -- 1
+- dom163 (2026-12-30), a water utility's data diode at its OT boundary
+  (github.com/gabriel-vasile/mimetype's tree of MIME types and its
+  detectors ported with their tests over cuts of Go 1.27's mime, unicode
+  and time, the fibre and the office's receiver on cogs), the second round
+  after dom161's failed one, on master 62bb5f8: clean -- 2
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1882,8 +1887,12 @@ section. A new finding goes there; the rule it leaves goes here too.
   which function's inlined copy outgrows the cog: the build names none,
   and a trace of compileMarked named the cell's own cellCabinTU, 157
   registers with its calls inlined, 228 s a build where 90 s once it was
-  split.** (dom151, the cell). **A domain program's twin is
-  run as run.py runs it, at GOMAXPROCS=1, before the mutants are drawn: a race
+  split.** (dom151, the cell). **A stack margin a build reports is asked
+  of the deepest recursion the program's tests make: json fitted with
+  2,408 bytes to spare, and TestMaxRecursion's 100 levels of about 300
+  bytes stopped at their check on the board.** (dom163, T1). **A domain
+  program's twin is run as run.py runs it, at GOMAXPROCS=1, before the
+  mutants are drawn: a race
   of the program's own shows there first** (dom107). **A domain program's twin
   is run under Go's race detector before the mutants are drawn: a race no
   output shows is the first question a mutant's DIFF asks** (dom108). **An arena
@@ -1930,8 +1939,13 @@ section. A new finding goes there; the rule it leaves goes here too.
   each value has one address.** (dom122, tables.py). **A table of calls costs
   its temporaries where it is built: a package's initializers are one C
   function, and the backend lays every temporary of every table into its one
-  frame, which main's stack pays.** (dom123, C1). **A fix's sweep is run
-  after the fix as well as before it: the rows the fix leaves are the next
+  frame, which main's stack pays.** (dom123, C1). **A package's literals
+  holding a function value or a pointer are code in its initializer, not
+  data: mimetype's tree of 205 nodes was 76,636 bytes of ogo_pkg_init, and
+  built by one loop from static tables of strings, indexes and function
+  values it was 234 lines of C where 1,094 had been.** (dom163,
+  tools/adapt/treetab.py). **A fix's sweep is run after the fix as well as
+  before it: the rows the fix leaves are the next
   find.** **A sweep's control that does not build is no control: a variable
   -Werror refuses as unused hid six of F2's silent rows as GCC FAIL.** **A
   run case written for a regression is built by the commit that had it:
