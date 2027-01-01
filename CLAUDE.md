@@ -1021,6 +1021,15 @@ Each round's account is in `doc/LESSONS.md`, its count here:
 - **v1.0.0-rc.7** (2027-01-01), tagged after dom164, the third clean round
   in a row, on master as dom164's fixes left it: rounds against it count
   from 0 of 3, and its two weeks in public from its release
+- dom165 (2027-01-01), a fuel dispenser's calculator
+  (github.com/shopspring/decimal v1.4.0 over dom94's math/big and Go
+  1.27's rat.go and ratconv.go, ported with its tests, the flow meter's
+  pulser and the POS link on cogs, each fill priced to the cent half to
+  even), the first round against rc.7, on master a01021f: failed: a
+  silent fault (a function or a method named _ written as nothing, so the
+  emitter's checks of a constant index and slice bound past an array's end
+  were asked of no body, and stringer's guard past the end built, in rc.7
+  alone; 4b69e8a), no candidate tagged on the fix (the user's call) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -2054,7 +2063,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   timeouts is asked what it compared: run.py kept the word TIMEOUT of each
   side, two hangs matched whatever either printed, and the board skipped
   them; 65 of dom152's, and 19 of four rounds before it, were compared by
-  nothing.** (dom152, mutate/run.py). **A capture a stop cuts is compared
+  nothing.** (dom152, mutate/run.py). **A verdict a harness gives two
+  files asks first that both exist: cmp of two binaries no build had left
+  printed DIFFER for dom148's and dom165's boards, refused alike for want
+  of --gostack.** (dom165, tools/round/gate165.sh). **A capture a stop cuts is compared
   by its raw bytes: grep ends the cut line with a newline, and nine hangs
   read as a difference in their last line, each a prefix of Go's.** (the
   old hangs, mutate/hangcmp.py). **A harness reading a child's status asks
@@ -2367,6 +2379,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   the slice bounds were asked only where all of them folded, and a constant
   past an array's end beside a variable built, in every release since
   v0.11.0.** (dom161, reportConstSliceBounds; found/f1-slice-bound-var).
+  **A declaration the emitter stops writing is asked what its writing
+  checked: d9be1b9 wrote nothing of a function named _, taking the checker
+  for all Go asks of its body, and the constant index and slice bound past
+  an array's extent, the emitter's, were asked of no stringer's guard.**
+  (dom165, blankCName; found/f1-blank-func-checks).
 - **A question a walk answers is answered by the walk wherever it is asked: a field
   asked one step away read only the written type, and a table of test cases has
   none** (dom97, sweeps/anon-fields). **A walk that types a literal's variable
