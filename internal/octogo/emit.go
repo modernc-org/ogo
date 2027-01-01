@@ -7976,8 +7976,10 @@ func emitProgram(pkg *Package, w io.Writer, opts []EmitOption, rename map[string
 		out.WriteString("\n#ifdef __FLEXC__\nstatic char ogo_layout_check[(" + chainC(e.layoutChecks, "&&") + ") ? 1 : -1];\n#endif\n")
 	}
 	text := ensureStdint(insertStringLits(e.endProgramC(e.f64Section(out.Bytes()), endsCogs), e.stringLitDecls))
-	// The data the code main reaches does not name is not written (deaddata.go).
-	text = wrapLongLines(dropUnreachedData(text, e.embeddedFuncs))
+	// The data the code main reaches does not name is not written (deaddata.go),
+	// and a function on a recursion of what is written keeps no mark for the
+	// backend's inliner (inlinerec.go).
+	text = wrapLongLines(unmarkRecursions(dropUnreachedData(text, e.embeddedFuncs)))
 	if e.report != nil {
 		e.fillReport(text, pkgs)
 	}
@@ -31283,12 +31285,16 @@ func (e *emitter) sameStructLayout(a, b string) bool {
 // function nothing calls by its name is not marked, there being no call to gain.
 //
 // What the backend does with the mark is its own to decide: a function of more
-// than a hundred instructions stays a call, and so does a recursive one, and one
-// that leaves through more than one jump to its end, which two early returns are
-// (singleExit writes such a function with one). And `ogo build` falls back to the
-// program without the marks when it outgrows the registers with them, its switches
-// chains of compares first (SwitchChains), so that no program fails to build for
-// having been made faster.
+// than a hundred instructions stays a call, and so does one that leaves through
+// more than one jump to its end, which two early returns are (singleExit writes
+// such a function with one). A recursive one does not stay a call: the backend's
+// inliner copied a marked function of an int64 or a float32 parameter calling
+// itself into itself until the build was killed, where the same function over ints
+// stayed a call (dom164), so a function on a cycle of the C's own references keeps
+// no mark (unmarkRecursions). And `ogo build` falls back to the program without the
+// marks when it outgrows the registers with them, its switches chains of compares
+// first (SwitchChains), so that no program fails to build for having been made
+// faster.
 const (
 	inlineBudget = 6
 	inlineCopies = 96

@@ -42,5 +42,39 @@ func main() {
 }
 `,
 		want: "1 7950000\n1 -7950000\n9 86835200003\n2 -260505600021\n",
+	}, emitRunCase{
+		// A function of two statements on a recursion was marked for the
+		// backend to inline, and its inliner copied g, of an int64 and a
+		// float32, into itself until the build was killed, where the same g
+		// over ints stayed a call (L2, found/l2-recursive-build-hang). f and h
+		// are a recursion through two names.
+		name: "a small function on a recursion, of an int64 and a float32 (dom164)",
+		src: `func g(a int64, b float32) float32 {
+	if a == 1 {
+		return b
+	}
+	return float32(a%7) + g(1, b)*2
+}
+
+func f(n int64) int64 {
+	if n <= 0 {
+		return 0
+	}
+	return h(n-1) + 1
+}
+
+func h(n int64) int64 {
+	if n <= 0 {
+		return 0
+	}
+	return f(n-2) + 2
+}
+
+func main() {
+	println(g(86835200003, 3), g(-86835200001, 2.5))
+	println(f(7), h(7))
+}
+`,
+		want: "12 1\n7 8\n",
 	})
 }

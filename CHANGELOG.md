@@ -30,6 +30,15 @@ shipped section tells a reader on that version that they have behaviour they do 
   the backend widened it right and the program built and ran right. The
   divisor is spelled at 64 bits wherever the division stands now. Found by
   dom164's sweep of its mutants' rows.
+- **A build that never ended: a small function on a recursion, of a 64-bit or
+  a float32 parameter**, `func g(a int64, b float32) float32 { if a == 1 {
+  return b }; return float32(a%7) + g(1, b)*2 }`. A function of a few
+  statements is marked for the backend to inline, and the backend's inliner
+  copied this one into itself until the build was killed; over ints it kept
+  it a call, and two functions calling each other did the same. A function
+  on a recursion of the C, through itself or through others, keeps no mark
+  now; a call through an interface or a function value is none, the inliner
+  following neither. Found by dom164.
 - **A wrong program accepted, silent: a constant slice bound past an array's
   or a constant string's end, with another bound a variable**,
   `s.srcBuf[i:bufLen]` of a `[bufLen - 1]byte`, `a[i:5]` or `a[:i:5]` of a
