@@ -1008,6 +1008,16 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   detectors ported with their tests over cuts of Go 1.27's mime, unicode
   and time, the fibre and the office's receiver on cogs), the second round
   after dom161's failed one, on master 62bb5f8: clean -- 2
+- dom164 (2026-12-31/2027-01-01), a museum showcase's climate and
+  lighting controller (periph.io/x/devices' hdc302x, scd4x, ads1x15,
+  aht20, mcp23xxx and apa102 drivers over periph.io/x/conn's i2c, spi,
+  gpio and physic ported with their tests and the chips' recordings they
+  replay, the chips modelled on a bus cog), the third round after
+  dom161's failed one, on master 5cdb75e: clean, two loud faults fixed (a
+  constant 64-bit divisor in a literal's element written in one word,
+  refused by the backend's warning; 744a1e5; a small function of an
+  int64 or a float32 parameter on a recursion inlined into itself until
+  the build was killed; 1b43a3e) -- 3
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its
@@ -1890,7 +1900,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   split.** (dom151, the cell). **A stack margin a build reports is asked
   of the deepest recursion the program's tests make: json fitted with
   2,408 bytes to spare, and TestMaxRecursion's 100 levels of about 300
-  bytes stopped at their check on the board.** (dom163, T1). **A domain
+  bytes stopped at their check on the board.** (dom163, T1). **A twin at
+  GOARCH=386 wraps where the port does: the cell's products passed 2^31
+  in both, and the probe matched on readings no showcase would show.**
+  (dom164, the cell). **A domain
   program's twin is run as run.py runs it, at GOMAXPROCS=1, before the
   mutants are drawn: a race
   of the program's own shows there first** (dom107). **A domain program's twin
@@ -1950,7 +1963,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   -Werror refuses as unused hid six of F2's silent rows as GCC FAIL.** **A
   run case written for a regression is built by the commit that had it:
   the amend's array was a [3]int, 12 bytes, under the size the first fix
-  asked, and passed by it.** (dom152's gates). **A fix's rows are asked
+  asked, and passed by it.** (dom152's gates). **A run case's want is
+  copied from the twin's output: written by hand from Go's builtin
+  println, the L2 case's float read +1.200000e+001 where the twin printed
+  12.** (dom164, the L2 case). **A fix's rows are asked
   without the shape they fix: the controls without the conversion built
   two programs Go rejects on master, the conversion no part of either.**
   (dom153, found/l2-chan-conv). **A
@@ -2043,7 +2059,10 @@ section. A new finding goes there; the rule it leaves goes here too.
   bash gives 137, and a hang on both sides read as a DIFF.** (dom154,
   tools/round/run154.py). **A gate's status is the test's, not its
   report's: a step that printed exit=1 and ended with an echo committed two
-  trees a spec failed in.** (dom156, tools/round/split156.sh).
+  trees a spec failed in.** (dom156, tools/round/split156.sh). **A
+  script a stage runs is never edited while it runs: bash reads it as it
+  goes, and a stage inserted into gate164.sh while domains ran ended it
+  in a syntax error at line 188.** (dom164, tools/round/gate164.sh).
   **A harness's cap is asked of the program's size: run.py gave the twin's
   go build 120 s, and four twins of 600 KB built at once made 13 Go
   rejections no Go made.** (dom150, tools/round/run150b.py). **A
@@ -2135,7 +2154,11 @@ section. A new finding goes there; the rule it leaves goes here too.
   reading storage as uintptrs is asked on the board** (dom87). **A spelling a
   compiler checks at the end of an initializer is asked of everything written
   inside its braces: a call's argument in a compound literal is inside them**
-  (dom90). **An expression the emitter writes as Go wrote it is asked what the
+  (dom90). **A value written inside a literal's braces is spelled as a
+  call's argument where it is one: a literal's values are written bare,
+  and a constant divisor of ogo_div_int64_t inside one went in one word
+  where the helper takes two.** (dom164, wideArgLit;
+  found/l1-div-in-literal). **An expression the emitter writes as Go wrote it is asked what the
   host's warnings make of it: isNaN's `x != x`, stenciled for an integer, is always
   false to gcc, and under -Werror no build** (dom103). **Text the emitter writes
   in several lines is indented line by line at the depth it lands at: the host's
@@ -2760,7 +2783,15 @@ section. A new finding goes there; the rule it leaves goes here too.
   and nowhere else**; **Whatever emits what a build emits passes both** (`Checked()`
   and `Inline()`); **A change that makes code smaller makes more of it small enough
   to inline: a build at its limit is asked again without the marks** (A STRUCT'S
-  REGISTERS ARE GIVEN BACK).
+  REGISTERS ARE GIVEN BACK). **A claim a comment makes of the backend is
+  asked of every type it gates: the mark's comment said a recursive
+  function stays a call, true over ints, and over an int64 or a float32
+  the inliner copied it into itself until the build was killed.**
+  (dom164, found/l2-recursive-build-hang). **A graph a fix keys by name
+  is asked what each name stands for: keyed by the Go name, the
+  recursion graph joined every method of one name and took 988 of the
+  domain programs' 7,849 inline marks, where 29 are on a cycle of the
+  C.** (dom164, inlinerec.go; tools/round/marks164.py).
 - **A CHECK THE PROGRAM PROVES IS NOT WRITTEN**: **A check the emitter writes is a
   cost the program pays at every run; one Go's own compiler proves away is one this
   one should**; **a change to how narrow values are written is measured on the
