@@ -1018,6 +1018,9 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   refused by the backend's warning; 744a1e5; a small function of an
   int64 or a float32 parameter on a recursion inlined into itself until
   the build was killed; 1b43a3e) -- 3
+- **v1.0.0-rc.7** (2027-01-01), tagged after dom164, the third clean round
+  in a row, on master as dom164's fixes left it: rounds against it count
+  from 0 of 3, and its two weeks in public from its release
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its

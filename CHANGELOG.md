@@ -16,7 +16,16 @@ same area is a new entry under **Unreleased**, not an edit to the old one. Amend
 shipped section tells a reader on that version that they have behaviour they do not.
 `git show vX.Y.Z:CHANGELOG.md` is the check.
 
-## Unreleased
+## v1.0.0-rc.7
+
+The seventh release candidate for v1.0, tagged after three clean rounds in a
+row, dom162, dom163 and dom164, as rc.1 and rc.4 were. Of the sixteen rounds
+since rc.6 -- fifteen domain programs and the gaps listed for users measured
+again for these notes -- six found silent faults, each fixed here; the last
+three found none, and dom164's two loud faults are fixed here too. Rounds
+against rc.7 count from 0 of 3, and its two weeks in public from its release:
+v1.0.0 is the candidate that passes three more clean rounds and two weeks in
+public with no silent fault found.
 
 ### Fixed
 
