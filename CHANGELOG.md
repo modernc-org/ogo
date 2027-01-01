@@ -16,6 +16,22 @@ same area is a new entry under **Unreleased**, not an edit to the old one. Amend
 shipped section tells a reader on that version that they have behaviour they do not.
 `git show vX.Y.Z:CHANGELOG.md` is the check.
 
+## Unreleased
+
+### Fixed
+
+- **A wrong program accepted, silent, in v1.0.0-rc.7 alone: a constant index
+  or slice bound past an array's end in a function or a method named `_`**,
+  `func _() { var x [1]struct{}; _ = x[A-1] }` with A past 1, the guard go
+  generate's stringer writes beside each String method, or `_ = x[1:3]` of a
+  `[2]int`. Go refuses such a program, "index 1 out of bounds [0:1]"; rc.7
+  wrote nothing of a function named `_`, taking the checker's word for all Go
+  asks of its body, and these bounds are checked where the C is written, so
+  the program built, and a stringer's guard caught no constant renumbered
+  under it. Such a function or method is written again, under a numbered C
+  name, so two of them are no redefinition, and every check a function of
+  another name is given is asked of it. Found by dom165's mutants.
+
 ## v1.0.0-rc.7
 
 The seventh release candidate for v1.0, tagged after three clean rounds in a

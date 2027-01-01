@@ -7076,7 +7076,7 @@ func typeNameCollisions(src []byte, names map[string]bool) map[string]bool {
 // emitProgram is EmitC's one pass. rename lists the main-package types spelled
 // ogo_T_<name> in C (see typeMangle).
 func emitProgram(pkg *Package, w io.Writer, opts []EmitOption, rename map[string]bool, seeds loopSeeds) (loopSeeds, error) {
-	e := &emitter{loopSeedsIn: seeds, loopSeedsOut: loopSeeds{}, renameTypes: rename, renamedTypes: map[string]string{}, includes: map[string]bool{}, funcRet: map[string][]string{}, funcSliceParams: map[string][]string{}, funcVariadic: map[string]int{}, nilHelpers: map[string]bool{}, initSkew: map[string]bool{}, arrPtrHelpers: map[string]arrDim{}, usliceHelpers: map[string]bool{}, funcArrayRet: map[string]arrDim{}, funcStructRet: map[string]string{}, funcArrayParams: map[string][]arrDim{}, anonStructNames: map[string]string{}, methodValueTypes: map[string]funcValueType{}, methodValueOf: map[string]string{}, methodExprNames: map[string]string{}, funcParams: map[string][]string{}, methodPtr: map[string]bool{}, recvByRef: map[string]bool{}, globals: map[string]string{}, structs: map[string][]structField{}, namedTypes: map[string]bool{}, typeNames: map[string]bool{}, interfaceTypes: map[string]bool{}, ifaceMethods: map[string][]ifaceMethod{}, anonIfaceNames: map[string]string{}, anonIfaceMinted: map[string]bool{}, anonIfacePkg: map[string]string{}, ifaceASTs: map[string]ifaceAST{}, ifaceVTables: map[string]bool{}, namedUnderlying: map[string]string{}, namedArrays: map[string]arrDim{}, constInt: map[string]string{}, constVal: map[string]constant.Value{}, constBool: map[string]bool{}, constWide: map[string]string{}, constStr: map[string]string{}, constUntyped: map[string]bool{}, constHuge: map[string]bool{}, arrays: map[string]arrDim{}, globalArrays: map[string]arrDim{}, sliceVars: map[string]string{}, globalSliceVars: map[string]string{}, chanElems: map[string]bool{}, chanInitElems: map[string]bool{}, chanSendElems: map[string]bool{}, chanRecvElems: map[string]bool{}, chanTryRecvElems: map[string]bool{}, chanTrySendElems: map[string]bool{}, chanGatedSendElems: map[string]bool{}, chanSendClosedElems: map[string]bool{}, chanBufElems: map[string]bool{}, chanLenElems: map[string]bool{}, chanReadyElems: map[string]bool{}, aliasOf: map[string]string{}, aliasLits: map[string]bool{}, localTypes: map[string]string{}, gotoTargets: map[string]bool{}, chanCloseElems: map[string]bool{}, chanRecv2Elems: map[string]bool{}, mathWrappers: map[string]bool{}, chanElemByName: map[string]string{}, sliceElems: map[string]bool{}, sliceElemByName: map[string]string{}, appendElems: map[string]bool{}, tryappendElems: map[string]bool{}, appendSliceElems: map[string]bool{}, tryappendSliceEls: map[string]bool{}, appendokStructs: map[string]bool{}, copyElems: map[string]bool{}, resliceElems: map[string]bool{}, reslice3Elems: map[string]bool{}, mkLenHelpers: map[string]bool{}, clearElems: map[string]bool{}, minElems: map[string]bool{}, maxElems: map[string]bool{}, printSliceElems: map[string]bool{}, printStructs: map[string]string{}, printIfaces: map[string]string{}, printlnElems: map[string]bool{}, switchBreakUsed: map[string]bool{}, labelBreak: map[string]string{}, labelContinue: map[string]string{}, labelUsed: map[string]bool{}, eqStructs: map[string]bool{}, eqArrays: map[string]arrDim{}, frameBacked: map[string]int{}, frameHolder: map[string]string{}, frameHolderPlain: map[string]bool{}, crossParams: map[string][]leak{}, crossContents: map[string][]leak{}, retContents: map[string][]bool{}, recvContents: map[string]leak{}, paramCalls: map[string][]paramCall{}, frameCalls: map[string][]frameCall{}, localConstSpecs: map[string]localConstSpec{}, inheritedTypes: map[string]bool{}, funcValueMembers: map[string][]string{}, methodExprMembers: map[string]emMethodExpr{}, memberShown: map[string]string{}, litLifted: map[string][]string{}, methodNames: map[string]bool{}, recvLeaks: map[string]leak{}, recvInto: map[string]uint32{}, recvSelf: map[string]bool{}, intoHolds: map[string]map[string][]held{}, intoSeen: map[string]bool{}, crossInfos: map[string]crossInfo{}, retRecv: map[string]bool{}, retRecvShallow: map[string]bool{}, recvElemsNothing: map[string]bool{}, retRecvCont: map[string]bool{}, retPosUnknown: map[string]bool{}, crossInto: map[string][]uint32{}, ifaceSummaries: map[string]ifaceSummary{}, retParams: map[string][]bool{}, funcValueOf: map[string]string{}, crossNames: map[string]string{}, initNames: map[string]string{}, funcValueTypes: map[string]funcValueType{}, funcTypeNames: map[string]string{}, funcTypeRet: map[string][]string{}, funcTypeParams: map[string][]string{}, funcTypeVariadic: map[string]int{}, recFuncTypes: map[string]bool{}, recFuncShapes: map[string]string{}, retStructs: map[string]string{}, retStructByKey: map[string]string{}, shiftHelpers: map[string]shiftHelper{}, shiftCTypes: map[*int32]string{}, shiftWalked: map[shiftWalkKey]bool{}, shiftIn: map[*int32]bool{}, divHelpers: map[string][2]string{}, funcValueWrappers: map[string]string{}, stackChecked: map[string]bool{}, deferReplay: -1, iota: -1}
+	e := &emitter{loopSeedsIn: seeds, loopSeedsOut: loopSeeds{}, renameTypes: rename, renamedTypes: map[string]string{}, includes: map[string]bool{}, funcRet: map[string][]string{}, funcSliceParams: map[string][]string{}, funcVariadic: map[string]int{}, nilHelpers: map[string]bool{}, initSkew: map[string]bool{}, arrPtrHelpers: map[string]arrDim{}, usliceHelpers: map[string]bool{}, funcArrayRet: map[string]arrDim{}, funcStructRet: map[string]string{}, funcArrayParams: map[string][]arrDim{}, anonStructNames: map[string]string{}, methodValueTypes: map[string]funcValueType{}, methodValueOf: map[string]string{}, methodExprNames: map[string]string{}, funcParams: map[string][]string{}, methodPtr: map[string]bool{}, recvByRef: map[string]bool{}, globals: map[string]string{}, structs: map[string][]structField{}, namedTypes: map[string]bool{}, typeNames: map[string]bool{}, interfaceTypes: map[string]bool{}, ifaceMethods: map[string][]ifaceMethod{}, anonIfaceNames: map[string]string{}, anonIfaceMinted: map[string]bool{}, anonIfacePkg: map[string]string{}, ifaceASTs: map[string]ifaceAST{}, ifaceVTables: map[string]bool{}, namedUnderlying: map[string]string{}, namedArrays: map[string]arrDim{}, constInt: map[string]string{}, constVal: map[string]constant.Value{}, constBool: map[string]bool{}, constWide: map[string]string{}, constStr: map[string]string{}, constUntyped: map[string]bool{}, constHuge: map[string]bool{}, arrays: map[string]arrDim{}, globalArrays: map[string]arrDim{}, sliceVars: map[string]string{}, globalSliceVars: map[string]string{}, chanElems: map[string]bool{}, chanInitElems: map[string]bool{}, chanSendElems: map[string]bool{}, chanRecvElems: map[string]bool{}, chanTryRecvElems: map[string]bool{}, chanTrySendElems: map[string]bool{}, chanGatedSendElems: map[string]bool{}, chanSendClosedElems: map[string]bool{}, chanBufElems: map[string]bool{}, chanLenElems: map[string]bool{}, chanReadyElems: map[string]bool{}, aliasOf: map[string]string{}, aliasLits: map[string]bool{}, localTypes: map[string]string{}, gotoTargets: map[string]bool{}, chanCloseElems: map[string]bool{}, chanRecv2Elems: map[string]bool{}, mathWrappers: map[string]bool{}, chanElemByName: map[string]string{}, sliceElems: map[string]bool{}, sliceElemByName: map[string]string{}, appendElems: map[string]bool{}, tryappendElems: map[string]bool{}, appendSliceElems: map[string]bool{}, tryappendSliceEls: map[string]bool{}, appendokStructs: map[string]bool{}, copyElems: map[string]bool{}, resliceElems: map[string]bool{}, reslice3Elems: map[string]bool{}, mkLenHelpers: map[string]bool{}, clearElems: map[string]bool{}, minElems: map[string]bool{}, maxElems: map[string]bool{}, printSliceElems: map[string]bool{}, printStructs: map[string]string{}, printIfaces: map[string]string{}, printlnElems: map[string]bool{}, switchBreakUsed: map[string]bool{}, labelBreak: map[string]string{}, labelContinue: map[string]string{}, labelUsed: map[string]bool{}, eqStructs: map[string]bool{}, eqArrays: map[string]arrDim{}, frameBacked: map[string]int{}, frameHolder: map[string]string{}, frameHolderPlain: map[string]bool{}, crossParams: map[string][]leak{}, crossContents: map[string][]leak{}, retContents: map[string][]bool{}, recvContents: map[string]leak{}, paramCalls: map[string][]paramCall{}, frameCalls: map[string][]frameCall{}, localConstSpecs: map[string]localConstSpec{}, inheritedTypes: map[string]bool{}, funcValueMembers: map[string][]string{}, methodExprMembers: map[string]emMethodExpr{}, memberShown: map[string]string{}, litLifted: map[string][]string{}, methodNames: map[string]bool{}, recvLeaks: map[string]leak{}, recvInto: map[string]uint32{}, recvSelf: map[string]bool{}, intoHolds: map[string]map[string][]held{}, intoSeen: map[string]bool{}, crossInfos: map[string]crossInfo{}, retRecv: map[string]bool{}, retRecvShallow: map[string]bool{}, recvElemsNothing: map[string]bool{}, retRecvCont: map[string]bool{}, retPosUnknown: map[string]bool{}, crossInto: map[string][]uint32{}, ifaceSummaries: map[string]ifaceSummary{}, retParams: map[string][]bool{}, funcValueOf: map[string]string{}, crossNames: map[string]string{}, initNames: map[string]string{}, blankNames: map[string]string{}, funcValueTypes: map[string]funcValueType{}, funcTypeNames: map[string]string{}, funcTypeRet: map[string][]string{}, funcTypeParams: map[string][]string{}, funcTypeVariadic: map[string]int{}, recFuncTypes: map[string]bool{}, recFuncShapes: map[string]string{}, retStructs: map[string]string{}, retStructByKey: map[string]string{}, shiftHelpers: map[string]shiftHelper{}, shiftCTypes: map[*int32]string{}, shiftWalked: map[shiftWalkKey]bool{}, shiftIn: map[*int32]bool{}, divHelpers: map[string][2]string{}, funcValueWrappers: map[string]string{}, stackChecked: map[string]bool{}, deferReplay: -1, iota: -1}
 	for _, opt := range opts {
 		opt(e)
 	}
@@ -8243,6 +8243,7 @@ type emitter struct {
 	funcRefMeta       map[string]funcRefMeta    // fn C name -> how a cycle diagnostic names it
 	methodsByName     map[string][]string       // method source name -> C names of every method so named
 	initNames         map[string]string         // init declaration position -> its numbered C name, so both passes agree
+	blankNames        map[string]string         // position of a function or a method named _ -> its numbered C name (blankCName)
 	goSites           []goSite                  // launched goroutines, one per `go` statement: each needs an argument struct and a trampoline
 	goOnce            map[goSlotKey]bool        // where every go statement runs at most once (onceGoStatements), each of them; nil: the shared pool
 	goSlotOf          map[goSlotKey]int         // the slot of its own each go statement emitted so far was given (goClaimC)
@@ -8612,7 +8613,7 @@ func (e *emitter) emitTopLevelDecl(ast []int32) {
 	for n := range it(ast) {
 		switch n.sym {
 		case FuncDecl:
-			if !e.unreachedMath(n.ast) && !e.blankFunc(n.ast) {
+			if !e.unreachedMath(n.ast) {
 				e.emitFuncDecl(n.ast)
 			}
 		case ConstDecl:
@@ -13224,9 +13225,12 @@ func (e *emitter) collectResults(ast []int32) {
 			return
 		}
 		cname := e.mangle(e.curPkgPrefix, name)
+		if name == "_" {
+			cname = e.blankCName(d)
+		}
 		if recv != nil {
 			_, rct, _ := e.receiverInfo(recv)
-			cname = e.methodCName(methodBaseType(rct), name)
+			cname = e.methodDefCName(rct, name, d)
 			e.methodPtr[cname] = e.isPointer(rct)
 			e.recvByRef[cname] = !e.isPointer(rct) && e.byRefParam(rct)
 			e.methodNames[name] = true
@@ -17671,9 +17675,12 @@ func (e *emitter) funcParamNames(d []int32) (funcInfo, bool) {
 	}
 	locals, decls := e.localTypeNames(body)
 	fi := funcInfo{cname: e.mangle(e.curPkgPrefix, name), srcName: name, body: body, locals: locals, localDecls: decls, resultToks: e.namedResultToks(sig)}
+	if name == "_" {
+		fi.cname = e.blankCName(d)
+	}
 	if recv != nil {
 		rn, rct, _ := e.receiverInfo(recv)
-		fi.cname = e.methodCName(methodBaseType(rct), name)
+		fi.cname = e.methodDefCName(rct, name, d)
 		fi.recvName, fi.recvCType = rn, rct
 	}
 	fi.paramCType = e.funcParams[fi.cname]
@@ -21071,7 +21078,7 @@ func (e *emitter) eachFuncDeclAST(ast []int32, fn func(d []int32)) {
 				continue
 			}
 			for d := range it(c.ast) {
-				if d.sym == FuncDecl && !e.unreachedMath(d.ast) && !e.blankFunc(d.ast) {
+				if d.sym == FuncDecl && !e.unreachedMath(d.ast) {
 					fn(d.ast)
 				}
 			}
@@ -21079,15 +21086,35 @@ func (e *emitter) eachFuncDeclAST(ast []int32, fn func(d []int32)) {
 	}
 }
 
-// blankFunc reports whether d declares a function or a method named _. Go
-// checks its body, and nothing can call it or take its value: the checker has
-// done all there is to do, and the emitter writes nothing of it. Written, two
-// were `void _(void)` twice, a redefinition neither C compiler builds (dom154's
-// L2: lz4's compile-time checks beside its stringers, `func _() { var x
-// [1]struct{}; _ = x[a-1] }`).
-func (e *emitter) blankFunc(d []int32) bool {
-	name, _, _, _, ok := e.funcParts(d)
-	return ok && name == "_"
+// blankCName is the C name of the function or the method d declares named _,
+// numbered as init's are. Go checks such a body, and nothing can call it or take
+// its value, but the checker is not all of what Go asks of it: a constant index
+// or slice bound past an array's extent is refused by the emitter, so the body is
+// written, as any function nobody calls is. Under its own name, two were `void
+// _(void)` twice, a redefinition neither C compiler builds (dom154's L2: lz4's
+// compile-time checks beside its stringers, `func _() { var x [1]struct{}; _ =
+// x[a-1] }`), and left unwritten, as d9be1b9 had it, a guard Go refuses built
+// (dom165's m0315: stringer's own guard, `_ = x[ToNearestAway-1]` past the end).
+// Every site naming a declaration asks here: the prototypes, the definitions,
+// the results' record and the summaries.
+func (e *emitter) blankCName(d []int32) string {
+	key := e.declKey(d)
+	if cname, ok := e.blankNames[key]; ok {
+		return cname
+	}
+	cname := fmt.Sprintf("ogo_blank%d", len(e.blankNames))
+	e.blankNames[key] = cname
+	return cname
+}
+
+// methodDefCName is the C name the method d declares, called name on a receiver
+// of C type rct, is defined and prototyped under: its type's and its own joined,
+// or a numbered one for a method named _, which a type may declare more than once.
+func (e *emitter) methodDefCName(rct, name string, d []int32) string {
+	if name == "_" {
+		return e.blankCName(d)
+	}
+	return e.methodCName(methodBaseType(rct), name)
 }
 
 // funcDefCName is the C name a top-level function is defined and prototyped under.
@@ -21099,6 +21126,9 @@ func (e *emitter) blankFunc(d []int32) bool {
 // declaration and looked up by that declaration's position afterwards, so the two
 // passes agree on which init is which.
 func (e *emitter) funcDefCName(name string, decl []int32) string {
+	if name == "_" {
+		return e.blankCName(decl)
+	}
 	if name != "init" {
 		return e.mangle(e.curPkgPrefix, name)
 	}
@@ -21294,7 +21324,7 @@ func (e *emitter) emitPrototypes(ast []int32) {
 			proto = e.funcSignatureC(e.funcDefCName(name, d), sig)
 		} else {
 			rn, rct, _ := e.receiverInfo(recv)
-			proto = e.methodSignatureC(e.methodCName(methodBaseType(rct), name), rn, rct, sig)
+			proto = e.methodSignatureC(e.methodDefCName(rct, name, d), rn, rct, sig)
 		}
 		if proto != "" {
 			e.emit(proto + ";\n")
@@ -21446,7 +21476,7 @@ func (e *emitter) emitFuncDecl(ast []int32) {
 		if !e.isPointer(recvCType) {
 			e.valueRecv = recvName
 		}
-		cname := e.methodCName(methodBaseType(recvCType), name)
+		cname := e.methodDefCName(recvCType, name, ast)
 		proto = e.methodSignatureC(cname, recvName, recvCType, sig)
 		e.curFunc = cname
 		e.noteReportFunc(cname, name, recvCType)
