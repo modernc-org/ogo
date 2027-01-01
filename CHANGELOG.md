@@ -20,6 +20,16 @@ shipped section tells a reader on that version that they have behaviour they do 
 
 ### Fixed
 
+- **A build refused as ogo's fault: a constant divisor of a 64-bit division
+  in a composite literal's element, after an expression**, `S{q: x * 3 /
+  E(1<<15)}` or `[2]E{-x / E(-1), 0}` for a 64-bit E. The divisor was spelled
+  as a literal's own value, `32768` and `-1` with no width, and the target's
+  compiler passed it as one word where the division helper takes two: it
+  warned "Bad number of parameters in call to ogo_div_int64_t", and `ogo
+  build` refused the program. Where the dividend was a name, a field or a call
+  the backend widened it right and the program built and ran right. The
+  divisor is spelled at 64 bits wherever the division stands now. Found by
+  dom164's sweep of its mutants' rows.
 - **A wrong program accepted, silent: a constant slice bound past an array's
   or a constant string's end, with another bound a variable**,
   `s.srcBuf[i:bufLen]` of a `[bufLen - 1]byte`, `a[i:5]` or `a[:i:5]` of a

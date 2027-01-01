@@ -44467,9 +44467,15 @@ func (e *emitter) shiftChainC(kids []Node) (string, bool) {
 			fn := e.needDiv(e.opText(op.ast), e.underlyingCType(ctype))
 			// A constant divisor of a 64-bit level at its width, `-1LL`: a plain
 			// int constant after a 64-bit expression argument goes out as one word
-			// on the target, "Bad number of parameters" (see wideConstArg).
-			if v, ok := e.foldConstInt(rhs.ast); ok && cIntWidths[e.underlyingCType(ctype)] == 64 {
-				rhsText = e.constSpelling(v, e.underlyingCType(ctype))
+			// on the target, "Bad number of parameters" (see wideConstArg). Spelled
+			// as the argument it is, a literal's element or not (wideArgLit), and
+			// asked through a conversion, `E(1<<15)` and `E(-1)`, which
+			// foldConstInt does not see into: their own rendering is bare in a
+			// literal (dom164, found/l1-div-in-literal).
+			if ut := e.underlyingCType(ctype); cIntWidths[ut] == 64 {
+				if v, ok := e.constIntValueIn(rhs.ast, ut); ok {
+					rhsText = wideArgLit(v, ut)
+				}
 			}
 			text = fn + "(" + text + ", " + rhsText + ")"
 		case haveType && e.shl32At(levelType, op, rhs):
@@ -53859,8 +53865,10 @@ func (e *emitter) guardedAssignC(target func(), t assignTail) (string, bool) {
 	rhsText := e.captureC(func() { e.emitExpr(t.rhs) })
 	if isShift {
 		rhsText = e.shiftCountC(rhsText, t.rhs)
-	} else if v, ok := e.foldConstInt(t.rhs); ok && cIntWidths[e.underlyingCType(ctype)] == 64 {
-		rhsText = e.constSpelling(v, e.underlyingCType(ctype)) // `x /= -1` of an int64, as above
+	} else if ut := e.underlyingCType(ctype); cIntWidths[ut] == 64 {
+		if v, ok := e.constIntValueIn(t.rhs, ut); ok {
+			rhsText = wideArgLit(v, ut) // `x /= -1` of an int64, as above
+		}
 	}
 	return text + " = " + fn + "(" + text + ", " + rhsText + ")", true
 }
@@ -56996,18 +57004,31 @@ func (e *emitter) wideConstArg(params []string, i int, arg Node) (string, bool) 
 	if !ok {
 		return "", false
 	}
-	// A ZERO keeps its width only through a cast. The target's compiler narrows
-	// `0LL`, `0ULL`, `(0)` -- every spelling of zero but a cast -- back to one
-	// word in the same position, and warns and miscompiles `mix(-m, 0LL)` exactly
-	// as it did `mix(-m, 3)`; `(int64_t)0` it passes whole. No other value
-	// measured does this. Found by the fuzzer's board sweep, seed 140.
+	return wideArgLit(v, ut), true
+}
+
+// wideArgLit spells v, a constant handed to a parameter of the 64-bit C type ut,
+// at the parameter's width: the argument's spelling wherever the call stands, in
+// a literal's element too. constSpelling writes a value inside a literal or a
+// static initializer bare, intCLit's `32768` and `-1`, as the target needs of a
+// value it lays out; a helper's call there is no value it lays out, and the
+// divisor of `S{q: x * 3 / E(1<<15)}` went to ogo_div_int64_t as `32768`, one
+// word after the 64-bit expression, "Bad number of parameters" (dom164,
+// found/l1-div-in-literal).
+//
+// A ZERO keeps its width only through a cast. The target's compiler narrows
+// `0LL`, `0ULL`, `(0)` -- every spelling of zero but a cast -- back to one word in
+// the same position, and warns and miscompiles `mix(-m, 0LL)` exactly as it did
+// `mix(-m, 3)`; `(int64_t)0` it passes whole. No other value measured does this.
+// Found by the fuzzer's board sweep, seed 140.
+func wideArgLit(v int64, ut string) string {
 	if v == 0 {
-		return "(" + ut + ")0", true
+		return "(" + ut + ")0"
 	}
 	if ut == "uint64_t" {
-		return strconv.FormatUint(uint64(v), 10) + "ULL", true
+		return strconv.FormatUint(uint64(v), 10) + "ULL"
 	}
-	return signed64Lit(v), true
+	return signed64Lit(v)
 }
 
 // forwardedResults recognises `f(g())`, a call of several results standing as the
