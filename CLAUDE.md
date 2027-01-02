@@ -1029,7 +1029,10 @@ Each round's account is in `doc/LESSONS.md`, its count here:
   silent fault (a function or a method named _ written as nothing, so the
   emitter's checks of a constant index and slice bound past an array's end
   were asked of no body, and stringer's guard past the end built, in rc.7
-  alone; 4b69e8a), no candidate tagged on the fix (the user's call) -- 0
+  alone; 4b69e8a), no candidate tagged on the fix (the user's call), one
+  listed for after v1.0.0 (a call through an interface reaching every type
+  put into it, strconv's NumError.Error a recursion no run makes, about 8 KB
+  of a goroutine's stack) -- 0
 
 **From a release candidate to v1.0** (the user's call, 2026-10-27, after an
 outside review read three clean rounds as the start of a stabilization, not its

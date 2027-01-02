@@ -462,7 +462,13 @@ notes say what passed. It is also unfinished. This section is the honest invento
   refused unless `--gostack` gives the size. A call through a function value is taken
   to reach what the value's type may hold: the functions the program made values of
   that type -- of every type of the signature, where the program has a value of it
-  written out, `func(int) int`, anywhere.
+  written out, `func(int) int`, anywhere. A call through an interface is taken to
+  reach the method of every type the program puts into an interface of that type,
+  so it can make a recursion no run makes: in a port of Go's strconv, `NumError`'s
+  `Error` calls its `Err`'s `Error`, a `*NumError` is an `error` too, and a
+  goroutine formatting one needs `--gostack` and carries the recursion's checks,
+  though `Err` never holds a `NumError`. Asking what each value may hold instead is
+  for after v1.0.
   Recursion works — `main` runs on the cog's own stack, the rest of Hub RAM, and a
   goroutine on its pool slot's — and a recursion the build sees is checked as it
   runs: the build puts a check at the entry of each function on it, which panics
